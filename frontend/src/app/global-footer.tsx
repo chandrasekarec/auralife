@@ -32,9 +32,9 @@ export default function GlobalFooter() {
           <nav className="global-footer-section" aria-label={t.footerQuickLinks}>
             <h2>{t.footerQuickLinks}</h2>
             <Link href="/">{t.footerHome}</Link>
-            <Link href="/#about">{t.about}</Link>
-            <Link href="/#conditions">{t.conditions}</Link>
-            <Link href="/#chakra">{t.chakras}</Link>
+            <Link href="/about">{t.about}</Link>
+            <Link href="/conditions">{t.conditions}</Link>
+            <Link href="/chakras">{t.chakras}</Link>
             <Link href="/book">{t.bookHealing}</Link>
           </nav>
 
