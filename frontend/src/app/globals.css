@@ -20,6 +20,7 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .brand-sub { display:block; font-size:9px; letter-spacing:2.2px; color:#7e8d85; text-transform:uppercase; margin-top:-2px; }
 .nav-links { display:flex; align-items:center; gap:25px; }
 .nav-links a { color:#3d5149; text-decoration:none; font-size:14px; font-weight:600; }
+.nav-links a.btn-primary { color:#fff; }
 .btn { border:0; border-radius:999px; padding:13px 20px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
 .btn-primary { background:#315f50; color:#fff; box-shadow:0 8px 24px rgba(49,95,80,.16); }
 .btn-outline { background:#fff; color:#315f50; border:1px solid #b9c9c0; }

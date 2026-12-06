@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { ArrowRight, HeartPulse, Droplets, Bone, UsersRound, ChartNoAxesCombined, Brain, Sparkles, Flower2, ShieldCheck } from "lucide-react";
+import { LanguageSwitcher, useLanguage } from "./language-provider";
+import Link from "next/link";
 
 const packages = [
   { slug:"diabetes", title:"Diabetes Management", text:"Energetic support for metabolic vitality, aligned alongside medical care.", icon: Droplets, tone:"#72977f" },
@@ -20,27 +21,31 @@ const chakras = [
 ];
 
 export default function Home() {
-  const [lang,setLang] = useState("EN");
+  const { t } = useLanguage();
+  const chakraLabels: Record<string, string> = {
+    Crown:t.chakraName[10], Forehead:t.chakraName[9], Throat:t.chakraName[8],
+    Heart:t.chakraName[6], "Solar Plexus":t.chakraName[5], Navel:t.chakraName[3],
+    Sex:t.chakraName[1], Basic:t.chakraName[0], Spleen:t.chakraName[4],
+    "Meng Mein":t.chakraName[2], "Heart Back":t.chakraName[7],
+  };
   return (
     <main>
       <div className="topbar">
         <div className="container topbar-inner">
-          <span className="private-note">A private, holistic healing practice</span>
-          <div className="language-toggle" aria-label="Language">
-            {["EN","தமிழ்","Tanglish"].map((item)=><button key={item} className={lang===item?"active":""} onClick={()=>setLang(item)}>{item}</button>)}
-          </div>
+          <span className="private-note">{t.privatePractice}</span>
+          <LanguageSwitcher/>
         </div>
       </div>
       <nav className="nav">
         <div className="container nav-inner">
           <a className="brand" href="#">
             <span className="brand-mark"><Flower2 size={23}/></span>
-            <span><span className="brand-name">AuraLife</span><span className="brand-sub">Holistic Energy Therapy</span></span>
+            <span><span className="brand-name">AuraLife</span><span className="brand-sub">{t.holisticTherapy}</span></span>
           </a>
           <div className="nav-links">
-            <a href="#about">About</a><a href="#packages">Healing Programs</a><a href="#conditions">Conditions</a><a href="#chakra">The 11 Chakras</a>
-            <a className="nav-admin" href="/admin">Admin</a>
-            <a className="btn btn-primary" href="/book">Book a Healing <ArrowRight size={15}/></a>
+            <a href="#about">{t.about}</a><a href="#packages">{t.programs}</a><a href="#conditions">{t.conditions}</a><a href="#chakra">{t.chakras}</a>
+            <Link className="nav-admin" href="/admin">{t.admin}</Link>
+            <Link className="btn btn-primary" href="/book">{t.bookHealing} <ArrowRight size={15}/></Link>
           </div>
         </div>
       </nav>
@@ -48,12 +53,12 @@ export default function Home() {
       <section className="hero" id="about">
         <div className="container hero-inner">
           <div>
-            <div className="eyebrow">Rooted in Pranic Healing</div>
-            <h1 className="serif">Restore balance.<br/><em>Awaken your vitality.</em></h1>
-            <p className="hero-copy">A deeply personal approach to physical, emotional and spiritual wellbeing—supporting your body&apos;s natural capacity to heal.</p>
+            <div className="eyebrow">{t.rooted}</div>
+            <h1 className="serif">{t.heroTitle}<br/><em>{t.heroAccent}</em></h1>
+            <p className="hero-copy">{t.heroCopy}</p>
             <div className="hero-actions">
-              <a className="btn btn-primary" href="/book?package=free-sample">Try a Free Sample Healing <ArrowRight size={16}/></a>
-              <a className="btn btn-outline" href="#packages">Explore healing programs</a>
+              <Link className="btn btn-primary" href="/book?package=free-sample">{t.freeSample} <ArrowRight size={16}/></Link>
+              <a className="btn btn-outline" href="#packages">{t.explorePrograms}</a>
             </div>
           </div>
           <div className="chakra-art" aria-label="Illustrative 11 chakra energy field">
@@ -66,17 +71,17 @@ export default function Home() {
       <section className="section" id="packages">
         <div className="container">
           <div className="section-head center">
-            <div className="eyebrow">Healing programs</div>
-            <h2 className="serif">Support for every chapter of wellbeing</h2>
-            <p className="muted">Choose a focused program or begin with a complimentary sample session.</p>
+            <div className="eyebrow">{t.healingPrograms}</div>
+            <h2 className="serif">{t.programsTitle}</h2>
+            <p className="muted">{t.programsCopy}</p>
           </div>
           <div className="package-grid">
-            {packages.map((item)=>{
+            {packages.map((item,index)=>{
               const Icon=item.icon;
               return <article className="package-card" key={item.slug}>
                 <div className="package-icon" style={{color:item.tone}}><Icon size={21}/></div>
-                <h3 className="serif">{item.title}</h3><p>{item.text}</p>
-                <a className="card-link" href={`/book?package=${item.slug}`}>Select & configure <ArrowRight size={14}/></a>
+                <h3 className="serif">{t.packageTitles[index]}</h3><p>{t.packageCopy[index]}</p>
+                <Link className="card-link" href={`/book?package=${item.slug}`}>{t.selectConfigure} <ArrowRight size={14}/></Link>
               </article>;
             })}
           </div>
@@ -86,28 +91,24 @@ export default function Home() {
       <section className="section conditions" id="conditions">
         <div className="container condition-layout">
           <div>
-            <div className="eyebrow" style={{color:"#b8caaf"}}>Whole-person support</div>
-            <h2 className="serif">Conditions we support</h2>
-            <p className="muted">Complementary energy support for acute, chronic and emotional wellbeing concerns, alongside conventional medical care.</p>
+            <div className="eyebrow" style={{color:"#b8caaf"}}>{t.wholePerson}</div>
+            <h2 className="serif">{t.conditionsTitle}</h2>
+            <p className="muted">{t.conditionsCopy}</p>
             <div className="condition-tags">
-              {["Diabetes","Heart Support","Knee & Joint Pain","Migraine","Stress & Anxiety","Insomnia","Hypertension","Thyroid","PCOD / PCOS","Cancer Support","Addiction Recovery","Financial Wellbeing"].map(x=><span key={x}>{x}</span>)}
+              {t.conditionNames.map(x=><span key={x}>{x}</span>)}
             </div>
           </div>
           <div className="chakra-map" id="chakra">
-            {chakras.map(([name,color,label])=><div className="chakra-node" key={name}><i style={{background:color,color}}/><strong style={{fontSize:11}}>{label}</strong></div>)}
+            {chakras.map(([name,color,label])=><div className="chakra-node" key={name}><i style={{background:color,color}}/><strong style={{fontSize:11}}>{chakraLabels[label] || label}</strong></div>)}
           </div>
         </div>
       </section>
 
       <section className="section">
         <div className="container">
-          <div className="section-head center"><div className="eyebrow">Anonymous stories</div><h2 className="serif">Progress that feels personal</h2></div>
+          <div className="section-head center"><div className="eyebrow">{t.anonymousStories}</div><h2 className="serif">{t.progressTitle}</h2></div>
           <div className="testimonial-strip">
-            {[
-              ["Age 58 · Knee & joint pain","I could move more comfortably after several sessions and felt much more hopeful throughout the process."],
-              ["Age 42 · Stress & sleep","The sessions gave me a quiet sense of balance. My sleep and ability to cope improved gradually."],
-              ["Age 67 · Parental care","My parents felt cared for and we received thoughtful updates after each distance healing session."]
-            ].map(([meta,text])=><article className="quote" key={meta}><ShieldCheck size={20} color="#7e9a86"/><p>&ldquo;{text}&rdquo;</p><div className="quote-meta">{meta}</div></article>)}
+            {t.testimonials.map(([meta,text])=><article className="quote" key={meta}><ShieldCheck size={20} color="#7e9a86"/><p>&ldquo;{text}&rdquo;</p><div className="quote-meta">{meta}</div></article>)}
           </div>
         </div>
       </section>
@@ -115,11 +116,11 @@ export default function Home() {
       <footer className="footer">
         <div className="container">
           <div className="footer-grid">
-            <div><div className="brand-name" style={{color:"#fff"}}>AuraLife</div><p className="muted" style={{maxWidth:390}}>A trilingual holistic energy healing practice serving clients in India and worldwide.</p></div>
-            <div><strong>Explore</strong><a href="#packages">Healing programs</a><a href="#chakra">11 chakras</a><a href="/book">Book a session</a></div>
-            <div><strong>Practice</strong><a href="/admin">Healer dashboard</a><a href="#">Privacy</a><a href="#">Medical disclaimer</a></div>
+            <div><div className="brand-name" style={{color:"#fff"}}>AuraLife</div><p className="muted" style={{maxWidth:390}}>{t.trilingualFooter}</p></div>
+            <div><strong>{t.explore}</strong><a href="#packages">{t.programs}</a><a href="#chakra">{t.chakras}</a><Link href="/book">{t.bookHealing}</Link></div>
+            <div><strong>{t.practice}</strong><Link href="/admin">{t.healerDashboard}</Link><a href="#">{t.privacy}</a><a href="#">{t.medicalDisclaimer}</a></div>
           </div>
-          <p style={{borderTop:"1px solid rgba(255,255,255,.08)",marginTop:36,paddingTop:20,fontSize:11,color:"#91a69b"}}>Holistic complementary care only. It does not replace diagnosis or treatment by a qualified medical professional.</p>
+          <p style={{borderTop:"1px solid rgba(255,255,255,.08)",marginTop:36,paddingTop:20,fontSize:11,color:"#91a69b"}}>{t.disclaimer}</p>
         </div>
       </footer>
     </main>
