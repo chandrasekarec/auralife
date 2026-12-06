@@ -8,8 +8,8 @@ const pageContent: Record<LegalPageKind, { title: string; intro: string; section
     intro: "This frontend demonstration has no booking backend and is not intended to collect real client information.",
     sections: [
       ["Information entered in the demo", "Form values are held temporarily in page memory to demonstrate the steps. The app does not submit those values to an AuraLife server or save them in localStorage or sessionStorage. Reloading or leaving the page clears the form."],
-      ["Voice entry and files", "Optional speech-to-text depends on the browser's speech recognition implementation and settings; consult your browser provider for its processing details. File selection is a visual demo only: files are not read, uploaded, or stored by this app."],
-      ["Real client information", "Do not enter real names, contact details, health details, or other sensitive information. A production service would need an approved privacy notice, secure processing, retention rules, and appropriate consent."],
+      ["Information not requested", "The current booking demonstration does not ask for health information, medical records, or supporting files."],
+      ["Real client information", "Do not enter real names, contact details, or other sensitive information. A production service would need an approved privacy notice, secure processing, retention rules, and appropriate consent."],
     ],
   },
   terms: {

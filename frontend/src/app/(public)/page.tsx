@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowRight, HeartPulse, Droplets, Bone, UsersRound, ChartNoAxesCombined, Brain, Sparkles, Flower2, Menu, ShieldCheck, X } from "lucide-react";
-import { LanguageSwitcher, useLanguage } from "../language-provider";
+import { ArrowRight, HeartPulse, Droplets, Bone, UsersRound, ChartNoAxesCombined, Brain, Sparkles, ShieldCheck } from "lucide-react";
+import { useLanguage } from "../language-provider";
 import Link from "next/link";
 
 const packages = [
@@ -23,8 +22,6 @@ const chakras = [
 
 export default function Home() {
   const { t } = useLanguage();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const closeMobileMenu = () => setMobileMenuOpen(false);
   const chakraLabels: Record<string, string> = {
     Crown:t.chakraName[10], Forehead:t.chakraName[9], Throat:t.chakraName[8],
     Heart:t.chakraName[6], "Solar Plexus":t.chakraName[5], Navel:t.chakraName[3],
@@ -33,43 +30,6 @@ export default function Home() {
   };
   return (
     <main>
-      <div className="topbar">
-        <div className="container topbar-inner">
-          <span className="private-note">{t.privatePractice}</span>
-          <LanguageSwitcher/>
-        </div>
-      </div>
-      <nav className="nav" aria-label={t.mainNavigation}>
-        <div className="container nav-inner">
-          <Link className="brand" href="/">
-            <span className="brand-mark"><Flower2 size={23}/></span>
-            <span><span className="brand-name">AuraLife</span><span className="brand-sub">{t.holisticTherapy}</span></span>
-          </Link>
-          <div className="nav-mobile-actions">
-            <Link className="btn btn-primary nav-mobile-book" href="/book" aria-label={t.bookHealing}>{t.bookDemoShort}<ArrowRight size={14} aria-hidden="true"/></Link>
-            <button
-              className="nav-menu-toggle"
-              type="button"
-              aria-expanded={mobileMenuOpen}
-              aria-controls="primary-navigation"
-              aria-label={mobileMenuOpen ? t.closeMenu : t.openMenu}
-              onClick={() => setMobileMenuOpen((open) => !open)}
-            >
-              {mobileMenuOpen ? <X size={19}/> : <Menu size={19}/>}
-            </button>
-          </div>
-          <div className={`nav-links${mobileMenuOpen ? " open" : ""}`} id="primary-navigation">
-            <a href="#about" aria-label={t.about} onClick={closeMobileMenu}>{t.navAbout}</a>
-            <a href="#packages" aria-label={t.programs} onClick={closeMobileMenu}>{t.navPrograms}</a>
-            <a href="#conditions" aria-label={t.conditions} onClick={closeMobileMenu}>{t.navConditions}</a>
-            <a href="#faq" aria-label={t.faqTitle} onClick={closeMobileMenu}>{t.navFaq}</a>
-            <Link href="/login" onClick={closeMobileMenu}>{t.login}</Link>
-            <Link className="nav-admin" href="/admin" onClick={closeMobileMenu}>{t.admin}</Link>
-            <Link className="btn btn-primary nav-primary" href="/book" aria-label={t.bookHealing} onClick={closeMobileMenu}>{t.navBook}<ArrowRight size={15}/></Link>
-          </div>
-        </div>
-      </nav>
-
       <section className="hero" id="about">
         <div className="container hero-inner">
           <div>
@@ -82,7 +42,7 @@ export default function Home() {
             </div>
             <p className="hero-demo-note">{t.bookingDemoNotice}</p>
           </div>
-          <div className="chakra-art" aria-label="Illustrative 11 chakra energy field">
+          <div className="chakra-art" aria-label={t.chakraPageCopy}>
             <div className="chakra-ring"/><div className="chakra-ring"/><div className="chakra-ring"/><div className="chakra-core"><Sparkles size={38}/></div>
             <span className="floating-dot" style={{top:"14%",right:"19%"}}/><span className="floating-dot" style={{bottom:"18%",left:"17%"}}/>
           </div>
@@ -123,6 +83,10 @@ export default function Home() {
             {chakras.map(([name,color,label])=><div className="chakra-node" key={name}><i style={{background:color,color}}/><strong style={{fontSize:11}}>{chakraLabels[label] || label}</strong></div>)}
           </div>
         </div>
+        <div className="container home-explore-links">
+          <Link className="btn btn-outline" href="/conditions">{t.conditions}<ArrowRight size={15} aria-hidden="true" /></Link>
+          <Link className="btn btn-outline" href="/chakras">{t.chakras}<ArrowRight size={15} aria-hidden="true" /></Link>
+        </div>
       </section>
 
       <section className="section home-about-healer" id="healer">
@@ -130,6 +94,7 @@ export default function Home() {
           <div className="eyebrow">{t.about}</div>
           <h2 className="serif">{t.healerSectionTitle}</h2>
           <p className="muted">{t.healerSectionCopy}</p>
+          <Link className="btn btn-outline" href="/about">{t.about}<ArrowRight size={15} aria-hidden="true" /></Link>
         </div>
       </section>
 
