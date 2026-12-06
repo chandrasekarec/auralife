@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, HeartPulse, Droplets, Bone, UsersRound, ChartNoAxesCombined, Brain, Sparkles, Flower2, ShieldCheck } from "lucide-react";
-import { LanguageSwitcher, useLanguage } from "./language-provider";
+import { LanguageSwitcher, useLanguage } from "../language-provider";
 import Link from "next/link";
 
 const packages = [
@@ -113,16 +113,6 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className="footer">
-        <div className="container">
-          <div className="footer-grid">
-            <div><div className="brand-name" style={{color:"#fff"}}>AuraLife</div><p className="muted" style={{maxWidth:390}}>{t.trilingualFooter}</p></div>
-            <div><strong>{t.explore}</strong><a href="#packages">{t.programs}</a><a href="#chakra">{t.chakras}</a><Link href="/book">{t.bookHealing}</Link></div>
-            <div><strong>{t.practice}</strong><Link href="/admin">{t.healerDashboard}</Link><a href="#">{t.privacy}</a><a href="#">{t.medicalDisclaimer}</a></div>
-          </div>
-          <p style={{borderTop:"1px solid rgba(255,255,255,.08)",marginTop:36,paddingTop:20,fontSize:11,color:"#91a69b"}}>{t.disclaimer}</p>
-        </div>
-      </footer>
     </main>
   );
 }

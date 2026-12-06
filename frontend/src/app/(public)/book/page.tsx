@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { ArrowLeft, Mic, UploadCloud, CheckCircle2, UserRound } from "lucide-react";
-import { LanguageSwitcher, useLanguage } from "../language-provider";
+import { LanguageSwitcher, useLanguage } from "../../language-provider";
 import Link from "next/link";
 
 const conditionKeys=["Diabetes","Heart blockage","Knee & joint pain","Leg swelling","Migraine","Stress / anxiety","Insomnia","Financial stress","ADHD","Addiction recovery"];
