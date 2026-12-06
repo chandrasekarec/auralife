@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:auralife;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;INIT=CREATE SCHEMA IF NOT EXISTS auralife
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        default_schema: auralife
+  flyway:
+    enabled: false
+app:
+  security:
+    jwt-secret-base64: dGVzdC1vbmx5LWtleS1tYXRlcmlhbC1mb3ItdGVzdHMtMzItYnl0ZXMh
+  policies:
+    privacy-version: test-privacy-v1
+    wellness-version: test-wellness-v1

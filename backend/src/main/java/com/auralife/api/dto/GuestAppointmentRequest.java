@@ -1,0 +1,29 @@
+package com.auralife.api.dto;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.auralife.api.entity.SessionType;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Future;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.time.OffsetDateTime;
+
+public record GuestAppointmentRequest(
+    @NotBlank @Size(min = 2, max = 160) String fullName,
+    @NotBlank @Pattern(regexp = "^\\+[1-9]\\d{7,14}$", message = "Use an international phone number, such as +14155552671.")
+    String phoneE164,
+    @Email @Size(max = 254) String email,
+    @Size(max = 120) String city,
+    @Size(max = 120) String country,
+    @NotBlank @Pattern(regexp = "^[a-z0-9]+(?:-[a-z0-9]+)*$") String programSlug,
+    @JsonFormat(without = JsonFormat.Feature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
+    @NotNull @Future OffsetDateTime requestedStartAt,
+    @NotBlank @Size(max = 64) String timezone,
+    @NotNull SessionType sessionType,
+    @AssertTrue(message = "Privacy consent is required.") boolean privacyConsentAccepted,
+    @AssertTrue(message = "Wellness disclaimer consent is required.") boolean wellnessDisclaimerAccepted
+) {
+}

@@ -1,0 +1,23 @@
+package com.auralife.api.dto;
+
+import com.auralife.api.entity.Appointment;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+public record AppointmentConfirmationResponse(
+    UUID appointmentId,
+    String status,
+    String message,
+    String programSlug,
+    OffsetDateTime requestedStartAt
+) {
+    public static AppointmentConfirmationResponse from(Appointment appointment) {
+        return new AppointmentConfirmationResponse(
+            appointment.getId(),
+            appointment.getStatus().name(),
+            "Request received. It is pending and is not a confirmed appointment.",
+            appointment.getProgram().getSlug(),
+            appointment.getRequestedStartAt()
+        );
+    }
+}

@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: auralife-backend
+  datasource:
+    url: jdbc:postgresql://${SUPABASE_DB_HOST}:${SUPABASE_DB_PORT:5432}/${SUPABASE_DB_NAME}?sslmode=${SUPABASE_DB_SSLMODE:verify-full}
+    username: ${SUPABASE_DB_USERNAME}
+    password: ${SUPABASE_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: auralife
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    default-schema: auralife
+    schemas: auralife
+    create-schemas: true
+  jackson:
+    default-property-inclusion: non_null
+server:
+  forward-headers-strategy: framework
+  error:
+    include-message: never
+    include-stacktrace: never
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+app:
+  security:
+    jwt-secret-base64: ${JWT_SECRET_BASE64:}
+    access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
+    refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:P30D}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  storage:
+    endpoint: ${SUPABASE_STORAGE_ENDPOINT:}
+    bucket: ${SUPABASE_STORAGE_BUCKET:}
+    service-key: ${SUPABASE_STORAGE_SERVICE_KEY:}
+  bootstrap-admin:
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  policies:
+    privacy-version: ${PRIVACY_POLICY_VERSION:}
+    wellness-version: ${WELLNESS_DISCLAIMER_VERSION:}

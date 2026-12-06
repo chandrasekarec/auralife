@@ -1,0 +1,39 @@
+package com.auralife.api.dto;
+
+import com.auralife.api.entity.Appointment;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+public record AdminAppointmentResponse(
+    UUID id,
+    String status,
+    String requestSource,
+    String customerName,
+    String customerPhone,
+    String customerEmail,
+    String programSlug,
+    String sessionType,
+    OffsetDateTime requestedStartAt,
+    OffsetDateTime scheduledStartAt,
+    OffsetDateTime scheduledEndAt,
+    String timezone,
+    UUID healerId
+) {
+    public static AdminAppointmentResponse from(Appointment appointment) {
+        return new AdminAppointmentResponse(
+            appointment.getId(),
+            appointment.getStatus().name(),
+            appointment.getRequestSource(),
+            appointment.getCustomer().getFullName(),
+            appointment.getCustomer().getPhoneE164(),
+            appointment.getCustomer().getGuestEmail(),
+            appointment.getProgram().getSlug(),
+            appointment.getSessionType().name(),
+            appointment.getRequestedStartAt(),
+            appointment.getScheduledStartAt(),
+            appointment.getScheduledEndAt(),
+            appointment.getTimezone(),
+            appointment.getHealerId()
+        );
+    }
+}
