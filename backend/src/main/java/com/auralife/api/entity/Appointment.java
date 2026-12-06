@@ -1,0 +1,172 @@
+package com.auralife.api.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+@Entity
+@Table(name = "appointments")
+public class Appointment {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "customer_id", nullable = false)
+    private Customer customer;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "program_id", nullable = false)
+    private Program program;
+
+    @Column(name = "healer_id")
+    private UUID healerId;
+
+    @Column(name = "requested_start_at", nullable = false)
+    private OffsetDateTime requestedStartAt;
+
+    @Column(name = "scheduled_start_at")
+    private OffsetDateTime scheduledStartAt;
+
+    @Column(name = "scheduled_end_at")
+    private OffsetDateTime scheduledEndAt;
+
+    @Column(nullable = false, length = 64)
+    private String timezone;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "session_type", nullable = false, length = 20)
+    private SessionType sessionType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private AppointmentStatus status = AppointmentStatus.PENDING;
+
+    @Column(name = "request_source", nullable = false, length = 24)
+    private String requestSource;
+
+    @Column(name = "idempotency_key", unique = true, length = 80)
+    private String idempotencyKey;
+
+    @Column(name = "request_fingerprint", length = 64, columnDefinition = "char(64)")
+    private String requestFingerprint;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected Appointment() {
+    }
+
+    public Appointment(
+        Customer customer,
+        Program program,
+        OffsetDateTime requestedStartAt,
+        String timezone,
+        SessionType sessionType,
+        String requestSource,
+        String idempotencyKey,
+        String requestFingerprint
+    ) {
+        this.customer = customer;
+        this.program = program;
+        this.requestedStartAt = requestedStartAt;
+        this.timezone = timezone;
+        this.sessionType = sessionType;
+        this.requestSource = requestSource;
+        this.idempotencyKey = idempotencyKey;
+        this.requestFingerprint = requestFingerprint;
+        this.status = AppointmentStatus.PENDING;
+    }
+
+    @PrePersist
+    void onCreate() {
+        Instant now = Instant.now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public Customer getCustomer() {
+        return customer;
+    }
+
+    public Program getProgram() {
+        return program;
+    }
+
+    public AppointmentStatus getStatus() {
+        return status;
+    }
+
+    public String getRequestSource() {
+        return requestSource;
+    }
+
+    public String getTimezone() {
+        return timezone;
+    }
+
+    public SessionType getSessionType() {
+        return sessionType;
+    }
+
+    public OffsetDateTime getRequestedStartAt() {
+        return requestedStartAt;
+    }
+
+    public OffsetDateTime getScheduledStartAt() {
+        return scheduledStartAt;
+    }
+
+    public OffsetDateTime getScheduledEndAt() {
+        return scheduledEndAt;
+    }
+
+    public UUID getHealerId() {
+        return healerId;
+    }
+
+    public String getRequestFingerprint() {
+        return requestFingerprint;
+    }
+
+    public void setStatus(AppointmentStatus status) {
+        this.status = status;
+    }
+
+    public void setScheduledStartAt(OffsetDateTime scheduledStartAt) {
+        this.scheduledStartAt = scheduledStartAt;
+    }
+
+    public void setScheduledEndAt(OffsetDateTime scheduledEndAt) {
+        this.scheduledEndAt = scheduledEndAt;
+    }
+
+    public void setHealerId(UUID healerId) {
+        this.healerId = healerId;
+    }
+}
