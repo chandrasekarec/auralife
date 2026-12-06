@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
-  Activity, ArrowDown, ArrowUp, Bell, CalendarDays, Check, CheckCheck, ChevronDown,
+  Activity, ArrowDown, ArrowUp, Bell, CalendarDays, ChartNoAxesCombined, Check, CheckCheck, ChevronDown,
   ChevronLeft, ChevronRight, CircleCheck, CircleDollarSign, CircleHelp, ClipboardList,
   Clock3, Download, Eye, FileText, Filter, Flower2, Globe2, HeartPulse, LayoutDashboard,
   List, Menu, MessageSquare, MoreHorizontal, Package, Pencil, Plus, Printer, Search,
@@ -12,9 +12,9 @@ import {
 import { LanguageSwitcher, useLanguage } from "../language-provider";
 import {
   appointmentChart, assessmentLocations, chakraStates, initialAppointments, initialClients,
-  initialFeedback, initialNotifications, initialRegistrations, initialTestimonials,
-  initialTherapists, packages as initialPackages, registrationChart, type Appointment, type Client,
-  type Registration,
+  initialAdminUsers, initialFeedback, initialNotifications, initialPayments, initialPrograms,
+  initialRegistrations, initialTestimonials, initialTherapists, packages as initialPackages,
+  registrationChart, type Appointment, type Client, type Payment, type Registration,
 } from "./mock-data";
 import "./admin.css";
 
@@ -24,16 +24,21 @@ const modules = [
   { label: "New Registrations", icon: UserPlus },
   { label: "Appointments", icon: CalendarDays },
   { label: "Therapy Sessions", icon: HeartPulse },
+  { label: "Healing Session Management", icon: HeartPulse },
   { label: "Chakra Assessment", icon: Activity },
   { label: "Progress Tracking", icon: TrendingUp },
   { label: "Feedback Management", icon: MessageSquare },
   { label: "Healing Reports", icon: FileText },
+  { label: "Reports & Analytics", icon: TrendingUp },
   { label: "Package Management", icon: Package },
+  { label: "Healing Program Management", icon: Flower2 },
+  { label: "Payment Management", icon: CircleDollarSign },
   { label: "Free Sample Control", icon: Sparkles },
   { label: "Notifications", icon: Bell },
   { label: "Testimonials", icon: ShieldCheck },
   { label: "Therapist Management", icon: Stethoscope },
-  { label: "Settings", icon: Settings },
+  { label: "Admin Profile & Settings", icon: Settings },
+  { label: "Admin Users & Roles", icon: ShieldCheck },
   { label: "Audit Logs", icon: ClipboardList },
 ] as const;
 
@@ -74,7 +79,7 @@ function labelFor(module: ModuleName, t: ReturnType<typeof useLanguage>["t"]): s
     "Client Management": t.clients,
     "Chakra Assessment": t.chakraDiagnostics,
     "Healing Reports": t.reports,
-    Settings: t.settings,
+    "Admin Profile & Settings": t.settings,
   };
   return known[module] || module;
 }
@@ -119,6 +124,9 @@ export default function AdminPage() {
   const [feedback, setFeedback] = useState(initialFeedback);
   const [reports, setReports] = useState(initialReports);
   const [packageList, setPackageList] = useState(initialPackages);
+  const [programList, setProgramList] = useState(initialPrograms);
+  const [payments, setPayments] = useState(initialPayments);
+  const [adminUsers, setAdminUsers] = useState(initialAdminUsers);
   const [notifications, setNotifications] = useState(initialNotifications);
   const [testimonials, setTestimonials] = useState(initialTestimonials);
   const [therapists, setTherapists] = useState(initialTherapists);
@@ -350,7 +358,7 @@ export default function AdminPage() {
   const moduleContent = (() => {
     switch (activeModule) {
       case "Dashboard":
-        return <DashboardView clients={clients} registrations={registrations} appointments={appointments} notifications={notifications} changeModule={changeModule}/>;
+        return <DashboardView clients={clients} registrations={registrations} appointments={appointments} notifications={notifications} payments={payments} changeModule={changeModule}/>;
       case "Client Management":
         return <ClientManagement clients={visibleClients} total={filteredClients.length} page={clientPage} pages={pageCount} status={clientStatus} setStatus={(value) => { setClientStatus(value); setClientPage(1); }} setPage={setClientPage} sortAscending={sortAscending} toggleSort={() => setSortAscending((value) => !value)} openProfile={openProfile} editClient={openClientForm} addClient={() => openClientForm()} deleteClient={(client) => { if (window.confirm(`Remove ${client.name} from the demo client records?`)) { setClients((items) => items.filter((item) => item.id !== client.id)); notify(`${client.name} removed from demo records.`); } }}/>;
       case "New Registrations":
@@ -358,6 +366,7 @@ export default function AdminPage() {
       case "Appointments":
         return <AppointmentsView appointments={appointments} view={appointmentView} setView={setAppointmentView} month={calendarMonth} setMonth={setCalendarMonth} updateStatus={updateAppointment} onAdd={openAppointmentForm}/>;
       case "Therapy Sessions":
+      case "Healing Session Management":
         return <SessionsView sessions={sessions} updateSession={updateSession} updateNotes={updateSessionNotes} notify={notify}/>;
       case "Chakra Assessment":
         return <AssessmentView person={assessmentPerson} setPerson={(person) => { setAssessmentPerson(person); setAssessmentValuesByPerson((items) => items[person] ? items : { ...items, [person]: createAssessmentValues() }); }} session={assessmentSession} setSession={setAssessmentSession} date={assessmentDate} setDate={setAssessmentDate} notes={assessmentNotes} setNotes={setAssessmentNotes} values={assessmentValues} setValues={(values) => setAssessmentValuesByPerson((items) => ({ ...items, [assessmentPerson]: values }))} onSave={saveAssessment} onReset={resetAssessment}/>;
@@ -367,8 +376,14 @@ export default function AdminPage() {
         return <FeedbackView feedback={feedback} setFeedback={setFeedback} notify={notify}/>;
       case "Healing Reports":
         return <ReportsView reports={reports} onGenerate={createReport} onPreview={setReportPreview} notify={notify}/>;
+      case "Reports & Analytics":
+        return <AnalyticsView payments={payments}/>;
       case "Package Management":
         return <PackagesView packages={packageList} setPackages={setPackageList} notify={notify} onAdd={openPackageForm}/>;
+      case "Healing Program Management":
+        return <ProgramsView programs={programList} setPrograms={setProgramList} search={search} notify={notify}/>;
+      case "Payment Management":
+        return <PaymentsView payments={payments} setPayments={setPayments} search={search} notify={notify}/>;
       case "Free Sample Control":
         return <FreeSampleView enabled={sampleEnabled} setEnabled={setSampleEnabled} price={samplePrice} setPrice={setSamplePrice} minimum={sampleMinimum} setMinimum={setSampleMinimum} notify={notify}/>;
       case "Notifications":
@@ -377,8 +392,10 @@ export default function AdminPage() {
         return <TestimonialsView testimonials={testimonials} setTestimonials={setTestimonials} setPreview={setTestimonialPreview} notify={notify}/>;
       case "Therapist Management":
         return <TherapistsView therapists={therapists} setTherapists={setTherapists} addTherapist={() => openTherapistForm()} editTherapist={openTherapistForm} notify={notify}/>;
-      case "Settings":
+      case "Admin Profile & Settings":
         return <SettingsView timezone={settingsTimezone} setTimezone={setSettingsTimezone} saved={settingsSaved} setSaved={setSettingsSaved} notify={notify}/>;
+      case "Admin Users & Roles":
+        return <AdminUsersView users={adminUsers} setUsers={setAdminUsers} notify={notify}/>;
       case "Audit Logs":
         return <AuditView/>;
     }
@@ -409,7 +426,7 @@ export default function AdminPage() {
           <LanguageSwitcher/>
           <div className="admin-popover-wrap">
             <button className="admin-profile-trigger" onClick={() => { setProfileMenuOpen((value) => !value); setNotificationsOpen(false); }}><span className="admin-avatar">AR</span><span className="admin-profile-name"><strong>Ananya Raman</strong><small>Administrator</small></span><ChevronDown size={14}/></button>
-            {profileMenuOpen && <div className="admin-popover profile-popover"><button onClick={() => { changeModule("Settings"); setProfileMenuOpen(false); }}>Account settings</button><button onClick={() => notify("This static demo has no sign-out service.")}>Sign out</button></div>}
+            {profileMenuOpen && <div className="admin-popover profile-popover"><button onClick={() => { changeModule("Admin Profile & Settings"); setProfileMenuOpen(false); }}>Account settings</button><button onClick={() => notify("This static demo has no sign-out service.")}>Sign out</button></div>}
           </div>
         </div>
       </header>
@@ -427,12 +444,14 @@ export default function AdminPage() {
   </main>;
 }
 
-function DashboardView({ clients, registrations, appointments, notifications, changeModule }: {
+function DashboardView({ clients, registrations, appointments, notifications, payments, changeModule }: {
   clients: Client[]; registrations: Registration[]; appointments: Appointment[]; notifications: typeof initialNotifications;
+  payments: Payment[];
   changeModule: (module: ModuleName) => void;
 }) {
   const pending = registrations.filter((item) => item.status === "Pending").length;
   const completed = 86;
+  const demoRevenue = payments.filter((payment) => payment.status === "Paid").reduce((total, payment) => total + payment.amount, 0);
   const stats = [
     { title: "Total Clients", value: clients.length + 216, delta: "+12.8%", icon: Users, tone: "mint" },
     { title: "New Registrations", value: pending, delta: "+4 this week", icon: UserPlus, tone: "violet" },
@@ -441,6 +460,7 @@ function DashboardView({ clients, registrations, appointments, notifications, ch
     { title: "Pending Sessions", value: 12, delta: "4 today", icon: Clock3, tone: "amber" },
     { title: "Pending Reviews", value: 3, delta: "Needs attention", icon: MessageSquare, tone: "rose" },
     { title: "Reports Generated", value: 42, delta: "+6 this month", icon: FileText, tone: "blue" },
+    { title: "Revenue Summary", value: `₹${demoRevenue.toLocaleString("en-IN")}`, delta: "Demo paid records only", icon: CircleDollarSign, tone: "mint" },
   ];
   return <>
     <SectionHeading eyebrow="SUNDAY, DECEMBER 6, 2026" title="Good morning, Ananya" description="Here’s what’s happening at your practice today." action={<button className="admin-button primary" onClick={() => changeModule("New Registrations")}><Plus size={16}/> Review registrations <span className="button-count">{pending}</span></button>}/>
@@ -474,7 +494,7 @@ function DashboardView({ clients, registrations, appointments, notifications, ch
         <button className="action-list-item" onClick={() => changeModule("Therapy Sessions")}><span className="action-icon blue"><Clock3 size={16}/></span><span><strong>4 session follow-ups due</strong><small>Check client wellness updates</small></span><ChevronRight size={16}/></button>
       </Panel>
     </div>
-    <p className="wellness-note"><ShieldCheck size={15}/> This workspace contains demonstration data. Energy therapy records are wellness notes and not medical diagnoses.</p>
+    <p className="wellness-note"><ShieldCheck size={15}/> This workspace contains demonstration data. Revenue is calculated only from mock records marked Paid; no payment is processed. Energy therapy records are wellness notes and not medical diagnoses.</p>
   </>;
 }
 
@@ -578,6 +598,21 @@ function ProgressView() {
   </>;
 }
 
+function AnalyticsView({ payments }: { payments: typeof initialPayments }) {
+  const scheduled = appointmentChart.reduce((total, day) => total + day.booked, 0);
+  const completed = appointmentChart.reduce((total, day) => total + day.done, 0);
+  const paidRevenue = payments.filter((payment) => payment.status === "Paid").reduce((total, payment) => total + payment.amount, 0);
+  return <>
+    <SectionHeading eyebrow="DEMO REPORTING" title="Reports & Analytics" description="Sample practice activity metrics and static charts for frontend review."/>
+    <div className="report-disclaimer"><ChartNoAxesCombined size={18}/><span><strong>Illustrative analytics only</strong><small>These charts use sample values and should not be used for operational or financial decisions.</small></span></div>
+    <div className="admin-stat-grid three-stats"><StatSimple label="Mock appointments" value={scheduled} icon={CalendarDays}/><StatSimple label="Mock completed" value={completed} icon={CircleCheck}/><StatSimple label="Mock paid amount" value={`₹${paidRevenue.toLocaleString("en-IN")}`} icon={CircleDollarSign}/></div>
+    <div className="dashboard-chart-grid">
+      <Panel title="Weekly appointment volume"><div className="chart-legend"><span><i className="legend-booked"/>Scheduled</span><span><i className="legend-done"/>Completed</span></div><div className="bar-chart">{appointmentChart.map((day) => <div className="bar-day" key={day.label}><div className="bar-pair"><i style={{ height: `${day.booked * 5}%` }}/><i style={{ height: `${day.done * 5}%` }}/></div><small>{day.label}</small></div>)}</div></Panel>
+      <Panel title="Monthly registrations"><div className="registration-chart">{registrationChart.map((month) => <div className="registration-bar" key={month.label}><i style={{ height: `${month.value * 2.4}px` }}/><small>{month.label}</small></div>)}</div></Panel>
+    </div>
+  </>;
+}
+
 function FeedbackView({ feedback, setFeedback, notify }: { feedback: typeof initialFeedback; setFeedback: (items: typeof initialFeedback) => void; notify: (message: string) => void }) {
   function setStatus(id: string, status: string) {
     setFeedback(feedback.map((item) => item.id === id ? { ...item, status } : item));
@@ -606,6 +641,74 @@ function PackagesView({ packages, setPackages, notify, onAdd }: { packages: type
     <div className="package-warning"><CircleDollarSign size={17}/><span>Prices are sample configuration values in INR. Changes remain in this browser session only.</span></div>
     <Panel title="Healing packages"><div className="admin-table-wrap"><table className="admin-table package-table"><thead><tr><th>PACKAGE NAME</th><th>DESCRIPTION</th><th>PRICE (INR)</th><th>MIN. SESSIONS</th><th>DURATION</th><th>STATUS</th><th/></tr></thead><tbody>{packages.map((item, index) => <tr key={item.name}><td><div className="package-name-cell"><span className="package-mini-icon"><Flower2 size={16}/></span><strong>{item.name}</strong></div></td><td><input className="package-description-input" aria-label={`${item.name} description`} value={item.description} onChange={(event) => setPackages(packages.map((record, row) => row === index ? { ...record, description: event.target.value } : record))}/></td><td><label className="money-input"><span>₹</span><input type="number" min="0" value={item.price} aria-label={`${item.name} price`} onChange={(event) => setPackages(packages.map((record, row) => row === index ? { ...record, price: Number(event.target.value) } : record))}/></label></td><td><input className="number-input" type="number" min="1" value={item.sessions} aria-label={`${item.name} minimum sessions`} onChange={(event) => setPackages(packages.map((record, row) => row === index ? { ...record, sessions: Number(event.target.value) } : record))}/></td><td>{item.duration}</td><td><button className={`toggle ${item.active ? "on" : ""}`} aria-label={`${item.active ? "Deactivate" : "Activate"} ${item.name}`} onClick={() => setPackages(packages.map((record, row) => row === index ? { ...record, active: !record.active } : record))}><i/></button><small className="toggle-label">{item.active ? "Active" : "Inactive"}</small></td><td><button className="admin-icon-btn small" title="Save package" onClick={() => notify(`${item.name} settings saved.`)}><Check size={15}/></button></td></tr>)}</tbody></table></div></Panel>
     <p className="wellness-note"><CircleHelp size={15}/> Keep descriptions supportive and avoid claims of medical cures or guaranteed outcomes.</p>
+  </>;
+}
+
+function ProgramsView({ programs, setPrograms, search, notify }: {
+  programs: typeof initialPrograms;
+  setPrograms: (items: typeof initialPrograms) => void;
+  search: string;
+  notify: (message: string) => void;
+}) {
+  const filtered = programs.filter((item) => `${item.id} ${item.name} ${item.focus} ${item.description}`.toLowerCase().includes(search.toLowerCase()));
+  return <>
+    <SectionHeading eyebrow="PUBLIC WELLNESS CATALOG" title="Healing Program Management" description="Review sample program descriptions, session plans, and visibility."/>
+    <div className="report-disclaimer"><ShieldCheck size={18}/><span><strong>Frontend demo catalog</strong><small>Program content is illustrative. Avoid medical claims; availability and actual arrangements are not configured.</small></span></div>
+    <Panel title={`Programs · ${filtered.length}`}>
+      <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>PROGRAM</th><th>WELLNESS FOCUS</th><th>DESCRIPTION</th><th>PLAN</th><th>VISIBILITY</th><th/></tr></thead><tbody>
+        {filtered.map((program) => <tr key={program.id}>
+          <td><strong>{program.name}</strong><small className="table-subline">{program.id}</small></td>
+          <td>{program.focus}</td>
+          <td><input className="package-description-input" aria-label={`${program.name} description`} value={program.description} onChange={(event) => setPrograms(programs.map((item) => item.id === program.id ? { ...item, description: event.target.value } : item))}/></td>
+          <td>{program.sessions} sessions · {program.duration}</td>
+          <td><Pill tone={program.active ? "green" : "neutral"}>{program.active ? "Visible" : "Hidden"}</Pill></td>
+          <td><div className="row-actions"><button className="admin-button tiny secondary" onClick={() => notify(`${program.name}: ${program.sessions} illustrative sessions over ${program.duration}.`)}><Eye size={14}/> Details</button><button className="admin-button tiny secondary" onClick={() => { setPrograms(programs.map((item) => item.id === program.id ? { ...item, active: !item.active } : item)); notify("Program visibility changed in this demo."); }}>{program.active ? "Hide" : "Show"}</button></div></td>
+        </tr>)}
+        {!filtered.length && <tr><td colSpan={6}><EmptyState title="No programs found" copy="Try a different search term."/></td></tr>}
+      </tbody></table></div>
+    </Panel>
+    <p className="wellness-note"><ShieldCheck size={15}/> Edits are held in temporary page state and reset on refresh. Package pricing is managed separately.</p>
+  </>;
+}
+
+function PaymentsView({ payments, setPayments, search, notify }: {
+  payments: typeof initialPayments;
+  setPayments: (items: typeof initialPayments) => void;
+  search: string;
+  notify: (message: string) => void;
+}) {
+  const [filter, setFilter] = useState("All statuses");
+  const filtered = payments.filter((payment) => {
+    const matchesSearch = `${payment.id} ${payment.client} ${payment.package}`.toLowerCase().includes(search.toLowerCase());
+    return matchesSearch && (filter === "All statuses" || payment.status === filter);
+  });
+  const paidTotal = payments.filter((payment) => payment.status === "Paid").reduce((total, payment) => total + payment.amount, 0);
+  return <>
+    <SectionHeading eyebrow="DEMO RECORDS ONLY" title="Payment Management" description="Review fictional payment entries. This module has no payment processor or financial integration."/>
+    <div className="report-disclaimer"><CircleDollarSign size={18}/><span><strong>No real payments are processed</strong><small>Amounts are sample INR values. Never treat this static screen as a receipt or accounting record.</small></span></div>
+    <div className="admin-stat-grid three-stats"><StatSimple label="Mock paid total" value={`₹${paidTotal.toLocaleString("en-IN")}`} icon={CircleDollarSign}/><StatSimple label="Paid entries" value={payments.filter((item) => item.status === "Paid").length} icon={CircleCheck}/><StatSimple label="Pending entries" value={payments.filter((item) => item.status === "Pending").length} icon={Clock3}/></div>
+    <Panel title={`Payment entries · ${filtered.length}`} action={<label className="filter-control"><Filter size={14}/><select className="admin-select" value={filter} onChange={(event) => setFilter(event.target.value)}><option>All statuses</option><option>Paid</option><option>Pending</option><option>Refunded</option></select></label>}>
+      <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>REFERENCE</th><th>CLIENT</th><th>PACKAGE</th><th>AMOUNT (INR)</th><th>DATE</th><th>METHOD</th><th>STATUS</th></tr></thead><tbody>
+        {filtered.map((payment) => <tr key={payment.id}><td className="mono">{payment.id}</td><td>{payment.client}</td><td>{payment.package}</td><td>₹{payment.amount.toLocaleString("en-IN")}</td><td>{payment.date}</td><td>{payment.method}</td><td><select className="admin-select compact" aria-label={`${payment.id} demo status`} value={payment.status} onChange={(event) => { setPayments(payments.map((item) => item.id === payment.id ? { ...item, status: event.target.value as Payment["status"] } : item)); notify("Demo payment status updated; no transaction was made."); }}><option>Paid</option><option>Pending</option><option>Refunded</option></select></td></tr>)}
+        {!filtered.length && <tr><td colSpan={7}><EmptyState title="No payment entries found" copy="Try another search or status."/></td></tr>}
+      </tbody></table></div>
+    </Panel>
+  </>;
+}
+
+function AdminUsersView({ users, setUsers, notify }: {
+  users: typeof initialAdminUsers;
+  setUsers: (items: typeof initialAdminUsers) => void;
+  notify: (message: string) => void;
+}) {
+  return <>
+    <SectionHeading eyebrow="DEMO ACCESS DIRECTORY" title="Admin Users & Roles" description="Manage sample workspace roles and account status for this UI demonstration."/>
+    <div className="report-disclaimer"><ShieldCheck size={18}/><span><strong>Not an access-control system</strong><small>Role edits affect only temporary page state. This frontend demo does not authenticate users or enforce permissions.</small></span></div>
+    <Panel title={`Workspace users · ${users.length}`}>
+      <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>USER</th><th>EMAIL</th><th>ROLE</th><th>STATUS</th></tr></thead><tbody>
+        {users.map((user) => <tr key={user.id}><td><div className="table-person"><span className="person-avatar">{initials(user.name)}</span><span><strong>{user.name}</strong><small>{user.id}</small></span></div></td><td>{user.email}</td><td><select className="admin-select" value={user.role} onChange={(event) => { setUsers(users.map((item) => item.id === user.id ? { ...item, role: event.target.value } : item)); notify("Demo role updated in this page session."); }}><option>Administrator</option><option>Therapist</option><option>Coordinator</option><option>Read-only</option></select></td><td><button className={`toggle ${user.status === "Active" ? "on" : ""}`} aria-label={`Set ${user.name} ${user.status === "Active" ? "inactive" : "active"}`} onClick={() => { setUsers(users.map((item) => item.id === user.id ? { ...item, status: item.status === "Active" ? "Inactive" : "Active" } : item)); notify("Demo user status updated."); }}><i/></button><small className="toggle-label">{user.status}</small></td></tr>)}
+      </tbody></table></div>
+    </Panel>
   </>;
 }
 
@@ -737,7 +840,7 @@ function PreferenceRow({ title, detail, value, onChange }: { title: string; deta
   return <div className="preference-row"><span><strong>{title}</strong><small>{detail}</small></span><button className={`toggle ${value ? "on" : ""}`} onClick={() => onChange(!value)} aria-label={`Toggle ${title}`}><i/></button></div>;
 }
 
-function StatSimple({ label, value, icon: Icon }: { label: string; value: number; icon: LucideIcon }) {
+function StatSimple({ label, value, icon: Icon }: { label: string; value: string | number; icon: LucideIcon }) {
   return <article className="admin-stat-card"><div className="stat-top"><span>{label}</span><i className="stat-icon mint"><Icon size={17}/></i></div><strong className="stat-value">{value}</strong></article>;
 }
 

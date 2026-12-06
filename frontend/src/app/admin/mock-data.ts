@@ -67,6 +67,38 @@ export const packages = [
   { name: "Free Sample Healing", description: "One introductory sample session for first-time clients.", price: 0, sessions: 1, duration: "1 session", active: true },
 ];
 
+export const initialPrograms = [
+  { id: "PR-01", name: "Diabetes Management", description: "Complementary energy support alongside medical care.", focus: "Metabolic wellbeing", sessions: 7, duration: "4 weeks", active: true },
+  { id: "PR-02", name: "Cardiac & Heart Support", description: "Complementary wellbeing support alongside professional care.", focus: "Heart wellbeing", sessions: 7, duration: "5 weeks", active: true },
+  { id: "PR-03", name: "Arthritis & Joint Relief", description: "Complementary support for joint comfort and personal wellbeing.", focus: "Joint wellbeing", sessions: 7, duration: "4 weeks", active: true },
+  { id: "PR-04", name: "Parental Care from Afar", description: "A distance-support option for one or both parents.", focus: "Distance care", sessions: 7, duration: "4 weeks", active: true },
+  { id: "PR-05", name: "Financial & Career Prosperity", description: "Wellness support for personal work and financial goals.", focus: "Personal goals", sessions: 7, duration: "5 weeks", active: true },
+  { id: "PR-06", name: "ADHD & Addiction Recovery", description: "Complementary wellbeing support for focus and recovery journeys.", focus: "Focus & recovery", sessions: 7, duration: "4 weeks", active: false },
+];
+
+export type Payment = {
+  id: string;
+  client: string;
+  package: string;
+  amount: number;
+  date: string;
+  method: string;
+  status: "Paid" | "Pending" | "Refunded";
+};
+
+export const initialPayments: Payment[] = [
+  { id: "PAY-301", client: "Meera Subramanian", package: "Arthritis / Knee Pain", amount: 6500, date: "2026-12-05", method: "Manual entry", status: "Paid" },
+  { id: "PAY-300", client: "Rajesh Kumar", package: "Diabetes Support", amount: 7000, date: "2026-12-06", method: "Offline", status: "Pending" },
+  { id: "PAY-299", client: "Lakshmi Narayanan", package: "Parental Care – Couple", amount: 10000, date: "2026-12-04", method: "Manual entry", status: "Paid" },
+  { id: "PAY-298", client: "Arun Prakash", package: "Cardiac / Bypass Support", amount: 9000, date: "2026-12-03", method: "Offline", status: "Refunded" },
+];
+
+export const initialAdminUsers = [
+  { id: "USR-01", name: "Ananya Raman", email: "ananya.r@example.test", role: "Administrator", status: "Active" },
+  { id: "USR-02", name: "Vikram Suresh", email: "vikram.s@example.test", role: "Therapist", status: "Active" },
+  { id: "USR-03", name: "Maya Krishnan", email: "maya.k@example.test", role: "Coordinator", status: "Inactive" },
+];
+
 export const initialNotifications = [
   { id: "NT-1", category: "New Registration", title: "Anand Krishnan submitted a registration", time: "9:42 AM", read: false },
   { id: "NT-2", category: "New Booking", title: "Rajesh Kumar requested an appointment", time: "8:16 AM", read: false },

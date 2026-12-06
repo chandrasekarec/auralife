@@ -405,6 +405,10 @@
   .admin-sidebar { width: 228px; }
   .admin-workspace { width: calc(100% - 228px); margin-left: 228px; }
   .admin-topbar { padding: 0 22px; }
+  .admin-top-actions { gap: 10px; }
+  .admin-search { width: min(190px,24vw); }
+  .admin-profile-name,.admin-profile-trigger > svg { display: none; }
+  .admin-profile-trigger { padding-left: 2px; }
   .admin-page-content { padding-right: 22px; padding-left: 22px; }
   .client-table { min-width: 1120px; }
 }
@@ -417,7 +421,9 @@
   .admin-topbar { padding: 0 17px; }
   .admin-top-left { gap: 10px; }
   .admin-top-actions { gap: 8px; }
-  .admin-search { width: min(245px,32vw); }
+  .admin-search { width: min(180px,24vw); }
+  .admin-profile-name,.admin-profile-trigger > svg { display: none; }
+  .admin-profile-trigger { padding-left: 2px; }
   .admin-stat-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
   .assessment-toolbar { grid-template-columns: 1fr 1fr; }
 }

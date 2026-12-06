@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Flower2 } from "lucide-react";
 import { useLanguage } from "./language-provider";
+import { publicSiteConfig } from "./public-site-config";
 
 const serviceSlugs = [
   "diabetes",
@@ -40,7 +41,7 @@ export default function GlobalFooter() {
           <nav className="global-footer-section" aria-label={t.footerOurServices}>
             <h2>{t.footerOurServices}</h2>
             {t.packageTitles.map((title, index) => (
-              <Link key={serviceSlugs[index]} href={`/book?package=${serviceSlugs[index]}`}>{title}</Link>
+              <Link key={serviceSlugs[index]} href={`/programs/${serviceSlugs[index]}`}>{title}</Link>
             ))}
           </nav>
 
@@ -52,20 +53,29 @@ export default function GlobalFooter() {
 
           <section className="global-footer-section">
             <h2>{t.footerLegal}</h2>
-            <a href="#global-footer-privacy">{t.footerPrivacyNotice}</a>
-            <a href="#global-footer-disclaimer">{t.footerWellnessDisclaimer}</a>
-            <p id="global-footer-privacy" className="global-footer-small-copy">{t.footerPrivacyCopy}</p>
+            <Link href="/privacy">{t.footerPrivacyNotice}</Link>
+            <Link href="/terms">{t.footerTerms}</Link>
+            <Link href="/wellness-disclaimer">{t.footerWellnessDisclaimer}</Link>
+            <Link href="/cancellation">{t.footerCancellation}</Link>
+            <p className="global-footer-small-copy">{t.footerPrivacyCopy}</p>
           </section>
 
           <section className="global-footer-section">
             <h2>{t.footerContact}</h2>
-            <p>{t.footerContactCopy}</p>
+            <p>{t.footerPhone}: {publicSiteConfig.contact.phone || t.contactNotConfigured}</p>
+            <p>{t.footerEmail}: {publicSiteConfig.contact.email || t.contactNotConfigured}</p>
+            <p>{t.footerAddress}: {publicSiteConfig.contact.address || t.contactNotConfigured}</p>
+            {publicSiteConfig.contact.whatsappUrl
+              ? <a href={publicSiteConfig.contact.whatsappUrl}>{t.footerWhatsApp}</a>
+              : <p>{t.footerWhatsApp}: {t.contactNotConfigured}</p>}
             <h3>{t.footerSocial}</h3>
-            <p>{t.footerSocialCopy}</p>
+            {publicSiteConfig.socialLinks.length
+              ? publicSiteConfig.socialLinks.map((item) => <a key={item.label} href={item.url} target="_blank" rel="noreferrer">{item.label}</a>)
+              : <p>{t.footerSocialCopy}</p>}
           </section>
         </div>
 
-        <p id="global-footer-disclaimer" className="global-footer-disclaimer">{t.disclaimer}</p>
+        <p className="global-footer-disclaimer">{t.disclaimer}</p>
         <div className="global-footer-bottom">
           <span>{t.footerCopyright}</span>
           <Link href="/">{t.footerHome}</Link>
