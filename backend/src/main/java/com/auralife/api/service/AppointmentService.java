@@ -2,6 +2,8 @@ package com.auralife.api.service;
 
 import com.auralife.api.dto.AdminAppointmentResponse;
 import com.auralife.api.dto.AppointmentConfirmationResponse;
+import com.auralife.api.dto.BookingStatusRequest;
+import com.auralife.api.dto.BookingStatusResponse;
 import com.auralife.api.dto.AppointmentStatusUpdateRequest;
 import com.auralife.api.dto.GuestAppointmentRequest;
 import com.auralife.api.dto.PageResponse;
@@ -144,7 +146,7 @@ public class AppointmentService {
             );
         }
 
-        validateTimezone(request.requestedStartAt(), request.timezone());
+        validateTimezone(request.timezone());
         Program program = programRepository.findBySlugAndActiveTrueAndPublishedTrue(request.programSlug())
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PROGRAM_NOT_FOUND", "Published program was not found."));
         if (!program.getSessionTypes().contains(request.sessionType())) {
@@ -207,6 +209,20 @@ public class AppointmentService {
         return PageResponse.from(appointments.map(AdminAppointmentResponse::from));
     }
 
+    @Transactional(readOnly = true)
+    public BookingStatusResponse getGuestBookingStatus(BookingStatusRequest request) {
+        Appointment appointment = appointmentRepository.findByBookingReferenceAndCustomer_PhoneE164(
+                request.bookingReference().trim().toUpperCase(),
+                request.phoneE164().trim()
+            )
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "BOOKING_NOT_FOUND",
+                "No booking request matched the reference and phone number."
+            ));
+        return BookingStatusResponse.from(appointment);
+    }
+
     @Transactional
     public AdminAppointmentResponse updateStatus(
         UUID appointmentId,
@@ -265,7 +281,7 @@ public class AppointmentService {
         if (!startAt.isAfter(OffsetDateTime.now())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "SCHEDULE_MUST_BE_FUTURE", "Scheduled time must be in the future.");
         }
-        validateTimezone(startAt, appointment.getTimezone());
+        validateTimezone(appointment.getTimezone());
 
         Healer healer = healerRepository.findActiveByIdForUpdate(request.healerId())
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ACTIVE_HEALER_NOT_FOUND", "Active healer was not found."));
@@ -356,15 +372,8 @@ public class AppointmentService {
         }
     }
 
-    private void validateTimezone(OffsetDateTime dateTime, String timezone) {
-        ZoneId zone = zoneId(timezone);
-        if (!zone.getRules().getOffset(dateTime.toInstant()).equals(dateTime.getOffset())) {
-            throw new ApiException(
-                HttpStatus.BAD_REQUEST,
-                "TIMEZONE_OFFSET_MISMATCH",
-                "The selected time offset does not match the provided timezone."
-            );
-        }
+    private void validateTimezone(String timezone) {
+        zoneId(timezone);
     }
 
     private ZoneId zoneId(String timezone) {

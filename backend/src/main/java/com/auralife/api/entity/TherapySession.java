@@ -14,6 +14,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Entity
@@ -33,6 +34,12 @@ public class TherapySession {
 
     @Column(name = "duration_minutes")
     private Short durationMinutes;
+
+    @Column(name = "actual_start_at")
+    private OffsetDateTime actualStartAt;
+
+    @Column(name = "actual_end_at")
+    private OffsetDateTime actualEndAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -64,7 +71,43 @@ public class TherapySession {
         return status;
     }
 
+    public UUID getId() {
+        return id;
+    }
+
+    public Appointment getAppointment() {
+        return appointment;
+    }
+
+    public Short getDurationMinutes() {
+        return durationMinutes;
+    }
+
+    public OffsetDateTime getActualStartAt() {
+        return actualStartAt;
+    }
+
+    public OffsetDateTime getActualEndAt() {
+        return actualEndAt;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
     public void setStatus(TherapySessionStatus status) {
         this.status = status;
+    }
+
+    public void setActualStartAt(OffsetDateTime actualStartAt) {
+        this.actualStartAt = actualStartAt;
+    }
+
+    public void setActualEndAt(OffsetDateTime actualEndAt) {
+        this.actualEndAt = actualEndAt;
     }
 }

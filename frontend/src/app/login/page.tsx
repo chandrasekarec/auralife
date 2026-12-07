@@ -2,15 +2,31 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Flower2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { LanguageSwitcher } from "../language-provider";
+import { login } from "../../lib/api";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [message, setMessage] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function showDemoNotice(event: FormEvent<HTMLFormElement>) {
+  async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage("Sign-in is not connected. No credentials were sent or stored.");
+    setMessage("");
+    setSubmitting(true);
+    try {
+      await login(email.trim(), password);
+      setPassword("");
+      router.replace("/admin");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Sign-in failed. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -26,14 +42,15 @@ export default function LoginPage() {
         <span className="demo-login-icon"><LockKeyhole size={22}/></span>
         <span className="eyebrow">Account access</span>
         <h1 className="serif">Welcome back</h1>
-        <p>Sign-in preview for the AuraLife frontend.</p>
-        <form onSubmit={showDemoNotice}>
-          <label>Email address<input type="email" autoComplete="username" required/></label>
-          <label>Password<input type="password" autoComplete="current-password" required/></label>
-          <button className="btn btn-primary" type="submit">Continue</button>
+        <p>Sign in with an AuraLife administrator account.</p>
+        <form onSubmit={signIn}>
+          <label>Email address<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+          <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+          <button className="btn btn-primary" type="submit" disabled={submitting}>{submitting ? "Signing in..." : "Continue"}</button>
         </form>
-        {message && <p className="demo-login-message" role="status">{message}</p>}
-        <div className="demo-login-notice"><ShieldCheck size={17}/><span>Demonstration only: this page does not authenticate users or protect routes. Do not enter real credentials.</span></div>
+        {message && <p className="demo-login-message" role="alert">{message}</p>}
+        <div className="demo-login-notice"><ShieldCheck size={17}/><span>Credentials are sent to the configured AuraLife API and are not stored in browser storage.</span></div>
+        <Link className="demo-login-back" href="/register">Need a customer account? Create one</Link>
         <Link className="demo-login-back" href="/">Return to AuraLife</Link>
       </section>
     </main>

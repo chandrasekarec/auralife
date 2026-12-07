@@ -1,0 +1,317 @@
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8087/api/v1").replace(/\/+$/, "");
+
+export type ApiProgram = {
+  slug: string;
+  locale: string;
+  title: string;
+  description: string;
+  sessionCount: number | null;
+  sessionDurationMinutes: number | null;
+  sessionTypes: string[];
+};
+
+export type ApiCondition = {
+  slug: string;
+  category: string;
+  name: string;
+  description: string;
+  sortOrder: number;
+  programSlug: string | null;
+};
+
+export type ApiChakra = {
+  id: string;
+  slug: string;
+  color: string;
+  sortOrder: number;
+  name: string;
+  location: string | null;
+  description: string;
+};
+
+export type ApiFaq = {
+  id: string;
+  pageKey: string;
+  question: string;
+  answer: string;
+  sortOrder: number;
+};
+
+export type ApiTestimonial = {
+  id: string;
+  locale: string;
+  displayName: string | null;
+  content: string;
+  rating: number | null;
+  publishedAt: string;
+};
+
+export type ApiHealer = {
+  displayName: string;
+  biography: string | null;
+};
+
+export type ApiPage<T> = {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+};
+
+export type AdminDashboard = {
+  customers: number;
+  pendingAppointments: number;
+  confirmedAppointments: number;
+  completedSessions: number;
+  openContactMessages: number;
+};
+
+export type AdminAppointment = {
+  id: string;
+  bookingReference: string;
+  status: string;
+  requestSource: string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string | null;
+  programSlug: string;
+  sessionType: string;
+  requestedStartAt: string;
+  scheduledStartAt: string | null;
+  scheduledEndAt: string | null;
+  timezone: string;
+  healerId: string | null;
+};
+
+export type AdminHealer = { id: string; displayName: string; timezone: string | null };
+export type AdminCustomer = { id: string; fullName: string; phoneE164: string; email: string | null; createdAt: string; appointmentCount: number };
+export type AdminSession = { id: string; appointmentId: string; status: string; actualStartAt: string | null; actualEndAt: string | null; durationMinutes: number | null; customerName: string; programSlug: string };
+export type AdminContactMessage = { id: string; senderName: string; senderEmail: string | null; message: string; status: string; createdAt: string };
+export type AdminProgram = {
+  id: string;
+  slug: string;
+  priceAmount: number | null;
+  currency: string | null;
+  sessionCount: number | null;
+  sessionDurationMinutes: number | null;
+  sessionTypes: string[];
+  active: boolean;
+  published: boolean;
+  translations: Record<string, { title: string; description: string; intendedAudience: string | null; objectives: string[]; sessionProcess: string[] }>;
+};
+export type AdminFaq = { id: string; pageKey: string; locale: string; question: string; answer: string; sortOrder: number; active: boolean; published: boolean };
+export type AdminCondition = { id: string; slug: string; category: string; name: string; description: string; sortOrder: number; published: boolean };
+export type AdminChakra = { id: string; slug: string; color: string; sortOrder: number; name: string; location: string | null; description: string; active: boolean };
+export type AdminTestimonial = { id: string; locale: string; displayName: string | null; content: string; rating: number | null; approved: boolean; published: boolean; submittedAt: string };
+export type AdminUser = { id: string; email: string; status: string; createdAt: string; roles: string[] };
+
+export type BookingRequest = {
+  fullName: string;
+  phoneE164: string;
+  email?: string;
+  city?: string;
+  country?: string;
+  programSlug: string;
+  requestedStartAt: string;
+  timezone: string;
+  sessionType: "ONLINE" | "DISTANCE" | "IN_PERSON";
+  privacyConsentAccepted: true;
+  wellnessDisclaimerAccepted: true;
+};
+
+export type BookingResponse = {
+  appointmentId: string;
+  bookingReference: string;
+  status: string;
+  message: string;
+  programSlug: string;
+  requestedStartAt: string;
+};
+
+export type AuthResponse = {
+  accessToken: string;
+  refreshToken: string;
+  tokenType: string;
+  expiresInSeconds: number;
+  userId: string;
+  email: string;
+  roles: string[];
+};
+
+export type RegistrationRequest = {
+  fullName: string;
+  email: string;
+  password: string;
+  phoneE164: string;
+};
+
+export type RegistrationResponse = {
+  userId: string;
+  status: string;
+  message: string;
+};
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+let accessToken: string | null = null;
+let refreshToken: string | null = null;
+let refreshInProgress: Promise<boolean> | null = null;
+
+async function decodeResponse<T>(response: Response): Promise<T> {
+  const body = await response.json().catch(() => null) as { code?: string; message?: string } | null;
+  if (!response.ok) {
+    throw new ApiError(response.status, body?.code ?? "REQUEST_FAILED", body?.message ?? "The request could not be completed.");
+  }
+  return body as T;
+}
+
+export async function getPrograms(locale: string): Promise<ApiProgram[]> {
+  const response = await fetch(`${API_BASE_URL}/programs?locale=${encodeURIComponent(locale)}`, { cache: "no-store" });
+  return decodeResponse<ApiProgram[]>(response);
+}
+
+export async function getProgram(slug: string, locale: string): Promise<ApiProgram> {
+  const response = await fetch(
+    `${API_BASE_URL}/programs/${encodeURIComponent(slug)}?locale=${encodeURIComponent(locale)}`,
+    { cache: "no-store" },
+  );
+  return decodeResponse<ApiProgram>(response);
+}
+
+export async function getConditions(locale: string): Promise<ApiCondition[]> {
+  const response = await fetch(`${API_BASE_URL}/public/conditions?locale=${encodeURIComponent(locale)}`, { cache: "no-store" });
+  return decodeResponse<ApiCondition[]>(response);
+}
+
+export async function getChakras(locale: string): Promise<ApiChakra[]> {
+  const response = await fetch(`${API_BASE_URL}/public/chakras?locale=${encodeURIComponent(locale)}`, { cache: "no-store" });
+  return decodeResponse<ApiChakra[]>(response);
+}
+
+export async function getFaqs(page: string, locale: string): Promise<ApiFaq[]> {
+  const query = new URLSearchParams({ page, locale });
+  const response = await fetch(`${API_BASE_URL}/public/faqs?${query}`, { cache: "no-store" });
+  return decodeResponse<ApiFaq[]>(response);
+}
+
+export async function getTestimonials(locale: string): Promise<ApiTestimonial[]> {
+  const response = await fetch(`${API_BASE_URL}/public/testimonials?locale=${encodeURIComponent(locale)}`, { cache: "no-store" });
+  return decodeResponse<ApiTestimonial[]>(response);
+}
+
+export async function getHealers(): Promise<ApiHealer[]> {
+  const response = await fetch(`${API_BASE_URL}/public/healer`, { cache: "no-store" });
+  return decodeResponse<ApiHealer[]>(response);
+}
+
+export async function submitContact(name: string, email: string, message: string): Promise<{ id: string; status: string; message: string }> {
+  const response = await fetch(`${API_BASE_URL}/contact`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, ...(email.trim() ? { email: email.trim() } : {}), message }),
+  });
+  return decodeResponse(response);
+}
+
+export async function submitBooking(request: BookingRequest): Promise<BookingResponse> {
+  const response = await fetch(`${API_BASE_URL}/appointments`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": crypto.randomUUID(),
+    },
+    body: JSON.stringify(request),
+  });
+  return decodeResponse<BookingResponse>(response);
+}
+
+export async function register(request: RegistrationRequest): Promise<RegistrationResponse> {
+  const response = await fetch(`${API_BASE_URL}/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  return decodeResponse<RegistrationResponse>(response);
+}
+
+export async function login(email: string, password: string): Promise<AuthResponse> {
+  const response = await fetch(`${API_BASE_URL}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  const result = await decodeResponse<AuthResponse>(response);
+  if (!result.roles.includes("ADMIN")) {
+    throw new ApiError(403, "ADMIN_ROLE_REQUIRED", "This account does not have administrator access.");
+  }
+  accessToken = result.accessToken;
+  refreshToken = result.refreshToken;
+  return result;
+}
+
+async function refreshAccessToken(): Promise<boolean> {
+  if (!refreshToken) return false;
+  if (!refreshInProgress) {
+    refreshInProgress = fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken }),
+    })
+      .then(async (response) => {
+        const result = await decodeResponse<AuthResponse>(response);
+        accessToken = result.accessToken;
+        refreshToken = result.refreshToken;
+        return true;
+      })
+      .catch(() => {
+        accessToken = null;
+        refreshToken = null;
+        return false;
+      })
+      .finally(() => {
+        refreshInProgress = null;
+      });
+  }
+  return refreshInProgress;
+}
+
+export async function adminRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const send = () => fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...init.headers,
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
+    cache: "no-store",
+  });
+  let response = await send();
+  if (response.status === 401 && await refreshAccessToken()) response = await send();
+  return decodeResponse<T>(response);
+}
+
+export async function logout(): Promise<void> {
+  const currentRefreshToken = refreshToken;
+  accessToken = null;
+  refreshToken = null;
+  if (!currentRefreshToken) return;
+  const response = await fetch(`${API_BASE_URL}/auth/logout`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken: currentRefreshToken }),
+  });
+  if (!response.ok && response.status !== 204) {
+    throw new ApiError(response.status, "LOGOUT_FAILED", "Could not revoke the current refresh token.");
+  }
+}

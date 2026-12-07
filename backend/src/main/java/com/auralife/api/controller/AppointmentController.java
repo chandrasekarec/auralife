@@ -1,6 +1,8 @@
 package com.auralife.api.controller;
 
 import com.auralife.api.dto.AppointmentConfirmationResponse;
+import com.auralife.api.dto.BookingStatusRequest;
+import com.auralife.api.dto.BookingStatusResponse;
 import com.auralife.api.dto.GuestAppointmentRequest;
 import com.auralife.api.dto.PageResponse;
 import com.auralife.api.dto.AdminAppointmentResponse;
@@ -36,6 +38,11 @@ public class AppointmentController {
         @RequestHeader("Idempotency-Key") String idempotencyKey
     ) {
         return appointmentService.requestGuestAppointment(request, idempotencyKey);
+    }
+
+    @PostMapping("/status")
+    public BookingStatusResponse bookingStatus(@Valid @RequestBody BookingStatusRequest request) {
+        return appointmentService.getGuestBookingStatus(request);
     }
 
     @GetMapping("/mine")

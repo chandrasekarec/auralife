@@ -21,6 +21,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
 
     Optional<Appointment> findByIdAndCustomerUserId(UUID appointmentId, UUID userId);
 
+    Optional<Appointment> findByBookingReferenceAndCustomer_PhoneE164(String bookingReference, String phoneE164);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select appointment from Appointment appointment where appointment.id = :id")
     Optional<Appointment> findByIdForUpdate(@Param("id") UUID id);

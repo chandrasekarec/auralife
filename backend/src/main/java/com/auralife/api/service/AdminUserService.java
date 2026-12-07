@@ -6,6 +6,7 @@ import com.auralife.api.entity.UserStatus;
 import com.auralife.api.exception.ApiException;
 import com.auralife.api.repository.UserAccountRepository;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -17,6 +18,13 @@ public class AdminUserService {
 
     public AdminUserService(UserAccountRepository userAccountRepository) {
         this.userAccountRepository = userAccountRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminUserResponse> listAll() {
+        return userAccountRepository.findAllByOrderByCreatedAtDesc().stream()
+            .map(AdminUserResponse::from)
+            .toList();
     }
 
     @Transactional

@@ -6,6 +6,7 @@ import java.util.UUID;
 
 public record AdminAppointmentResponse(
     UUID id,
+    String bookingReference,
     String status,
     String requestSource,
     String customerName,
@@ -22,6 +23,7 @@ public record AdminAppointmentResponse(
     public static AdminAppointmentResponse from(Appointment appointment) {
         return new AdminAppointmentResponse(
             appointment.getId(),
+            appointment.getBookingReference(),
             appointment.getStatus().name(),
             appointment.getRequestSource(),
             appointment.getCustomer().getFullName(),

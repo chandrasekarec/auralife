@@ -6,6 +6,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.PrePersist;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -21,12 +23,20 @@ public class Role {
     @Column(name = "display_name", nullable = false, length = 80)
     private String displayName;
 
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
     protected Role() {
     }
 
     public Role(String code, String displayName) {
         this.code = code;
         this.displayName = displayName;
+    }
+
+    @PrePersist
+    void onCreate() {
+        createdAt = Instant.now();
     }
 
     public UUID getId() {
@@ -39,5 +49,9 @@ public class Role {
 
     public String getDisplayName() {
         return displayName;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 }

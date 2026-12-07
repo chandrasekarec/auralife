@@ -1,17 +1,10 @@
 "use client";
 
+import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, HeartPulse, Droplets, Bone, UsersRound, ChartNoAxesCombined, Brain, Sparkles, ShieldCheck } from "lucide-react";
 import { useLanguage } from "../language-provider";
 import Link from "next/link";
-
-const packages = [
-  { slug:"diabetes", title:"Diabetes Management", text:"Energetic support for metabolic vitality, aligned alongside medical care.", icon: Droplets, tone:"#72977f" },
-  { slug:"cardiac-bypass-support", title:"Cardiac & Heart Support", text:"Specialized cleansing and revitalizing support for cardiovascular wellbeing.", icon: HeartPulse, tone:"#b77974" },
-  { slug:"knee-joint-pain", title:"Arthritis & Joint Relief", text:"Support for knee pain, stiffness, leg pain and swelling.", icon: Bone, tone:"#7f9aaa" },
-  { slug:"parental-couple", title:"Parental Care from Afar", text:"Compassionate distance healing plans for one or both elderly parents.", icon: UsersRound, tone:"#b5a478" },
-  { slug:"financial-healing", title:"Financial & Career Prosperity", text:"Clear abundance blocks and strengthen goals around work and wealth.", icon: ChartNoAxesCombined, tone:"#758f78" },
-  { slug:"adhd-addiction", title:"ADHD & Addiction Recovery", text:"Confidential, calming support for focus and long-term recovery.", icon: Brain, tone:"#9a8192" },
-];
+import { getConditions, getFaqs, getPrograms, getTestimonials, submitContact, type ApiCondition, type ApiFaq, type ApiProgram, type ApiTestimonial } from "../../lib/api";
 
 const chakras = [
   ["Crown","#8e7dc1","Crown"],["Forehead","#789ac3","Ajna"],["Throat","#64aab5","Throat"],
@@ -21,13 +14,64 @@ const chakras = [
 ];
 
 export default function Home() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = language === "tx" ? "tanglish" : language;
+  const [programs, setPrograms] = useState<ApiProgram[]>([]);
+  const [conditions, setConditions] = useState<ApiCondition[]>([]);
+  const [faqs, setFaqs] = useState<ApiFaq[]>([]);
+  const [testimonials, setTestimonials] = useState<ApiTestimonial[]>([]);
+  const [contentError, setContentError] = useState("");
+  const [contactStatus, setContactStatus] = useState("");
+  const [contactError, setContactError] = useState("");
+  const [contactSubmitting, setContactSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([getPrograms(locale), getConditions(locale), getFaqs("home", locale), getTestimonials(locale)])
+      .then(([programResult, conditionResult, faqResult, testimonialResult]) => {
+        if (!active) return;
+        setPrograms(programResult);
+        setConditions(conditionResult);
+        setFaqs(faqResult);
+        setTestimonials(testimonialResult);
+        setContentError("");
+      })
+      .catch(() => {
+        if (active) setContentError("Website content could not be loaded. Please try again later.");
+      });
+    return () => { active = false; };
+  }, [locale]);
+
   const chakraLabels: Record<string, string> = {
     Crown:t.chakraName[10], Forehead:t.chakraName[9], Throat:t.chakraName[8],
     Heart:t.chakraName[6], "Solar Plexus":t.chakraName[5], Navel:t.chakraName[3],
     Sex:t.chakraName[1], Basic:t.chakraName[0], Spleen:t.chakraName[4],
     "Meng Mein":t.chakraName[2], "Heart Back":t.chakraName[7],
   };
+
+  async function sendContactMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!form.reportValidity() || contactSubmitting) return;
+    const values = new FormData(form);
+    setContactError("");
+    setContactStatus("");
+    setContactSubmitting(true);
+    try {
+      const result = await submitContact(
+        String(values.get("name") ?? ""),
+        String(values.get("email") ?? ""),
+        String(values.get("message") ?? ""),
+      );
+      setContactStatus(result.message);
+      form.reset();
+    } catch (error) {
+      setContactError(error instanceof Error ? error.message : "The message could not be sent. Please try again.");
+    } finally {
+      setContactSubmitting(false);
+    }
+  }
+
   return (
     <main>
       <section className="hero" id="about">
@@ -37,10 +81,9 @@ export default function Home() {
             <h1 className="serif">{t.heroTitle}<br/><em>{t.heroAccent}</em></h1>
             <p className="hero-copy">{t.heroCopy}</p>
             <div className="hero-actions">
-              <Link className="btn btn-primary" href="/book?package=free-sample">{t.bookingDemoCta}<ArrowRight size={16}/></Link>
+              <Link className="btn btn-primary" href="/book?package=free-sample">{t.bookingCta}<ArrowRight size={16}/></Link>
               <a className="btn btn-outline" href="#packages">{t.explorePrograms}</a>
             </div>
-            <p className="hero-demo-note">{t.bookingDemoNotice}</p>
           </div>
           <div className="chakra-art" aria-label={t.chakraPageCopy}>
             <div className="chakra-ring"/><div className="chakra-ring"/><div className="chakra-ring"/><div className="chakra-core"><Sparkles size={38}/></div>
@@ -57,14 +100,23 @@ export default function Home() {
             <p className="muted">{t.programsCopy}</p>
           </div>
           <div className="package-grid">
-            {packages.map((item,index)=>{
-              const Icon=item.icon;
+            {programs.map((item)=>{
+              const icons: Record<string, typeof Sparkles> = {
+                diabetes: Droplets,
+                "cardiac-bypass-support": HeartPulse,
+                "knee-joint-pain": Bone,
+                "parental-couple": UsersRound,
+                "financial-healing": ChartNoAxesCombined,
+                "adhd-addiction": Brain,
+              };
+              const Icon=icons[item.slug] ?? Sparkles;
               return <article className="package-card" key={item.slug}>
-                <div className="package-icon" style={{color:item.tone}}><Icon size={21}/></div>
-                <h3 className="serif">{t.packageTitles[index]}</h3><p>{t.packageCopy[index]}</p>
+                <div className="package-icon"><Icon size={21}/></div>
+                <h3 className="serif">{item.title}</h3><p>{item.description}</p>
                 <Link className="card-link" href={`/programs/${item.slug}`}>{t.programLearnMore} <ArrowRight size={14}/></Link>
               </article>;
             })}
+            {programs.length === 0 && <p className="info-empty-state">{contentError || t.programsEmpty}</p>}
           </div>
         </div>
       </section>
@@ -75,9 +127,7 @@ export default function Home() {
             <div className="eyebrow" style={{color:"#b8caaf"}}>{t.wholePerson}</div>
             <h2 className="serif">{t.conditionsTitle}</h2>
             <p className="muted">{t.conditionsCopy}</p>
-            <div className="condition-tags">
-              {t.conditionNames.map(x=><span key={x}>{x}</span>)}
-            </div>
+            <div className="condition-tags">{conditions.map((condition) => <span key={condition.slug}>{condition.name}</span>)}</div>
           </div>
           <div className="chakra-map" id="chakra">
             {chakras.map(([name,color,label])=><div className="chakra-node" key={name}><i style={{background:color,color}}/><strong style={{fontSize:11}}>{chakraLabels[label] || label}</strong></div>)}
@@ -118,7 +168,8 @@ export default function Home() {
         <div className="container">
           <div className="section-head center"><div className="eyebrow">{t.anonymousStories}</div><h2 className="serif">{t.progressTitle}</h2><p className="muted">{t.testimonialsDemoNote}</p></div>
           <div className="testimonial-strip">
-            {t.testimonials.map(([meta,text])=><article className="quote" key={meta}><ShieldCheck size={20} color="#7e9a86"/><p>&ldquo;{text}&rdquo;</p><div className="quote-meta">{meta}</div></article>)}
+            {testimonials.map((item)=><article className="quote" key={item.id}><ShieldCheck size={20} color="#7e9a86"/><p>&ldquo;{item.content}&rdquo;</p><div className="quote-meta">{item.displayName || t.anonymousStories}</div></article>)}
+            {testimonials.length === 0 && <p className="info-empty-state">{t.noTestimonials}</p>}
           </div>
         </div>
       </section>
@@ -126,14 +177,25 @@ export default function Home() {
       <section className="section home-faq" id="faq">
         <div className="container">
           <div className="section-head center"><div className="eyebrow">{t.clientSupport}</div><h2 className="serif">{t.faqTitle}</h2></div>
-          <div className="home-faq-list">{t.homeFaqs.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>
+          <div className="home-faq-list">{faqs.map((item) => <details key={item.id}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</div>
         </div>
       </section>
 
       <section className="section home-contact" id="contact">
         <div className="container home-contact-card">
-          <div><div className="eyebrow">{t.footerContact}</div><h2 className="serif">{t.contactSectionTitle}</h2><p>{t.contactSectionCopy}</p></div>
-          <Link className="btn btn-primary" href="/book">{t.contactBookingLink} <ArrowRight size={15}/></Link>
+          <div>
+            <div className="eyebrow">{t.footerContact}</div>
+            <h2 className="serif">{t.contactSectionTitle}</h2>
+            <p>{t.contactSectionCopy}</p>
+            <form className="home-contact-form" onSubmit={sendContactMessage}>
+              <label>{t.fullName}<input name="name" required maxLength={160} /></label>
+              <label>{t.bookingEmail}<input name="email" type="email" maxLength={254} /></label>
+              <label>{t.contactMessageLabel}<textarea name="message" required minLength={10} maxLength={5000} rows={4} /></label>
+              <button className="btn btn-primary" type="submit" disabled={contactSubmitting}>{contactSubmitting ? t.contactSubmitting : t.contactSend}<ArrowRight size={15}/></button>
+              {contactStatus && <p role="status">{contactStatus}</p>}
+              {contactError && <p role="alert">{contactError}</p>}
+            </form>
+          </div>
         </div>
       </section>
 

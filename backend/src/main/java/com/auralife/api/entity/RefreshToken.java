@@ -12,6 +12,8 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "refresh_tokens")
@@ -24,6 +26,7 @@ public class RefreshToken {
     @JoinColumn(name = "user_id", nullable = false)
     private UserAccount user;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "token_hash", nullable = false, unique = true, length = 64, columnDefinition = "char(64)")
     private String tokenHash;
 
@@ -35,6 +38,10 @@ public class RefreshToken {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "replaced_by")
+    private RefreshToken replacedBy;
 
     protected RefreshToken() {
     }
@@ -64,6 +71,18 @@ public class RefreshToken {
 
     public Instant getRevokedAt() {
         return revokedAt;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public RefreshToken getReplacedBy() {
+        return replacedBy;
+    }
+
+    public void setReplacedBy(RefreshToken replacedBy) {
+        this.replacedBy = replacedBy;
     }
 
     public void revoke() {

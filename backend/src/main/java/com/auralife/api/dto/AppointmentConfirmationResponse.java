@@ -6,6 +6,7 @@ import java.util.UUID;
 
 public record AppointmentConfirmationResponse(
     UUID appointmentId,
+    String bookingReference,
     String status,
     String message,
     String programSlug,
@@ -14,6 +15,7 @@ public record AppointmentConfirmationResponse(
     public static AppointmentConfirmationResponse from(Appointment appointment) {
         return new AppointmentConfirmationResponse(
             appointment.getId(),
+            appointment.getBookingReference(),
             appointment.getStatus().name(),
             "Request received. It is pending and is not a confirmed appointment.",
             appointment.getProgram().getSlug(),

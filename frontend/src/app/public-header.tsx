@@ -74,6 +74,7 @@ export default function PublicHeader() {
                 {label}
               </Link>
             ))}
+            <Link href="/register" onClick={() => setOpenMenuPath(null)}>{t.navRegister}</Link>
             <Link href="/login" onClick={() => setOpenMenuPath(null)}>{t.login}</Link>
             <Link
               className={`btn btn-primary nav-primary${activeKey === "book" ? " active" : ""}`}
