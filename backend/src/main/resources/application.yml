@@ -5,8 +5,8 @@ spring:
     name: auralife-backend
   datasource:
     url: jdbc:postgresql://${SUPABASE_DB_HOST:aws-1-ap-south-1.pooler.supabase.com}:${SUPABASE_DB_PORT:5432}/${SUPABASE_DB_NAME:postgres}?sslmode=${SUPABASE_DB_SSLMODE:disable}
-    username: postgres.cczsigovhemblrqcjtmq
-    password: SwamyBODI@12345
+    username: ${SUPABASE_DB_USERNAME}
+    password: ${SUPABASE_DB_PASSWORD}
     hikari:
       maximum-pool-size: ${DB_POOL_MAX_SIZE:5}
       minimum-idle: ${DB_POOL_MIN_IDLE:1}
