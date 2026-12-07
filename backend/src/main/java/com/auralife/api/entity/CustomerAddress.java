@@ -54,6 +54,38 @@ public class CustomerAddress {
         this.primary = primary;
     }
 
+    public UUID getId() {
+        return id;
+    }
+
+    public Customer getCustomer() {
+        return customer;
+    }
+
+    public String getCity() {
+        return city;
+    }
+
+    public String getCountry() {
+        return country;
+    }
+
+    public String getTimezone() {
+        return timezone;
+    }
+
+    public boolean isPrimary() {
+        return primary;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();

@@ -1,4 +1,4 @@
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api/v1").replace(/\/+$/, "");
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8087/api/v1").replace(/\/+$/, "");
 
 export type ApiProgram = {
   slug: string;
@@ -139,6 +139,19 @@ export type AuthResponse = {
   roles: string[];
 };
 
+export type RegistrationRequest = {
+  fullName: string;
+  email: string;
+  password: string;
+  phoneE164: string;
+};
+
+export type RegistrationResponse = {
+  userId: string;
+  status: string;
+  message: string;
+};
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -221,6 +234,15 @@ export async function submitBooking(request: BookingRequest): Promise<BookingRes
     body: JSON.stringify(request),
   });
   return decodeResponse<BookingResponse>(response);
+}
+
+export async function register(request: RegistrationRequest): Promise<RegistrationResponse> {
+  const response = await fetch(`${API_BASE_URL}/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  return decodeResponse<RegistrationResponse>(response);
 }
 
 export async function login(email: string, password: string): Promise<AuthResponse> {

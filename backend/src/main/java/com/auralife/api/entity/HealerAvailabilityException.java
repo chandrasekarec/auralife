@@ -8,7 +8,9 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -35,7 +37,23 @@ public class HealerAvailabilityException {
     @Column(length = 240)
     private String note;
 
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
     protected HealerAvailabilityException() {
+    }
+
+    @PrePersist
+    void onCreate() {
+        createdAt = Instant.now();
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public Healer getHealer() {
+        return healer;
     }
 
     public OffsetDateTime getStartsAt() {
@@ -48,5 +66,13 @@ public class HealerAvailabilityException {
 
     public boolean isAvailable() {
         return available;
+    }
+
+    public String getNote() {
+        return note;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 }

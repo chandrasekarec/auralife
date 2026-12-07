@@ -60,4 +60,28 @@ public class AppointmentStatusHistory {
     void onCreate() {
         changedAt = Instant.now();
     }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public Appointment getAppointment() {
+        return appointment;
+    }
+
+    public AppointmentStatus getPreviousStatus() {
+        return previousStatus;
+    }
+
+    public AppointmentStatus getNewStatus() {
+        return newStatus;
+    }
+
+    public UserAccount getChangedBy() {
+        return changedBy;
+    }
+
+    public Instant getChangedAt() {
+        return changedAt;
+    }
 }

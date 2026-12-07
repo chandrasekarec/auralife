@@ -160,6 +160,10 @@ public class Appointment {
         return requestFingerprint;
     }
 
+    public String getIdempotencyKey() {
+        return idempotencyKey;
+    }
+
     public String getBookingReference() {
         return bookingReference;
     }

@@ -50,6 +50,7 @@ export default function LoginPage() {
         </form>
         {message && <p className="demo-login-message" role="alert">{message}</p>}
         <div className="demo-login-notice"><ShieldCheck size={17}/><span>Credentials are sent to the configured AuraLife API and are not stored in browser storage.</span></div>
+        <Link className="demo-login-back" href="/register">Need a customer account? Create one</Link>
         <Link className="demo-login-back" href="/">Return to AuraLife</Link>
       </section>
     </main>

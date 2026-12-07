@@ -6,7 +6,7 @@ Independent REST API for the AuraLife frontend. The backend uses Java 25, Spring
 
 1. Install Java 25 and use the Maven wrapper included in this folder.
 2. Copy `.env.example` to `.env`. Fill in the Supabase database values and generate a random `JWT_SECRET_BASE64` (at least 32 random bytes, Base64 encoded). Never commit `.env`.
-3. Use your Supabase project's connection settings. For a long-running backend, use the direct database endpoint or the Supabase session pooler; use the exact host, port, username, and TLS mode shown by Supabase. Transaction-mode poolers can be unsuitable for Flyway DDL at application startup.
+3. Use your Supabase project's connection settings. For a long-running backend, use the direct database endpoint or the Supabase session pooler. Transaction-mode poolers can be unsuitable for Flyway DDL at application startup.
 4. Set `CORS_ALLOWED_ORIGINS` to the exact frontend origin (for local development, `http://localhost:3000`). Set the approved privacy, wellness-disclaimer, and testimonial-consent version identifiers before accepting submissions.
 5. From `backend\`, run:
 
@@ -14,7 +14,7 @@ Independent REST API for the AuraLife frontend. The backend uses Java 25, Spring
    .\mvnw.cmd spring-boot:run
    ```
 
-The default `local` profile reads `.env` from the backend working directory. Flyway applies migrations in order and Hibernate validates, but does not create, the production schema. HikariCP defaults to a maximum of five connections; tune `DB_POOL_MAX_SIZE` and `DB_POOL_MIN_IDLE` to fit the Supabase connection limit.
+The default `local` profile reads `.env` from the backend working directory. Database host, username, and password must be supplied; the application has no embedded connection credentials. The PostgreSQL connection uses `sslmode=disable`. Flyway applies migrations in order and Hibernate validates, but does not create, the production schema. HikariCP defaults to a maximum of five connections; tune `DB_POOL_MAX_SIZE` and `DB_POOL_MIN_IDLE` to fit the Supabase connection limit.
 
 To provision the first administrator, set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` in the environment. The password must be at least 12 characters and no more than 72 UTF-8 bytes. The bootstrap process creates an account only when the email is unused. Remove both variables once the account has been created. Admins are not seeded with a shared or fictional password.
 

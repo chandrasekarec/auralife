@@ -38,7 +38,7 @@ public class Program {
     private BigDecimal priceAmount;
 
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.CHAR)
-@Column(name = "currency", length = 3, columnDefinition = "char(3)")
+    @Column(name = "currency", length = 3, columnDefinition = "char(3)")
     private String currency;
 
     @Column(name = "session_count")

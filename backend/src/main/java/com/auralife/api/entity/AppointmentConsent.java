@@ -46,4 +46,24 @@ public class AppointmentConsent {
     void onCreate() {
         acceptedAt = Instant.now();
     }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public Appointment getAppointment() {
+        return appointment;
+    }
+
+    public String getConsentType() {
+        return consentType;
+    }
+
+    public String getPolicyVersion() {
+        return policyVersion;
+    }
+
+    public Instant getAcceptedAt() {
+        return acceptedAt;
+    }
 }
