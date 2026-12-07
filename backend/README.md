@@ -14,7 +14,7 @@ Independent REST API for the AuraLife frontend. The backend uses Java 25, Spring
    .\mvnw.cmd spring-boot:run
    ```
 
-The default `local` profile reads `.env` from the backend working directory. Database host, username, and password must be supplied; the application has no embedded connection credentials. The PostgreSQL connection uses `sslmode=disable`. Flyway applies migrations in order and Hibernate validates, but does not create, the production schema. HikariCP defaults to a maximum of five connections; tune `DB_POOL_MAX_SIZE` and `DB_POOL_MIN_IDLE` to fit the Supabase connection limit.
+The default `local` profile reads `.env` from the backend working directory. Database host, username, and password must be supplied; the application has no embedded connection credentials. The PostgreSQL URL uses the `SUPABASE_DB_SSLMODE` environment variable and defaults to `require`. Flyway applies migrations in order and Hibernate validates, but does not create, the production schema. HikariCP defaults to a maximum of five connections; tune `DB_POOL_MAX_SIZE` and `DB_POOL_MIN_IDLE` to fit the Supabase connection limit.
 
 To provision the first administrator, set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` in the environment. The password must be at least 12 characters and no more than 72 UTF-8 bytes. The bootstrap process creates an account only when the email is unused. Remove both variables once the account has been created. Admins are not seeded with a shared or fictional password.
 
@@ -27,6 +27,43 @@ The frontend is independently deployable from `frontend\`. Copy `frontend\.env.e
 - Terminate HTTPS at the hosting platform or trusted reverse proxy. Forwarded headers are enabled; only trust proxy infrastructure under your control.
 - Configure gateway/WAF rate limits, request-size limits, monitoring, backups, and alerting before public launch.
 - Supabase Storage variables are present for future use, but this backend does not currently upload or serve media.
+
+## Render Free deployment
+
+The backend is a separate Docker web service; Netlify hosts only the frontend. In Render, create a Web Service from this repository with:
+
+| Setting | Value |
+|---|---|
+| Language | Docker |
+| Root Directory | `backend` |
+| Dockerfile Path | `./Dockerfile` |
+| Plan | Free |
+| Health Check Path | `/actuator/health` |
+| Auto-Deploy | Disabled until a deploy is explicitly approved |
+
+Leave Docker Command unset so the image entrypoint is used. Render supplies `PORT` (normally `10000`); the application listens on it, with `SERVER_PORT` retained as a local fallback. Set these environment variables in Render's service settings, not in Git:
+
+| Variable | Value |
+|---|---|
+| `SPRING_PROFILES_ACTIVE` | `prod` |
+| `SUPABASE_DB_HOST` | Supabase direct or session-pooler host |
+| `SUPABASE_DB_PORT` | Supabase connection port |
+| `SUPABASE_DB_NAME` | Supabase database name, usually `postgres` |
+| `SUPABASE_DB_USERNAME` | Supabase database username |
+| `SUPABASE_DB_PASSWORD` | Supabase database password (secret) |
+| `SUPABASE_DB_SSLMODE` | `require` |
+| `JWT_SECRET_BASE64` | A randomly generated Base64 key containing at least 32 random bytes (secret) |
+| `CORS_ALLOWED_ORIGINS` | `https://auralife-wzog.netlify.app` |
+| `PRIVACY_POLICY_VERSION` | `001` |
+| `WELLNESS_DISCLAIMER_VERSION` | `001` |
+
+Set `TESTIMONIAL_CONSENT_VERSION` only when an approved version is ready for testimonial submissions. Do not set `BOOTSTRAP_ADMIN_EMAIL` or `BOOTSTRAP_ADMIN_PASSWORD` for the existing administrator. Do not set the Render `PORT` variable manually. Use a Supabase direct connection or session pooler; a transaction-mode pooler can be unsuitable for Flyway DDL.
+
+After Render assigns a service URL, the health endpoint is `https://<service-name>.onrender.com/actuator/health` and the API base URL is `https://<service-name>.onrender.com/api/v1`. Set Netlify's `NEXT_PUBLIC_API_BASE_URL` to that API base URL, then rebuild the frontend. Do not place database credentials or JWT secrets in Netlify variables.
+
+Render Free services spin down after 15 minutes without traffic and can take about a minute to wake. Render also documents Free as unsuitable for production and may suspend services that initiate unusually high external traffic. This service stores persistent application data in Supabase, not on the container filesystem, but availability will still be intermittent on Free.
+
+Flyway runs automatically at startup. In particular, `V13__appointment_booking_reference.sql` backfills existing appointments whose booking reference is null. Check the Supabase `auralife.flyway_schema_history` read-only before the first deployment; if V13 is pending, starting the service will update those rows. Do not deploy until that migration's status and any required data change are approved. No deployment or database migration is performed by preparing this configuration.
 
 ## API documentation
 
