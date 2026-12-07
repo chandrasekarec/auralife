@@ -54,6 +54,7 @@ Leave Docker Command unset so the image entrypoint is used. Render supplies `POR
 | `SUPABASE_DB_SSLMODE` | `require` |
 | `JWT_SECRET_BASE64` | A randomly generated Base64 key containing at least 32 random bytes (secret) |
 | `CORS_ALLOWED_ORIGINS` | `https://auralife-wzog.netlify.app` |
+| `OPENAPI_ENABLED` | `true` to enable Swagger UI and OpenAPI docs; defaults to `true` |
 | `PRIVACY_POLICY_VERSION` | `001` |
 | `WELLNESS_DISCLAIMER_VERSION` | `001` |
 
@@ -67,7 +68,7 @@ Flyway runs automatically at startup. In particular, `V13__appointment_booking_r
 
 ## API documentation
 
-With the local profile, Swagger UI is at `/swagger-ui.html` and the OpenAPI document is at `/v3/api-docs`. OpenAPI can be toggled with `OPENAPI_ENABLED`; it is disabled by the production profile.
+Swagger UI is available at `/swagger-ui/index.html` (or `/swagger-ui.html`), and the OpenAPI document is at `/v3/api-docs`. Both are enabled by default and can be disabled with `OPENAPI_ENABLED=false`. The documentation routes are public; API endpoints retain their configured authorization.
 
 ### Public and customer routes
 
