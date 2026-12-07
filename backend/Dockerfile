@@ -2,8 +2,8 @@ FROM maven:3.10.2-eclipse-temurin-25 AS build
 
 WORKDIR /workspace
 
-COPY pom.xml .
-COPY . .
+COPY backend/pom.xml .
+COPY backend/src ./src
 
 RUN mvn --batch-mode -DskipTests package
 
