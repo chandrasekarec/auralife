@@ -4,6 +4,6 @@ spring:
       ddl-auto: validate
 springdoc:
   api-docs:
-    enabled: false
+    enabled: ${OPENAPI_ENABLED:true}
   swagger-ui:
-    enabled: false
+    enabled: ${OPENAPI_ENABLED:true}
