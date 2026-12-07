@@ -1,0 +1,6 @@
+.git
+.vscode
+target/
+.env*
+application-local.yml
+*.log

@@ -16,7 +16,7 @@ const serviceSlugs = [
 
 export default function GlobalFooter() {
   const { t } = useLanguage();
-  const { contact, socialLinks } = publicSiteConfig;
+  const { practitioner, contact, socialLinks } = publicSiteConfig;
   const hasContactDetails = Boolean(contact.phone || contact.email || contact.address || contact.whatsappUrl);
   const hasSocialLinks = socialLinks.length > 0;
 
@@ -64,10 +64,11 @@ export default function GlobalFooter() {
           {(hasContactDetails || hasSocialLinks) && (
             <section className="global-footer-section">
               <h2>{t.footerContact}</h2>
-              {contact.phone && <p>{t.footerPhone}: {contact.phone}</p>}
-              {contact.email && <p>{t.footerEmail}: {contact.email}</p>}
+              <p className="global-footer-practitioner"><strong>{practitioner.name}</strong><br />{practitioner.role}</p>
+              {contact.phone && <p>{t.footerPhone}: <a href={`tel:${contact.phone.replace(/\s/g, "")}`}>{contact.phone}</a></p>}
+              {contact.email && <p>{t.footerEmail}: <a href={`mailto:${contact.email}`}>{contact.email}</a></p>}
               {contact.address && <p>{t.footerAddress}: {contact.address}</p>}
-              {contact.whatsappUrl && <a href={contact.whatsappUrl}>{t.footerWhatsApp}</a>}
+              {contact.whatsappUrl && <a href={contact.whatsappUrl} target="_blank" rel="noreferrer">{t.footerWhatsApp}</a>}
               {hasSocialLinks && <>
                 <h3>{t.footerSocial}</h3>
                 {socialLinks.map((item) => <a key={item.label} href={item.url} target="_blank" rel="noreferrer">{item.label}</a>)}
