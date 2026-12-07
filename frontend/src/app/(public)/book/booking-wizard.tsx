@@ -1,19 +1,10 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
 import { useLanguage } from "../../language-provider";
-
-const programs = [
-  { slug: "diabetes" },
-  { slug: "cardiac-bypass-support" },
-  { slug: "knee-joint-pain" },
-  { slug: "parental-couple" },
-  { slug: "financial-healing" },
-  { slug: "adhd-addiction" },
-  { slug: "free-sample" },
-];
+import { getPrograms, submitBooking, type ApiProgram, type BookingRequest } from "../../../lib/api";
 
 function subscribeToUrl(onChange: () => void) {
   window.addEventListener("popstate", onChange);
@@ -35,7 +26,12 @@ function getToday() {
 }
 
 const times = ["9:00 AM", "10:00 AM", "11:00 AM", "1:00 PM", "2:30 PM", "4:00 PM", "5:00 PM"];
-const zones = ["Asia/Kolkata (IST)", "America/New_York (EST)", "Europe/London (GMT)", "Asia/Dubai (GST)"];
+const zones = [
+  { value: "Asia/Kolkata", label: "Asia/Kolkata (IST)" },
+  { value: "America/New_York", label: "America/New_York (EST)" },
+  { value: "Europe/London", label: "Europe/London (GMT)" },
+  { value: "Asia/Dubai", label: "Asia/Dubai (GST)" },
+];
 
 type BookingDetails = {
   program: string;
@@ -45,7 +41,7 @@ type BookingDetails = {
   email: string;
   city: string;
   country: string;
-  format: string;
+  format: BookingRequest["sessionType"] | "";
   date: string;
   time: string;
   timezone: string;
@@ -64,30 +60,94 @@ const emptyBooking: BookingDetails = {
   format: "",
   date: "",
   time: "",
-  timezone: zones[0],
+  timezone: zones[0].value,
   privacyConsent: false,
   disclaimerConsent: false,
 };
 
+function dateTimeInZone(date: string, time: string, timezone: string) {
+  const match = /^(\d{1,2}):(\d{2}) (AM|PM)$/.exec(time);
+  if (!match) throw new Error("Choose a valid appointment time.");
+  const hour12 = Number(match[1]);
+  const minute = Number(match[2]);
+  const hour = (hour12 % 12) + (match[3] === "PM" ? 12 : 0);
+  const [year, month, day] = date.split("-").map(Number);
+  const expectedLocal = Date.UTC(year, month - 1, day, hour, minute);
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  const utcGuess = expectedLocal;
+  const parts = formatter.formatToParts(new Date(utcGuess));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const localAtGuess = Date.UTC(
+    Number(values.year),
+    Number(values.month) - 1,
+    Number(values.day),
+    Number(values.hour),
+    Number(values.minute),
+  );
+  const instant = new Date(expectedLocal - (localAtGuess - utcGuess));
+  const resolved = formatter.formatToParts(instant);
+  const resolvedValues = Object.fromEntries(resolved.map((part) => [part.type, part.value]));
+  if (
+    Number(resolvedValues.year) !== year ||
+    Number(resolvedValues.month) !== month ||
+    Number(resolvedValues.day) !== day ||
+    Number(resolvedValues.hour) !== hour ||
+    Number(resolvedValues.minute) !== minute
+  ) {
+    throw new Error("That local time is not valid in the selected timezone. Choose another time.");
+  }
+  return instant.toISOString();
+}
+
 export default function BookingWizard() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const requestedProgram = useSyncExternalStore(subscribeToUrl, getProgramFromUrl, () => "");
   const today = useSyncExternalStore(subscribeToFocus, getToday, () => "");
+  const [programs, setPrograms] = useState<ApiProgram[]>([]);
+  const [programLoadError, setProgramLoadError] = useState("");
   const [step, setStep] = useState(1);
   const [details, setDetails] = useState<BookingDetails>(emptyBooking);
   const [reference, setReference] = useState("");
+  const [submissionError, setSubmissionError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const submissionStarted = useRef(false);
+  const locale = language === "tx" ? "tanglish" : language;
   const selectedProgram = programs.some((program) => program.slug === details.program)
     ? details.program
     : programs.some((program) => program.slug === requestedProgram) ? requestedProgram : "";
-  const programIndex = programs.findIndex((program) => program.slug === selectedProgram);
-  const selectedProgramName = selectedProgram === "free-sample" || programIndex < 0
-    ? t.samplePackage
-    : t.packageTitles[programIndex];
+  const selectedProgramData = programs.find((program) => program.slug === selectedProgram);
+  const selectedProgramName = selectedProgramData?.title ?? "";
+
+  useEffect(() => {
+    let active = true;
+    getPrograms(locale)
+      .then((result) => {
+        if (active) {
+          setPrograms(result);
+          setProgramLoadError("");
+        }
+      })
+      .catch(() => {
+        if (active) setProgramLoadError(t.bookingNoPrograms);
+      });
+    return () => { active = false; };
+  }, [locale, t.bookingNoPrograms]);
 
   function update<K extends keyof BookingDetails>(key: K, value: BookingDetails[K]) {
     setDetails((current) => ({ ...current, [key]: value }));
+  }
+
+  function parseSessionType(value: string): BookingDetails["format"] {
+    return value === "ONLINE" || value === "DISTANCE" || value === "IN_PERSON" ? value : "";
   }
 
   function validateAndContinue() {
@@ -95,18 +155,43 @@ export default function BookingWizard() {
     setStep((current) => Math.min(current + 1, 4));
   }
 
-  function submitRequest(event: FormEvent<HTMLFormElement>) {
+  async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step < 4) {
       validateAndContinue();
       return;
     }
-    if (submissionStarted.current || !formRef.current?.reportValidity()) return;
-
-    submissionStarted.current = true;
-    setReference(`AL-DEMO-${Math.floor(100000 + Math.random() * 900000)}`);
-    setDetails(emptyBooking);
-    setStep(5);
+    if (submissionStarted.current || submitting || !formRef.current?.reportValidity()) return;
+    if (!selectedProgram || !details.format) {
+      setSubmissionError(t.bookingNoPrograms);
+      return;
+    }
+    const digits = details.phone.replace(/\D/g, "");
+    setSubmissionError("");
+    setSubmitting(true);
+    try {
+      const result = await submitBooking({
+        fullName: details.name.trim(),
+        phoneE164: `${details.countryCode}${digits}`,
+        ...(details.email.trim() ? { email: details.email.trim() } : {}),
+        ...(details.city.trim() ? { city: details.city.trim() } : {}),
+        ...(details.country.trim() ? { country: details.country.trim() } : {}),
+        programSlug: selectedProgram,
+        requestedStartAt: dateTimeInZone(details.date, details.time, details.timezone),
+        timezone: details.timezone,
+        sessionType: details.format,
+        privacyConsentAccepted: true,
+        wellnessDisclaimerAccepted: true,
+      });
+      submissionStarted.current = true;
+      setReference(result.bookingReference);
+      setDetails(emptyBooking);
+      setStep(5);
+    } catch (error) {
+      setSubmissionError(error instanceof Error ? error.message : t.bookingSubmissionError);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   if (step === 5) {
@@ -118,7 +203,6 @@ export default function BookingWizard() {
           <h1 className="serif">{t.bookingConfirmationTitle}</h1>
           <p>{t.bookingConfirmationCopy}</p>
           <strong className="booking-reference">{reference}</strong>
-          <p className="booking-demo-warning"><ShieldCheck size={17} aria-hidden="true" />{t.bookingNotPersisted}</p>
           <Link className="btn btn-primary" href="/">{t.returnHome}</Link>
         </section>
       </main>
@@ -164,15 +248,16 @@ export default function BookingWizard() {
             <legend>{t.bookingStepLabels[1]}</legend>
             <p className="booking-step-copy">{t.bookingProgramPrompt}</p>
             <div className="booking-program-grid">
-              {programs.map((program, index) => {
-                const title = program.slug === "free-sample" ? t.samplePackage : t.packageTitles[index];
+              {programs.map((program) => {
                 return (
                   <label className={`booking-program-option ${selectedProgram === program.slug ? "selected" : ""}`} key={program.slug}>
                     <input type="radio" name="program" required checked={selectedProgram === program.slug} onChange={() => update("program", program.slug)} />
-                    <span><strong>{title}</strong></span>
+                    <span><strong>{program.title}</strong></span>
                   </label>
                 );
               })}
+              {programLoadError && <p className="booking-error" role="alert">{programLoadError}</p>}
+              {!programLoadError && programs.length === 0 && <p className="booking-step-copy">{t.bookingNoPrograms}</p>}
             </div>
           </fieldset>
 
@@ -180,10 +265,10 @@ export default function BookingWizard() {
             <legend>{t.bookingStepLabels[2]}</legend>
             <p className="booking-step-copy">{t.bookingTimePrompt}</p>
             <div className="booking-fields-grid">
-              <label>{t.bookingPreferredFormat} <span aria-hidden="true">*</span><select name="format" required value={details.format} onChange={(event) => update("format", event.target.value)}><option value="">{t.bookingSelectFormat}</option>{t.bookingFormats.map((format) => <option key={format}>{format}</option>)}</select><small>{t.bookingFormatAvailabilityNote}</small></label>
+              <label>{t.bookingPreferredFormat} <span aria-hidden="true">*</span><select name="format" required value={details.format} onChange={(event) => update("format", parseSessionType(event.target.value))}><option value="">{t.bookingSelectFormat}</option><option value="ONLINE">{t.bookingFormats[0]}</option><option value="DISTANCE">{t.bookingFormats[1]}</option><option value="IN_PERSON">{t.bookingFormats[2]}</option></select><small>{t.bookingFormatAvailabilityNote}</small></label>
               <label>{t.date} <span aria-hidden="true">*</span><input type="date" name="date" min={today} required value={details.date} onChange={(event) => update("date", event.target.value)} /><small>{t.bookingDatePast}</small></label>
               <label>{t.bookingSelectTime} <span aria-hidden="true">*</span><select name="time" required value={details.time} onChange={(event) => update("time", event.target.value)}><option value="">{t.bookingSelectTime}</option>{times.map((time) => <option key={time}>{time}</option>)}</select></label>
-              <label>{t.timeZone}<small>{t.bookingOptional}</small><select name="timezone" value={details.timezone} onChange={(event) => update("timezone", event.target.value)}>{zones.map((zone) => <option key={zone}>{zone}</option>)}</select></label>
+              <label>{t.timeZone}<small>{t.bookingOptional}</small><select name="timezone" value={details.timezone} onChange={(event) => update("timezone", event.target.value)}>{zones.map((zone) => <option key={zone.value} value={zone.value}>{zone.label}</option>)}</select></label>
             </div>
           </fieldset>
 
@@ -195,20 +280,19 @@ export default function BookingWizard() {
               <div><small>{t.phone}</small><strong>{details.countryCode} {details.phone}</strong></div>
               <div><small>{t.bookingEmail}</small><strong>{details.email || "—"}</strong></div>
               <div><small>{t.bookingCity} / {t.bookingCountry}</small><strong>{[details.city, details.country].filter(Boolean).join(", ") || "—"}</strong></div>
-              <div><small>{t.bookingPreferredFormat}</small><strong>{details.format}</strong></div>
+              <div><small>{t.bookingPreferredFormat}</small><strong>{details.format === "ONLINE" ? t.bookingFormats[0] : details.format === "DISTANCE" ? t.bookingFormats[1] : t.bookingFormats[2]}</strong></div>
               <div><small>{t.date} &amp; {t.bookingSelectTime}</small><strong>{details.date} · {details.time} · {details.timezone}</strong></div>
             </div>
-            <p className="booking-demo-warning"><ShieldCheck size={17} aria-hidden="true" />{t.bookingPrivacyCopy}</p>
             <label className="booking-consent"><input type="checkbox" required checked={details.privacyConsent} onChange={(event) => update("privacyConsent", event.target.checked)} /><span><strong>{t.bookingPrivacyConsent} *</strong><small>{t.bookingPrivacyCopy}</small></span></label>
             <label className="booking-consent"><input type="checkbox" required checked={details.disclaimerConsent} onChange={(event) => update("disclaimerConsent", event.target.checked)} /><span><strong>{t.bookingDisclaimerConsent} *</strong><small>{t.disclaimer}</small></span></label>
-            <p className="booking-step-copy">{t.bookingDemoNotice}</p>
           </fieldset>
 
+          {submissionError && <p className="booking-error" role="alert">{submissionError}</p>}
           <div className="booking-wizard-actions">
             {step > 1 && <button className="booking-secondary-button" type="button" onClick={() => setStep((current) => Math.max(current - 1, 1))}><ArrowLeft size={16} aria-hidden="true" />{t.bookingPrevious}</button>}
             {step < 4
               ? <button className="btn btn-primary" type="button" onClick={validateAndContinue}>{t.bookingNext}<ArrowRight size={16} aria-hidden="true" /></button>
-              : <button className="btn btn-primary" type="submit">{t.bookingConfirm}<CheckCircle2 size={17} aria-hidden="true" /></button>}
+              : <button className="btn btn-primary" type="submit" disabled={submitting}>{submitting ? t.bookingSubmitting : t.bookingConfirm}<CheckCircle2 size={17} aria-hidden="true" /></button>}
           </div>
         </form>
       </div>

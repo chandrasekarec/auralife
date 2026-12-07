@@ -1,5 +1,11 @@
 package com.auralife.api.entity;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -14,11 +20,6 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
 
 @Entity
 @Table(name = "programs")
@@ -36,7 +37,8 @@ public class Program {
     @Column(name = "price_amount", precision = 12, scale = 2)
     private BigDecimal priceAmount;
 
-    @Column(length = 3, columnDefinition = "char(3)")
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.CHAR)
+@Column(name = "currency", length = 3, columnDefinition = "char(3)")
     private String currency;
 
     @Column(name = "session_count")

@@ -1,37 +1,64 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Bone, Brain, HeartPulse, Search, Sparkles } from "lucide-react";
 import { useLanguage } from "../../language-provider";
+import { getConditions, type ApiCondition } from "../../../lib/api";
 
-const programForCondition: Record<number, string> = {
-  0: "diabetes",
-  1: "cardiac-bypass-support",
-  2: "knee-joint-pain",
-  10: "adhd-addiction",
-  11: "financial-healing",
+const conditionIcons: Record<string, typeof Sparkles> = {
+  diabetes: HeartPulse,
+  "heart-support": HeartPulse,
+  "knee-joint-pain": Bone,
+  migraine: Brain,
+  "stress-anxiety": Sparkles,
+  insomnia: Sparkles,
+  hypertension: HeartPulse,
+  thyroid: Sparkles,
+  "pcod-pcos": Sparkles,
+  "cancer-support": HeartPulse,
+  "addiction-recovery": Brain,
+  "financial-wellbeing": Sparkles,
 };
 
-const conditionGroups = [
-  { label: "conditionCategoryBody", indexes: [0, 1, 2] },
-  { label: "conditionCategoryHealth", indexes: [3, 6, 7, 8, 9, 10] },
-  { label: "conditionCategoryLife", indexes: [4, 5, 11] },
-] as const;
-
-const conditionIcons = [HeartPulse, HeartPulse, Bone, Brain, Sparkles, Sparkles, HeartPulse, Sparkles, Sparkles, HeartPulse, Brain, Sparkles];
-
 export default function ConditionsPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = language === "tx" ? "tanglish" : language;
   const [query, setQuery] = useState("");
+  const [conditions, setConditions] = useState<ApiCondition[]>([]);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getConditions(locale)
+      .then((result) => {
+        if (active) {
+          setConditions(result);
+          setLoadError("");
+        }
+      })
+      .catch(() => {
+        if (active) setLoadError("Condition information could not be loaded. Please try again later.");
+      });
+    return () => { active = false; };
+  }, [locale]);
+
   const visibleConditions = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
-    return new Set(
-      t.conditionNames.flatMap((name, index) =>
-        !normalized || name.toLocaleLowerCase().includes(normalized) ? [index] : [],
-      ),
-    );
-  }, [query, t.conditionNames]);
+    return conditions.filter((condition) => !normalized || condition.name.toLocaleLowerCase().includes(normalized));
+  }, [conditions, query]);
+  const groupedConditions = useMemo(() => {
+    const categories = new Map<string, ApiCondition[]>();
+    visibleConditions.forEach((condition) => {
+      categories.set(condition.category, [...(categories.get(condition.category) ?? []), condition]);
+    });
+    return categories;
+  }, [visibleConditions]);
+  const categoryLabels: Record<string, string> = {
+    body: t.conditionCategoryBody,
+    health: t.conditionCategoryHealth,
+    life: t.conditionCategoryLife,
+  };
 
   return (
     <main className="info-page">
@@ -55,22 +82,20 @@ export default function ConditionsPage() {
 
       <section className="section">
         <div className="container condition-groups">
-          {conditionGroups.map((group) => {
-            const conditions = group.indexes.filter((index) => visibleConditions.has(index));
-            if (!conditions.length) return null;
+          {Array.from(groupedConditions, ([category, items]) => {
             return (
-              <section className="condition-group" key={group.label}>
-                <h2 className="serif">{t[group.label]}</h2>
+              <section className="condition-group" key={category}>
+                <h2 className="serif">{categoryLabels[category] ?? category}</h2>
                 <div className="condition-page-grid">
-                  {conditions.map((index) => {
-                    const Icon = conditionIcons[index];
-                    const slug = programForCondition[index];
+                  {items.map((condition) => {
+                    const Icon = conditionIcons[condition.slug] ?? Sparkles;
                     return (
-                      <article className="info-card condition-page-card" key={t.conditionNames[index]}>
+                      <article className="info-card condition-page-card" key={condition.slug}>
                         <Icon className="info-card-icon" size={24} aria-hidden="true" />
-                        <h3 className="serif">{t.conditionNames[index]}</h3>
-                        {slug && (
-                          <Link className="card-link" href={`/programs/${slug}`}>
+                        <h3 className="serif">{condition.name}</h3>
+                        <p>{condition.description}</p>
+                        {condition.programSlug && (
+                          <Link className="card-link" href={`/programs/${condition.programSlug}`}>
                             {t.conditionRelatedProgram}<ArrowRight size={14} aria-hidden="true" />
                           </Link>
                         )}
@@ -81,7 +106,8 @@ export default function ConditionsPage() {
               </section>
             );
           })}
-          {visibleConditions.size === 0 && <p className="info-empty-state" role="status">{t.conditionNoResults}</p>}
+          {loadError && <p className="info-empty-state" role="alert">{loadError}</p>}
+          {!loadError && visibleConditions.length === 0 && <p className="info-empty-state" role="status">{t.conditionNoResults}</p>}
           <aside className="info-disclaimer">{t.disclaimer}</aside>
           <Link className="btn btn-outline info-program-link" href="/#packages">{t.conditionBrowsePrograms}</Link>
         </div>

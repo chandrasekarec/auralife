@@ -2,6 +2,8 @@ package com.auralife.api.service;
 
 import com.auralife.api.dto.AdminAppointmentResponse;
 import com.auralife.api.dto.AppointmentConfirmationResponse;
+import com.auralife.api.dto.BookingStatusRequest;
+import com.auralife.api.dto.BookingStatusResponse;
 import com.auralife.api.dto.AppointmentStatusUpdateRequest;
 import com.auralife.api.dto.GuestAppointmentRequest;
 import com.auralife.api.dto.PageResponse;
@@ -205,6 +207,20 @@ public class AppointmentService {
             pageRequest(page, size)
         );
         return PageResponse.from(appointments.map(AdminAppointmentResponse::from));
+    }
+
+    @Transactional(readOnly = true)
+    public BookingStatusResponse getGuestBookingStatus(BookingStatusRequest request) {
+        Appointment appointment = appointmentRepository.findByBookingReferenceAndCustomer_PhoneE164(
+                request.bookingReference().trim().toUpperCase(),
+                request.phoneE164().trim()
+            )
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "BOOKING_NOT_FOUND",
+                "No booking request matched the reference and phone number."
+            ));
+        return BookingStatusResponse.from(appointment);
     }
 
     @Transactional

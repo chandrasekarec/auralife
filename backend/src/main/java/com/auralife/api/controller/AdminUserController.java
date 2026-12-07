@@ -5,6 +5,7 @@ import com.auralife.api.dto.UserStatusUpdateRequest;
 import com.auralife.api.service.AdminUserService;
 import jakarta.validation.Valid;
 import java.util.UUID;
+import java.util.List;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,6 +19,11 @@ public class AdminUserController {
 
     public AdminUserController(AdminUserService adminUserService) {
         this.adminUserService = adminUserService;
+    }
+
+    @org.springframework.web.bind.annotation.GetMapping
+    public List<AdminUserResponse> list() {
+        return adminUserService.listAll();
     }
 
     @PatchMapping("/{userId}/status")

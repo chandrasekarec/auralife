@@ -6,6 +6,8 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> {
+    java.util.List<UserAccount> findAllByOrderByCreatedAtDesc();
+
     Optional<UserAccount> findByEmailNormalized(String emailNormalized);
 
     boolean existsByEmailNormalized(String emailNormalized);

@@ -475,3 +475,50 @@
   .admin-app { background: #fff; }
   .admin-panel { break-inside: avoid; box-shadow: none; }
 }
+
+.admin-section-heading h1 { margin: 6px 0 5px; color: #243a30; font-family: var(--font-playfair), Georgia, serif; font-size: 27px; font-weight: 650; letter-spacing: -.5px; }
+.admin-section-heading { align-items: flex-start; }
+.admin-section-heading > div { max-width: 760px; }
+.admin-nav-item em { font-style: normal; }
+.admin-list-row { min-height: 51px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #f0f2f0; }
+.admin-list-row:last-of-type { border-bottom: 0; }
+.admin-list-row > span:first-child { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.admin-list-row strong { color: #40544a; font-size: 10px; }
+.admin-list-row small { overflow: hidden; color: #98a39d; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.admin-muted { color: #87948c; font-size: 11px; line-height: 1.65; }
+.admin-notice,.admin-error { padding: 10px 12px; border-radius: 7px; font-size: 11px; line-height: 1.5; }
+.admin-notice { border: 1px solid #d5e7d8; background: #edf6ee; color: #426c4d; }
+.admin-error { border: 1px solid #f0d7d4; background: #fcf0ef; color: #a25750; }
+.admin-table td small { display: block; max-width: 340px; margin-top: 4px; overflow: hidden; color: #98a39d; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.row-actions,.admin-resource-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.admin-resource-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.admin-resource-item { padding: 12px; border: 1px solid #edf0ed; border-radius: 8px; background: #fff; }
+.admin-resource-item > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #40544a; cursor: pointer; font-size: 11px; font-weight: 700; }
+.admin-resource-item[open] > summary { padding-bottom: 10px; border-bottom: 1px solid #f0f2f0; }
+.admin-json-editor { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.admin-json-editor > summary.admin-button { display: inline-flex; width: max-content; }
+.admin-json-editor form { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.admin-json-editor label,.admin-form label { width: 100%; display: flex; flex-direction: column; gap: 6px; color: #66776e; font-size: 10px; font-weight: 700; }
+.admin-json-editor textarea,.admin-json-editor input,.admin-form input,.admin-form select { width: 100%; min-height: 36px; padding: 9px 10px; border: 1px solid #e1e7e2; border-radius: 7px; outline: 0; background: #fff; color: #40544a; font: 11px/1.5 var(--font-inter), Arial, sans-serif; }
+.admin-json-editor textarea { resize: vertical; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; }
+.admin-json-editor textarea:focus,.admin-json-editor input:focus,.admin-form input:focus,.admin-form select:focus { border-color: #92ae98; box-shadow: 0 0 0 3px #edf3ee; }
+.admin-json-editor details { margin-top: 8px; }
+.admin-modal-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 18px; background: rgba(26,42,33,.38); }
+.admin-modal { width: min(100%, 480px); padding: 20px; border: 1px solid #e7ece7; border-radius: 13px; background: #fff; box-shadow: 0 22px 70px rgba(20,40,28,.2); }
+.admin-modal > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.admin-modal > header h2 { margin: 0; color: #30483b; font-family: var(--font-playfair), Georgia, serif; font-size: 20px; }
+.admin-form { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+.admin-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 5px; }
+.admin-top-actions { gap: 10px; }
+.admin-close-mobile { cursor: pointer; }
+.admin-app button:focus-visible,.admin-app summary:focus-visible { outline: 2px solid #759b7c; outline-offset: 2px; }
+
+@media (max-width: 700px) {
+  .admin-section-heading { align-items: flex-start; }
+  .admin-section-heading h1 { font-size: 23px; }
+  .admin-section-heading p { max-width: 100%; }
+  .dashboard-lower-grid { grid-template-columns: minmax(0,1fr); }
+  .admin-top-actions { gap: 6px; }
+  .admin-resource-item > summary { align-items: flex-start; flex-direction: column; }
+  .admin-modal { padding: 16px; }
+}

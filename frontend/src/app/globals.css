@@ -117,8 +117,6 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .booking-review-grid > div { min-width:0; display:flex; flex-direction:column; gap:5px; padding:13px; border:1px solid #e7ece7; border-radius:8px; background:#fafbf9; }
 .booking-review-grid small { color:#829087; font-size:10px; }
 .booking-review-grid strong { overflow-wrap:anywhere; color:#43594d; font-size:12px; }
-.booking-demo-warning { display:flex; align-items:flex-start; gap:8px; margin:17px 0; padding:12px; border-radius:8px; background:#f1f5ef; color:#647b69; font-size:11px; line-height:1.6; }
-.booking-demo-warning svg { flex:0 0 auto; }
 .booking-consent { display:flex; align-items:flex-start; gap:10px; margin:13px 0; padding:14px; border:1px solid #e3e9e3; border-radius:9px; color:#4f6257; cursor:pointer; }
 .booking-consent input { flex:0 0 auto; margin:3px 0 0; accent-color:#35664e; }
 .booking-consent span { display:flex; flex-direction:column; gap:6px; }
@@ -127,6 +125,7 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .booking-wizard-actions { display:flex; justify-content:space-between; gap:12px; margin-top:27px; padding-top:18px; border-top:1px solid #edf0ed; }
 .booking-secondary-button { min-height:42px; display:inline-flex; align-items:center; gap:7px; padding:0 14px; border:1px solid #e1e8e2; border-radius:999px; background:#fff; color:#4f6458; cursor:pointer; font-size:12px; font-weight:700; }
 .booking-wizard-actions .btn { min-height:42px; }
+.booking-error { color:#a54343; font-size:13px; }
 .booking-confirmation { width:min(600px,100%); margin:5vh auto; padding:clamp(26px,5vw,48px); border:1px solid #e1e8e2; border-radius:18px; background:#fff; box-shadow:0 12px 40px rgba(32,54,46,.06); text-align:center; }
 .booking-confirmation > svg { color:#58816a; }
 .booking-confirmation h1 { margin:12px 0; color:#294538; font-size:clamp(30px,5vw,42px); }
@@ -167,6 +166,12 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .home-contact-card h2 { color:#fff; }
 .home-contact-card p { max-width:720px; margin-bottom:0; color:#c1d0c7; }
 .home-contact-card .btn { flex:0 0 auto; }
+.home-contact-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:22px; }
+.home-contact-form label { display:grid; gap:6px; color:#e4ece6; font-size:12px; }
+.home-contact-form label:last-of-type { grid-column:1 / -1; }
+.home-contact-form input,.home-contact-form textarea { width:100%; padding:11px 12px; border:1px solid rgba(255,255,255,.2); border-radius:8px; background:rgba(255,255,255,.08); color:#fff; }
+.home-contact-form .btn { justify-self:start; }
+.home-contact-form p[role="status"],.home-contact-form p[role="alert"] { align-self:center; color:#e4ece6; font-size:12px; }
 .program-page { min-height:70vh; padding-bottom:70px; background:#f7f8f4; }
 .program-hero { padding:66px 0 58px; background:linear-gradient(130deg,#edf2eb,#f8f6ee); }
 .program-hero h1 { max-width:800px; margin:14px 0; color:#203b32; font-size:clamp(38px,6vw,58px); line-height:1.1; }
@@ -230,13 +235,9 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .info-page-hero { padding:62px 0 52px; background:linear-gradient(130deg,#edf2eb,#f8f6ee); }
 .info-page-hero h1 { max-width:860px; margin:13px 0; color:#203b32; font-size:clamp(36px,6vw,56px); line-height:1.1; }
 .info-page-hero p { max-width:760px; margin:0; color:#667a6e; font-size:15px; line-height:1.8; }
-.info-page-grid { display:grid; grid-template-columns:1.2fr .8fr; gap:18px; }
 .info-card { min-width:0; padding:24px; border:1px solid #e3e9e3; border-radius:15px; background:#fff; box-shadow:0 12px 40px rgba(32,69,56,.04); }
 .info-card h2,.info-card h3 { margin:10px 0; color:#344f40; }
 .info-card p { margin:0; color:#718078; font-size:13px; line-height:1.75; }
-.practitioner-card { display:flex; align-items:center; gap:22px; }
-.practitioner-card h2 { font-size:24px; }
-.practitioner-placeholder { width:104px; height:104px; flex:0 0 auto; display:grid; place-items:center; border-radius:50%; background:#edf3ef; color:#6f8976; }
 .info-card-icon { color:#62836a; }
 .info-soft-section { background:#f3f5ef; }
 .info-process-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:15px; margin:0; padding:0; list-style:none; }
@@ -244,7 +245,6 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .info-process-grid h3 { margin-top:17px; }
 .info-page-cta { display:flex; align-items:center; flex-wrap:wrap; gap:12px 18px; margin-top:28px; }
 .info-page-cta > p:first-child { flex-basis:100%; margin:0; color:#6b7b72; font-size:12px; line-height:1.7; }
-.info-page-cta .hero-demo-note { flex-basis:100%; margin-top:0; }
 .condition-search { display:flex; align-items:center; gap:10px; width:min(520px,100%); min-height:48px; margin-top:23px; padding:0 14px; border:1px solid #dfe6e1; border-radius:10px; background:#fff; color:#688071; }
 .condition-search input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:#344d40; }
 .condition-search:focus-within { border-color:#73917e; box-shadow:0 0 0 3px #edf3ef; }
@@ -268,22 +268,18 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .chakra-detail-card h2 { margin:0; color:#344f40; font-size:31px; }
 .chakra-detail-card p { margin:0; color:#718078; font-size:13px; line-height:1.75; }
 .chakra-detail-card .info-disclaimer { color:#55725d; }
-.chakra-detail-card .hero-demo-note { margin:0; }
 
 .booking-progress { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .booking-progress li small { font-size:11px; }
 .booking-wizard { padding-top:42px; }
 
 @media(max-width:900px) {
-  .info-page-grid { grid-template-columns:1fr; }
   .condition-page-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .chakra-explorer { grid-template-columns:1fr; }
 }
 @media(max-width:700px) {
   .info-page-hero { padding:44px 0 38px; }
-  .info-page-grid,.info-process-grid,.condition-page-grid { grid-template-columns:1fr; }
-  .practitioner-card { align-items:flex-start; flex-direction:column; }
-  .practitioner-placeholder { width:76px; height:76px; }
+  .info-process-grid,.condition-page-grid { grid-template-columns:1fr; }
   .info-page-cta { align-items:stretch; flex-direction:column; }
   .info-page-cta .btn { align-self:flex-start; max-width:100%; }
   .chakra-explorer-list { grid-template-columns:1fr 1fr; }
@@ -301,7 +297,6 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .nav-links a:focus-visible,.brand:focus-visible,.btn:focus-visible,.nav-menu-toggle:focus-visible { outline:3px solid #c4a45c; outline-offset:3px; }
 .hero-actions { flex-wrap:wrap; }
 .hero-actions .btn { flex:0 0 auto; }
-.hero-demo-note { max-width:540px; margin:12px 0 0; color:#65776d; font-size:12px; line-height:1.55; }
 .conditions .eyebrow,.home-contact .eyebrow { color:#b6c8ba; }
 
 @media(max-width:900px) {
@@ -340,7 +335,6 @@ button,a { -webkit-tap-highlight-color:transparent; }
   .hero-copy { max-width:560px; margin:0; font-size:14px; }
   .hero-actions { gap:9px; margin-top:20px; }
   .hero-actions .btn { width:100%; min-height:44px; padding:11px 14px; font-size:13px; }
-  .hero-demo-note { margin-top:9px; font-size:11px; }
   .chakra-art { height:228px; }
   .chakra-ring { width:220px; height:220px; }
   .chakra-ring:nth-child(2) { width:165px; height:165px; }

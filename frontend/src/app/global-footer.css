@@ -16,6 +16,10 @@
   gap: 27px;
 }
 
+.global-footer-grid.without-contact {
+  grid-template-columns: 1.25fr .8fr 1.3fr 1fr 1fr;
+}
+
 .global-footer-brand,
 .global-footer-section {
   min-width: 0;
@@ -83,12 +87,6 @@
   text-underline-offset: 3px;
 }
 
-.global-footer-section .global-footer-small-copy {
-  margin-top: 12px;
-  font-size: 10px;
-  line-height: 1.6;
-}
-
 .global-footer-disclaimer {
   margin: 32px 0 0;
   padding: 17px 0;
@@ -118,6 +116,10 @@
   .global-footer-grid {
     grid-template-columns: 1.2fr 1fr 1.2fr;
     row-gap: 32px;
+  }
+
+  .global-footer-grid.without-contact {
+    grid-template-columns: 1.2fr 1fr 1.2fr;
   }
 }
 

@@ -5,20 +5,20 @@ type LegalPageKind = "privacy" | "terms" | "wellness" | "cancellation";
 const pageContent: Record<LegalPageKind, { title: string; intro: string; sections: [string, string][] }> = {
   privacy: {
     title: "Privacy notice",
-    intro: "This frontend demonstration has no booking backend and is not intended to collect real client information.",
+    intro: "Appointment requests and contact messages are sent to AuraLife's configured backend and stored for the practice to review. Publish an approved privacy notice and retention schedule before production use.",
     sections: [
-      ["Information entered in the demo", "Form values are held temporarily in page memory to demonstrate the steps. The app does not submit those values to an AuraLife server or save them in localStorage or sessionStorage. Reloading or leaving the page clears the form."],
-      ["Information not requested", "The current booking demonstration does not ask for health information, medical records, or supporting files."],
-      ["Real client information", "Do not enter real names, contact details, or other sensitive information. A production service would need an approved privacy notice, secure processing, retention rules, and appropriate consent."],
+      ["Appointment requests", "The practice stores your name, phone number, optional email and location, selected program, preferred time and timezone, and your recorded privacy and wellness consent versions. A request remains pending until an administrator reviews and schedules it."],
+      ["Contact messages", "Your name, optional email address and message are stored so the practice can review them. Do not send medical history, medical records, or sensitive health information."],
+      ["Security and retention", "Administrator access is protected by authentication and role checks. Configure and publish the approved privacy policy, data-retention period, and applicable contact details before accepting production traffic."],
     ],
   },
   terms: {
     title: "Terms and conditions",
-    intro: "Draft placeholder for review. These demonstration terms are not a finalized service agreement.",
+    intro: "Draft placeholder for review. These terms are not a finalized service agreement.",
     sections: [
-      ["Website demonstration", "The booking and admin screens are frontend demonstrations. They do not create or confirm an appointment, payment, or service agreement."],
-      ["Service details", "Program availability, eligibility, fees, session arrangements, and operating terms have not been configured. Confirm all details directly with the practice before relying on them."],
-      ["Finalization", "Have qualified legal counsel review and replace this draft before publishing real service terms."],
+      ["Appointment requests", "The practice confirms your appointment after approving and scheduling your request."],
+      ["Service details", "Availability, fees, session arrangements, cancellation rules, and operating terms must be confirmed with the practice."],
+      ["Finalization", "Have qualified legal counsel review and replace this draft before publishing final service terms."],
     ],
   },
   wellness: {
@@ -34,9 +34,9 @@ const pageContent: Record<LegalPageKind, { title: string; intro: string; section
     title: "Cancellation policy",
     intro: "Policy details are not configured. This page is a placeholder, not a published cancellation agreement.",
     sections: [
-      ["Before booking", "The website demo does not create appointments. No cancellation, rescheduling, or refund terms have been set here."],
-      ["Confirm directly", "Before arranging any real service, ask the practice to provide its current cancellation, rescheduling, and refund terms in writing."],
-      ["Finalization", "Replace this placeholder with the practice's approved policy before accepting real bookings or payments."],
+      ["Pending requests", "Contact the practice if you need to withdraw a request."],
+      ["Confirmed appointments", "Contact the practice directly to request a cancellation or reschedule. No refund terms have been published on this website."],
+      ["Finalization", "Replace this placeholder with the practice's approved policy before confirming appointments or accepting payments."],
     ],
   },
 };

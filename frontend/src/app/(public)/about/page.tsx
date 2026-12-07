@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowRight, ShieldCheck } from "lucide-react";
 import { useLanguage } from "../../language-provider";
 
 export default function AboutPage() {
@@ -18,15 +18,7 @@ export default function AboutPage() {
       </section>
 
       <section className="section">
-        <div className="container info-page-grid">
-          <article className="info-card practitioner-card">
-            <div className="practitioner-placeholder" aria-hidden="true"><UserRound size={42} /></div>
-            <div>
-              <span className="eyebrow">{t.aboutPractitionerTitle}</span>
-              <h2 className="serif">{t.healerSectionTitle}</h2>
-              <p>{t.aboutPractitionerNotice}</p>
-            </div>
-          </article>
+        <div className="container">
           <article className="info-card">
             <ShieldCheck className="info-card-icon" size={25} aria-hidden="true" />
             <h2 className="serif">{t.aboutPhilosophyTitle}</h2>
@@ -53,8 +45,7 @@ export default function AboutPage() {
           </ol>
           <div className="info-page-cta">
             <p>{t.disclaimer}</p>
-            <Link className="btn btn-primary" href="/book">{t.bookingDemoCta}<ArrowRight size={16} aria-hidden="true" /></Link>
-            <p className="hero-demo-note">{t.bookingDemoNotice}</p>
+            <Link className="btn btn-primary" href="/book">{t.bookingCta}<ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
         </div>
       </section>

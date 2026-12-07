@@ -13,15 +13,6 @@ const programSlugs = [
   "adhd-addiction",
 ];
 
-const schedules = [
-  ["7", "4 weeks"],
-  ["7", "5 weeks"],
-  ["7", "4 weeks"],
-  ["7", "4 weeks"],
-  ["7", "5 weeks"],
-  ["7", "4 weeks"],
-];
-
 export default function ProgramDetailContent({ slug }: { slug: string }) {
   const { t } = useLanguage();
   const index = programSlugs.indexOf(slug);
@@ -32,8 +23,6 @@ export default function ProgramDetailContent({ slug }: { slug: string }) {
 
   const title = t.packageTitles[index];
   const description = t.packageCopy[index];
-  const [sessions, duration] = schedules[index];
-
   return (
     <main className="program-page">
       <header className="program-hero">
@@ -64,9 +53,6 @@ export default function ProgramDetailContent({ slug }: { slug: string }) {
         <div className="program-columns">
           <section className="program-panel">
             <h2>{t.programSessionsTitle}</h2>
-            <p>{sessions} illustrative sessions</p>
-            <h3>{t.programDurationTitle}</h3>
-            <p>{duration}</p>
             <small>{t.programScheduleCopy}</small>
           </section>
           <section className="program-panel">
@@ -78,7 +64,7 @@ export default function ProgramDetailContent({ slug }: { slug: string }) {
           <h2>{t.programFaqsTitle}</h2>
           <div className="home-faq-list">{t.programFAQs.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>
         </section>
-        <div className="program-bottom-cta"><p>{t.bookingNotPersisted}</p><Link className="btn btn-primary" href={`/book?package=${slug}`}>{t.bookHealing}<ArrowRight size={15}/></Link></div>
+        <div className="program-bottom-cta"><Link className="btn btn-primary" href={`/book?package=${slug}`}>{t.bookHealing}<ArrowRight size={15}/></Link></div>
       </div>
     </main>
   );

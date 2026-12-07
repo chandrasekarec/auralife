@@ -1,5 +1,9 @@
 package com.auralife.api.entity;
 
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -13,9 +17,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.util.UUID;
 
 @Entity
 @Table(name = "appointments")
@@ -61,8 +62,12 @@ public class Appointment {
     @Column(name = "idempotency_key", unique = true, length = 80)
     private String idempotencyKey;
 
-    @Column(name = "request_fingerprint", length = 64, columnDefinition = "char(64)")
+    @Column(name = "request_fingerprint", length = 64, columnDefinition = "char(64)", insertable = true, updatable = true)
+@org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.CHAR)
     private String requestFingerprint;
+
+    @Column(name = "booking_reference", nullable = false, unique = true, length = 20)
+    private String bookingReference;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -91,6 +96,7 @@ public class Appointment {
         this.requestSource = requestSource;
         this.idempotencyKey = idempotencyKey;
         this.requestFingerprint = requestFingerprint;
+        this.bookingReference = "AL-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
         this.status = AppointmentStatus.PENDING;
     }
 
@@ -152,6 +158,10 @@ public class Appointment {
 
     public String getRequestFingerprint() {
         return requestFingerprint;
+    }
+
+    public String getBookingReference() {
+        return bookingReference;
     }
 
     public void setStatus(AppointmentStatus status) {
