@@ -60,6 +60,8 @@ Leave Docker Command unset so the image entrypoint is used. Render supplies `POR
 
 Set `TESTIMONIAL_CONSENT_VERSION` only when an approved version is ready for testimonial submissions. Do not set `BOOTSTRAP_ADMIN_EMAIL` or `BOOTSTRAP_ADMIN_PASSWORD` for the existing administrator. Do not set the Render `PORT` variable manually. Use a Supabase direct connection or session pooler; a transaction-mode pooler can be unsuitable for Flyway DDL.
 
+Rotate any database credentials that were previously committed, then configure the new values directly in Render's environment settings before deploying. Do not put credentials in the repository or Netlify settings.
+
 After Render assigns a service URL, the health endpoint is `https://<service-name>.onrender.com/actuator/health` and the API base URL is `https://<service-name>.onrender.com/api/v1`. Set Netlify's `NEXT_PUBLIC_API_BASE_URL` to that API base URL, then rebuild the frontend. Do not place database credentials or JWT secrets in Netlify variables.
 
 Render Free services spin down after 15 minutes without traffic and can take about a minute to wake. Render also documents Free as unsuitable for production and may suspend services that initiate unusually high external traffic. This service stores persistent application data in Supabase, not on the container filesystem, but availability will still be intermittent on Free.
