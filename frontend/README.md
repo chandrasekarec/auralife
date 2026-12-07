@@ -18,6 +18,10 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
+## Backend API
+
+Local development uses `http://localhost:8087/api/v1` by default. For deployment, configure `NEXT_PUBLIC_API_BASE_URL` as `https://auralife-eyo6.onrender.com/api/v1` in the frontend host and rebuild. Use the API base URL, not the backend's Swagger UI URL.
+
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
 ## Learn More
