@@ -4,50 +4,84 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, HeartPulse, Droplets, Bone, UsersRound, ChartNoAxesCombined, Brain, Sparkles, ShieldCheck } from "lucide-react";
 import { useLanguage } from "../language-provider";
 import Link from "next/link";
-import { getConditions, getFaqs, getPrograms, getTestimonials, submitContact, type ApiCondition, type ApiFaq, type ApiProgram, type ApiTestimonial } from "../../lib/api";
+import {
+  getChakras,
+  getConditions,
+  getFaqs,
+  getHealers,
+  getPrograms,
+  getTestimonials,
+  submitContact,
+  type ApiChakra,
+  type ApiCondition,
+  type ApiFaq,
+  type ApiHealer,
+  type ApiProgram,
+  type ApiTestimonial,
+} from "../../lib/api";
 
-const chakras = [
-  ["Crown","#8e7dc1","Crown"],["Forehead","#789ac3","Ajna"],["Throat","#64aab5","Throat"],
-  ["Heart","#72a786","Heart"],["Solar","#c8ae68","Solar Plexus"],["Navel","#d3a05d","Navel"],
-  ["Sex","#b58a62","Sex"],["Basic","#a66f55","Basic"],["Spleen","#83a17a","Spleen"],
-  ["Meng","#b56d79","Meng Mein"],["Heart Back","#649079","Heart Back"],
-];
+type HomeContentSection = "programs" | "conditions" | "chakras" | "faqs" | "testimonials" | "healers";
 
 export default function Home() {
   const { t, language } = useLanguage();
   const locale = language === "tx" ? "tanglish" : language;
   const [programs, setPrograms] = useState<ApiProgram[]>([]);
   const [conditions, setConditions] = useState<ApiCondition[]>([]);
+  const [chakras, setChakras] = useState<ApiChakra[]>([]);
   const [faqs, setFaqs] = useState<ApiFaq[]>([]);
   const [testimonials, setTestimonials] = useState<ApiTestimonial[]>([]);
-  const [contentError, setContentError] = useState("");
+  const [healers, setHealers] = useState<ApiHealer[]>([]);
+  const [initialContentLoaded, setInitialContentLoaded] = useState(false);
+  const [sectionErrors, setSectionErrors] = useState<{ locale: string; sections: Set<HomeContentSection> }>({
+    locale: "",
+    sections: new Set(),
+  });
+  const contentLoading = !initialContentLoaded;
+  const failedSections = sectionErrors.locale === locale ? sectionErrors.sections : new Set<HomeContentSection>();
   const [contactStatus, setContactStatus] = useState("");
   const [contactError, setContactError] = useState("");
   const [contactSubmitting, setContactSubmitting] = useState(false);
 
   useEffect(() => {
     let active = true;
-    Promise.all([getPrograms(locale), getConditions(locale), getFaqs("home", locale), getTestimonials(locale)])
-      .then(([programResult, conditionResult, faqResult, testimonialResult]) => {
-        if (!active) return;
-        setPrograms(programResult);
-        setConditions(conditionResult);
-        setFaqs(faqResult);
-        setTestimonials(testimonialResult);
-        setContentError("");
-      })
-      .catch(() => {
-        if (active) setContentError("Website content could not be loaded. Please try again later.");
-      });
+
+    async function loadSection<T>(
+      section: HomeContentSection,
+      load: Promise<T>,
+      save: (result: T) => void,
+    ) {
+      try {
+        const result = await load;
+        if (active) {
+          save(result);
+          setSectionErrors((current) => {
+            const sections = new Set(current.locale === locale ? current.sections : []);
+            sections.delete(section);
+            return { locale, sections };
+          });
+        }
+      } catch {
+        if (active) {
+          setSectionErrors((current) => ({
+            locale,
+            sections: new Set(current.locale === locale ? current.sections : []).add(section),
+          }));
+        }
+      }
+    }
+
+    void Promise.all([
+      loadSection("programs", getPrograms(locale), setPrograms),
+      loadSection("conditions", getConditions(locale), setConditions),
+      loadSection("chakras", getChakras(locale), setChakras),
+      loadSection("faqs", getFaqs("home", locale), setFaqs),
+      loadSection("testimonials", getTestimonials(locale), setTestimonials),
+      loadSection("healers", getHealers(), setHealers),
+    ]).then(() => {
+      if (active) setInitialContentLoaded(true);
+    });
     return () => { active = false; };
   }, [locale]);
-
-  const chakraLabels: Record<string, string> = {
-    Crown:t.chakraName[10], Forehead:t.chakraName[9], Throat:t.chakraName[8],
-    Heart:t.chakraName[6], "Solar Plexus":t.chakraName[5], Navel:t.chakraName[3],
-    Sex:t.chakraName[1], Basic:t.chakraName[0], Spleen:t.chakraName[4],
-    "Meng Mein":t.chakraName[2], "Heart Back":t.chakraName[7],
-  };
 
   async function sendContactMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,7 +100,7 @@ export default function Home() {
       setContactStatus(result.message);
       form.reset();
     } catch (error) {
-      setContactError(error instanceof Error ? error.message : "The message could not be sent. Please try again.");
+      setContactError(error instanceof Error ? error.message : "We couldn’t send your message. Please try again.");
     } finally {
       setContactSubmitting(false);
     }
@@ -116,7 +150,9 @@ export default function Home() {
                 <Link className="card-link" href={`/programs/${item.slug}`}>{t.programLearnMore} <ArrowRight size={14}/></Link>
               </article>;
             })}
-            {programs.length === 0 && <p className="info-empty-state">{contentError || t.programsEmpty}</p>}
+            {programs.length === 0 && <p className="info-empty-state" role="status">
+              {contentLoading ? t.contentLoading : failedSections.has("programs") ? t.contentUnavailable : t.programsEmpty}
+            </p>}
           </div>
         </div>
       </section>
@@ -128,11 +164,22 @@ export default function Home() {
             <h2 className="serif">{t.conditionsTitle}</h2>
             <p className="muted">{t.conditionsCopy}</p>
             <div className="condition-tags">{conditions.map((condition) => <span key={condition.slug}>{condition.name}</span>)}</div>
+            {conditions.length === 0 && <p className="info-empty-state" role="status">
+              {contentLoading ? t.contentLoading : failedSections.has("conditions") ? t.contentUnavailable : t.contentEmpty}
+            </p>}
           </div>
           <div className="chakra-map" id="chakra">
-            {chakras.map(([name,color,label])=><div className="chakra-node" key={name}><i style={{background:color,color}}/><strong style={{fontSize:11}}>{chakraLabels[label] || label}</strong></div>)}
+            {chakras.map((chakra) => <div className="chakra-node" key={chakra.slug}>
+              <i style={{ backgroundColor: chakra.color, color: chakra.color }} />
+              <strong style={{ fontSize: 11 }}>{chakra.name}</strong>
+            </div>)}
           </div>
         </div>
+        {chakras.length === 0 && <div className="container">
+          <p className="info-empty-state" role="status">
+            {contentLoading ? t.contentLoading : failedSections.has("chakras") ? t.contentUnavailable : t.contentEmpty}
+          </p>
+        </div>}
         <div className="container home-explore-links">
           <Link className="btn btn-outline" href="/conditions">{t.conditions}<ArrowRight size={15} aria-hidden="true" /></Link>
           <Link className="btn btn-outline" href="/chakras">{t.chakras}<ArrowRight size={15} aria-hidden="true" /></Link>
@@ -142,8 +189,12 @@ export default function Home() {
       <section className="section home-about-healer" id="healer">
         <div className="container home-copy-block">
           <div className="eyebrow">{t.about}</div>
-          <h2 className="serif">{t.healerSectionTitle}</h2>
-          <p className="muted">{t.healerSectionCopy}</p>
+          <h2 className="serif">{healers.length ? healers.map((healer) => healer.displayName).join(", ") : t.healerSectionTitle}</h2>
+          <p className="muted">
+            {healers.length
+              ? healers.map((healer) => healer.biography).filter(Boolean).join(" ") || t.healerSectionCopy
+              : failedSections.has("healers") ? t.contentUnavailable : t.healerSectionCopy}
+          </p>
           <Link className="btn btn-outline" href="/about">{t.about}<ArrowRight size={15} aria-hidden="true" /></Link>
         </div>
       </section>
@@ -169,7 +220,14 @@ export default function Home() {
           <div className="section-head center"><div className="eyebrow">{t.anonymousStories}</div><h2 className="serif">{t.progressTitle}</h2><p className="muted">{t.testimonialsDemoNote}</p></div>
           <div className="testimonial-strip">
             {testimonials.map((item)=><article className="quote" key={item.id}><ShieldCheck size={20} color="#7e9a86"/><p>&ldquo;{item.content}&rdquo;</p><div className="quote-meta">{item.displayName || t.anonymousStories}</div></article>)}
-            {testimonials.length === 0 && <p className="info-empty-state">{t.noTestimonials}</p>}
+            {testimonials.length === 0 && contentLoading && <p className="info-empty-state" role="status">{t.contentLoading}</p>}
+            {testimonials.length === 0 && !contentLoading && failedSections.has("testimonials") && <p className="info-empty-state" role="status">{t.contentUnavailable}</p>}
+            {testimonials.length === 0 && !contentLoading && !failedSections.has("testimonials") && (
+              <article className="quote testimonial-sample" aria-label={t.testimonialSampleLabel}>
+                <div className="testimonial-sample-label"><ShieldCheck size={20} color="#7e9a86"/><span>{t.testimonialSampleLabel}</span></div>
+                <p>&ldquo;{t.testimonialSampleContent}&rdquo;</p>
+              </article>
+            )}
           </div>
         </div>
       </section>
@@ -178,6 +236,9 @@ export default function Home() {
         <div className="container">
           <div className="section-head center"><div className="eyebrow">{t.clientSupport}</div><h2 className="serif">{t.faqTitle}</h2></div>
           <div className="home-faq-list">{faqs.map((item) => <details key={item.id}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</div>
+          {faqs.length === 0 && <p className="info-empty-state" role="status">
+            {contentLoading ? t.contentLoading : failedSections.has("faqs") ? t.contentUnavailable : t.contentEmpty}
+          </p>}
         </div>
       </section>
 

@@ -20,13 +20,18 @@ const conditionIcons: Record<string, typeof Sparkles> = {
   "addiction-recovery": Brain,
   "financial-wellbeing": Sparkles,
 };
+const emptyConditions: ApiCondition[] = [];
 
 export default function ConditionsPage() {
   const { t, language } = useLanguage();
   const locale = language === "tx" ? "tanglish" : language;
   const [query, setQuery] = useState("");
   const [conditions, setConditions] = useState<ApiCondition[]>([]);
-  const [loadError, setLoadError] = useState("");
+  const [loadError, setLoadError] = useState<{ locale: string; message: string } | null>(null);
+  const [loadedLocale, setLoadedLocale] = useState<string | null>(null);
+  const loading = loadedLocale !== locale;
+  const currentConditions = loading ? emptyConditions : conditions;
+  const currentError = loadError?.locale === locale ? loadError.message : "";
 
   useEffect(() => {
     let active = true;
@@ -34,19 +39,22 @@ export default function ConditionsPage() {
       .then((result) => {
         if (active) {
           setConditions(result);
-          setLoadError("");
+          setLoadError(null);
         }
       })
       .catch(() => {
-        if (active) setLoadError("Condition information could not be loaded. Please try again later.");
+        if (active) setLoadError({ locale, message: t.contentUnavailable });
+      })
+      .finally(() => {
+        if (active) setLoadedLocale(locale);
       });
     return () => { active = false; };
-  }, [locale]);
+  }, [locale, t.contentUnavailable]);
 
   const visibleConditions = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
-    return conditions.filter((condition) => !normalized || condition.name.toLocaleLowerCase().includes(normalized));
-  }, [conditions, query]);
+    return currentConditions.filter((condition) => !normalized || condition.name.toLocaleLowerCase().includes(normalized));
+  }, [currentConditions, query]);
   const groupedConditions = useMemo(() => {
     const categories = new Map<string, ApiCondition[]>();
     visibleConditions.forEach((condition) => {
@@ -106,8 +114,13 @@ export default function ConditionsPage() {
               </section>
             );
           })}
-          {loadError && <p className="info-empty-state" role="alert">{loadError}</p>}
-          {!loadError && visibleConditions.length === 0 && <p className="info-empty-state" role="status">{t.conditionNoResults}</p>}
+          {currentError && <p className="info-empty-state" role="alert">{currentError}</p>}
+          {loading && <p className="info-empty-state" role="status">{t.contentLoading}</p>}
+          {!loading && !currentError && visibleConditions.length === 0 && (
+            <p className="info-empty-state" role="status">
+              {currentConditions.length === 0 ? t.contentEmpty : t.conditionNoResults}
+            </p>
+          )}
           <aside className="info-disclaimer">{t.disclaimer}</aside>
           <Link className="btn btn-outline info-program-link" href="/#packages">{t.conditionBrowsePrograms}</Link>
         </div>

@@ -427,7 +427,7 @@ function Customers({ items }: { items: AdminCustomer[] }) {
 }
 
 function Sessions({ items, mutate }: { items: AdminSession[]; mutate: (path: string, method: string, body?: unknown, success?: string) => Promise<boolean> }) {
-  return <Panel title="Therapy session records"><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>CUSTOMER</th><th>PROGRAM</th><th>STATUS</th><th>STARTED</th><th>ACTIONS</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td>{item.customerName}</td><td>{item.programSlug}</td><td><span className={`admin-pill ${statusTone(item.status)}`}>{item.status.replaceAll("_", " ")}</span></td><td>{item.actualStartAt ? displayDate(item.actualStartAt) : "—"}</td><td>{item.status === "SCHEDULED" && <button className="admin-button tiny primary" onClick={() => void mutate(`/admin/sessions/${item.id}/status`, "PATCH", { status: "IN_PROGRESS" }, "Session started.")}>Start</button>}{item.status === "IN_PROGRESS" && <button className="admin-button tiny primary" onClick={() => void mutate(`/admin/sessions/${item.id}/status`, "PATCH", { status: "COMPLETED" }, "Session completed.")}>Complete</button>}</td></tr>)}</tbody></table></div>{items.length === 0 && <p className="admin-muted">No sessions exist. A session is created only after an appointment is approved.</p>}<p className="wellness-note"><ShieldCheck size={15}/> Session status is administrative workflow data, not a medical assessment. Sensitive practitioner notes are not exposed by this view.</p></Panel>;
+  return <Panel title="Wellness session records"><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>CUSTOMER</th><th>PROGRAM</th><th>STATUS</th><th>STARTED</th><th>ACTIONS</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td>{item.customerName}</td><td>{item.programSlug}</td><td><span className={`admin-pill ${statusTone(item.status)}`}>{item.status.replaceAll("_", " ")}</span></td><td>{item.actualStartAt ? displayDate(item.actualStartAt) : "—"}</td><td>{item.status === "SCHEDULED" && <button className="admin-button tiny primary" onClick={() => void mutate(`/admin/sessions/${item.id}/status`, "PATCH", { status: "IN_PROGRESS" }, "Session started.")}>Start</button>}{item.status === "IN_PROGRESS" && <button className="admin-button tiny primary" onClick={() => void mutate(`/admin/sessions/${item.id}/status`, "PATCH", { status: "COMPLETED" }, "Session completed.")}>Complete</button>}</td></tr>)}</tbody></table></div>{items.length === 0 && <p className="admin-muted">No sessions exist. A session is created only after an appointment is approved.</p>}<p className="wellness-note"><ShieldCheck size={15}/> Session status is administrative workflow data, not a medical assessment. Sensitive practitioner notes are not exposed by this view.</p></Panel>;
 }
 
 function Programs({ items, refresh, setDraft, draft, newOpen, setNewOpen, save }: {
@@ -440,12 +440,12 @@ function Programs({ items, refresh, setDraft, draft, newOpen, setNewOpen, save }
   save: (id?: string) => Promise<void>;
 }) {
   const [error, setError] = useState("");
-  return <Panel title="Healing programs">
+  return <Panel title="Wellness programs">
     <button className="admin-button primary" onClick={() => { setDraft('{\n  "slug": "",\n  "priceAmount": null,\n  "currency": null,\n  "sessionCount": null,\n  "sessionDurationMinutes": null,\n  "sessionTypes": ["ONLINE"],\n  "active": false,\n  "published": false,\n  "translations": {\n    "en": { "title": "", "description": "", "intendedAudience": null, "objectives": [], "sessionProcess": [] }\n  }\n}'); setNewOpen(!newOpen); }}>Add program</button>
     {newOpen && <form className="admin-json-editor" onSubmit={(event) => { event.preventDefault(); void save(); }}><label>Program configuration JSON<textarea rows={12} value={draft} onChange={(event) => setDraft(event.target.value)}/></label><button className="admin-button primary">Create program</button></form>}
     {error && <p className="admin-error" role="alert">{error}</p>}
     <div className="admin-resource-list">{items.map((program) => <ProgramEditor key={program.id} program={program} refresh={refresh} setError={setError}/>)}</div>
-    {items.length === 0 && <p className="admin-muted">No programs are configured.</p>}
+    {items.length === 0 && <p className="admin-muted">No wellness programs are available yet.</p>}
   </Panel>;
 }
 

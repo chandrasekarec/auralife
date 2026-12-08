@@ -1,36 +1,60 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { useLanguage } from "../../../language-provider";
-
-const programSlugs = [
-  "diabetes",
-  "cardiac-bypass-support",
-  "knee-joint-pain",
-  "parental-couple",
-  "financial-healing",
-  "adhd-addiction",
-];
+import { ApiError, getProgram, type ApiProgram } from "../../../../lib/api";
 
 export default function ProgramDetailContent({ slug }: { slug: string }) {
-  const { t } = useLanguage();
-  const index = programSlugs.indexOf(slug);
+  const { t, language } = useLanguage();
+  const locale = language === "tx" ? "tanglish" : language;
+  const requestKey = `${slug}:${locale}`;
+  const [lookup, setLookup] = useState<{
+    key: string;
+    program: ApiProgram | null;
+    notFound: boolean;
+    failed: boolean;
+  } | null>(null);
+  const currentLookup = lookup?.key === requestKey ? lookup : null;
 
-  if (index < 0) {
-    return <main className="program-page"><div className="container"><h1>Program not found</h1><Link href="/#packages">Browse programs</Link></div></main>;
+  useEffect(() => {
+    let active = true;
+    getProgram(slug, locale)
+      .then((result) => {
+        if (active) setLookup({ key: requestKey, program: result, notFound: false, failed: false });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLookup({
+          key: requestKey,
+          program: null,
+          notFound: error instanceof ApiError && error.status === 404,
+          failed: !(error instanceof ApiError && error.status === 404),
+        });
+      });
+    return () => { active = false; };
+  }, [requestKey, slug, locale]);
+
+  if (!currentLookup) {
+    return <main className="program-page"><div className="container"><p role="status">{t.contentLoading}</p></div></main>;
+  }
+  if (currentLookup.notFound) {
+    return <main className="program-page"><div className="container"><h1>Wellness program not found</h1><Link href="/#packages">Browse wellness programs</Link></div></main>;
+  }
+  const program = currentLookup.program;
+  if (currentLookup.failed || !program) {
+    return <main className="program-page"><div className="container"><p role="alert">{t.contentUnavailable}</p><Link href="/#packages">{t.programs}</Link></div></main>;
   }
 
-  const title = t.packageTitles[index];
-  const description = t.packageCopy[index];
   return (
     <main className="program-page">
       <header className="program-hero">
         <div className="container">
           <Link className="program-back-link" href="/#packages"><ArrowLeft size={15}/>{t.programs}</Link>
           <div className="eyebrow">{t.healingPrograms}</div>
-          <h1 className="serif">{title}</h1>
-          <p>{description}</p>
+          <h1 className="serif">{program.title}</h1>
+          <p>{program.description}</p>
           <Link className="btn btn-primary" href={`/book?package=${slug}`}>{t.bookHealing}<ArrowRight size={15}/></Link>
         </div>
       </header>

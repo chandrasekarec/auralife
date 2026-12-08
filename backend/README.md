@@ -22,7 +22,7 @@ The frontend is independently deployable from `frontend\`. Copy `frontend\.env.e
 
 ## Profiles, deployment, and credentials
 
-- `local` is the default profile; `prod` disables Swagger and OpenAPI endpoints. Set `SPRING_PROFILES_ACTIVE=prod` in production.
+- `local` is the default profile; the `prod` profile disables Swagger and OpenAPI by default. Set `SPRING_PROFILES_ACTIVE=prod` in production and explicitly set `OPENAPI_ENABLED=true` only when public API documentation is required.
 - Supply database, JWT, bootstrap, consent-version, and CORS values through the hosting provider's secret/environment-variable facility. `.env.example` contains names and safe defaults only.
 - Terminate HTTPS at the hosting platform or trusted reverse proxy. Forwarded headers are enabled; only trust proxy infrastructure under your control.
 - Configure gateway/WAF rate limits, request-size limits, monitoring, backups, and alerting before public launch.
@@ -54,7 +54,7 @@ Leave Docker Command unset so the image entrypoint is used. Render supplies `POR
 | `SUPABASE_DB_SSLMODE` | `require` |
 | `JWT_SECRET_BASE64` | A randomly generated Base64 key containing at least 32 random bytes (secret) |
 | `CORS_ALLOWED_ORIGINS` | `https://auralife-wzog.netlify.app` |
-| `OPENAPI_ENABLED` | `true` to enable Swagger UI and OpenAPI docs; defaults to `true` |
+| `OPENAPI_ENABLED` | `false` (recommended in production); set to `true` only when public API docs are explicitly required |
 | `PRIVACY_POLICY_VERSION` | `001` |
 | `WELLNESS_DISCLAIMER_VERSION` | `001` |
 
@@ -70,7 +70,7 @@ Flyway runs automatically at startup. In particular, `V13__appointment_booking_r
 
 ## API documentation
 
-Swagger UI is available at `/swagger-ui/index.html` (or `/swagger-ui.html`), and the OpenAPI document is at `/v3/api-docs`. Both are enabled by default and can be disabled with `OPENAPI_ENABLED=false`. The documentation routes are public; API endpoints retain their configured authorization.
+Swagger UI is available at `/swagger-ui/index.html` (or `/swagger-ui.html`), and the OpenAPI document is at `/v3/api-docs`. They are enabled by default in the local profile and disabled by default in the production profile; set `OPENAPI_ENABLED=true` only when public documentation is explicitly required. The documentation routes are public when enabled; API endpoints retain their configured authorization.
 
 ### Public and customer routes
 

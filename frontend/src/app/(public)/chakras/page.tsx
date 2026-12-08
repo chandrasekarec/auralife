@@ -11,7 +11,11 @@ export default function ChakrasPage() {
   const locale = language === "tx" ? "tanglish" : language;
   const [selected, setSelected] = useState(0);
   const [chakras, setChakras] = useState<ApiChakra[]>([]);
-  const [loadError, setLoadError] = useState("");
+  const [loadError, setLoadError] = useState<{ locale: string; message: string } | null>(null);
+  const [loadedLocale, setLoadedLocale] = useState<string | null>(null);
+  const loading = loadedLocale !== locale;
+  const currentChakras = loading ? [] : chakras;
+  const currentError = loadError?.locale === locale ? loadError.message : "";
 
   useEffect(() => {
     let active = true;
@@ -20,16 +24,19 @@ export default function ChakrasPage() {
         if (active) {
           setChakras(result);
           setSelected(0);
-          setLoadError("");
+          setLoadError(null);
         }
       })
       .catch(() => {
-        if (active) setLoadError("Chakra information could not be loaded. Please try again later.");
+        if (active) setLoadError({ locale, message: t.contentUnavailable });
+      })
+      .finally(() => {
+        if (active) setLoadedLocale(locale);
       });
     return () => { active = false; };
-  }, [locale]);
+  }, [locale, t.contentUnavailable]);
 
-  const selectedChakra = chakras[selected];
+  const selectedChakra = currentChakras[selected];
 
   return (
     <main className="info-page">
@@ -44,7 +51,7 @@ export default function ChakrasPage() {
       <section className="section">
         <div className="container chakra-explorer">
           <div className="chakra-explorer-list" aria-label={t.chakraSelectPrompt}>
-            {chakras.map((chakra, index) => (
+            {currentChakras.map((chakra, index) => (
               <button
                 className={`chakra-choice${selected === index ? " selected" : ""}`}
                 type="button"
@@ -66,7 +73,11 @@ export default function ChakrasPage() {
             <p className="info-disclaimer">{t.disclaimer}</p>
             <Link className="btn btn-primary" href="/book">{t.bookingCta}<ArrowRight size={16} aria-hidden="true" /></Link>
           </article>}
-          {loadError && <p className="info-empty-state" role="alert">{loadError}</p>}
+          {currentError && <p className="info-empty-state" role="alert">{currentError}</p>}
+          {loading && <p className="info-empty-state" role="status">{t.contentLoading}</p>}
+          {!loading && !currentError && currentChakras.length === 0 && (
+            <p className="info-empty-state" role="status">{t.contentEmpty}</p>
+          )}
         </div>
       </section>
     </main>

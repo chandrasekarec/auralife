@@ -2,6 +2,9 @@ const DEFAULT_API_BASE_URL = process.env.NODE_ENV === "production"
   ? "https://auralife-eyo6.onrender.com/api/v1"
   : "http://localhost:8087/api/v1";
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? DEFAULT_API_BASE_URL).replace(/\/+$/, "");
+const REQUEST_TIMEOUT_MS = 30_000;
+const MAX_GET_ATTEMPTS = 2;
+const pendingGetRequests = new Map<string, Promise<unknown>>();
 
 export type ApiProgram = {
   slug: string;
@@ -172,54 +175,111 @@ let refreshToken: string | null = null;
 let refreshInProgress: Promise<boolean> | null = null;
 
 async function decodeResponse<T>(response: Response): Promise<T> {
-  const body = await response.json().catch(() => null) as { code?: string; message?: string } | null;
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
   if (!response.ok) {
-    throw new ApiError(response.status, body?.code ?? "REQUEST_FAILED", body?.message ?? "The request could not be completed.");
+    const errorBody = body && typeof body === "object" ? body as { code?: unknown; message?: unknown } : null;
+    throw new ApiError(
+      response.status,
+      typeof errorBody?.code === "string" ? errorBody.code : "REQUEST_FAILED",
+      typeof errorBody?.message === "string" ? errorBody.message : "The request could not be completed.",
+    );
+  }
+  if (response.status === 204) return undefined as T;
+  if (body === null) {
+    throw new ApiError(response.status, "INVALID_RESPONSE", "The service returned an invalid response.");
   }
   return body as T;
 }
 
+function waitBeforeRetry(attempt: number, response?: Response) {
+  const retryAfter = response?.headers.get("Retry-After");
+  const requestedDelay = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : 500 * 2 ** attempt;
+  return new Promise((resolve) => setTimeout(resolve, Math.min(requestedDelay, 2_000)));
+}
+
+async function fetchWithReliability(url: string, init: RequestInit = {}): Promise<Response> {
+  const method = (init.method ?? "GET").toUpperCase();
+  const canRetry = method === "GET";
+  const attempts = canRetry ? MAX_GET_ATTEMPTS : 1;
+
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, { ...init, signal: controller.signal });
+      clearTimeout(timeout);
+      if (canRetry && attempt + 1 < attempts && (response.status === 429 || response.status >= 500)) {
+        await waitBeforeRetry(attempt, response);
+        continue;
+      }
+      return response;
+    } catch (error) {
+      clearTimeout(timeout);
+      if (attempt + 1 >= attempts) {
+        if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")) {
+          throw new ApiError(408, "REQUEST_TIMEOUT", "The service took too long to respond. Please try again.");
+        }
+        throw new ApiError(0, "NETWORK_ERROR", "The service could not be reached. Check your connection and try again.");
+      }
+      await waitBeforeRetry(attempt);
+    }
+  }
+
+  throw new ApiError(0, "REQUEST_FAILED", "The request could not be completed.");
+}
+
+async function getJson<T>(url: string): Promise<T> {
+  const pendingRequest = pendingGetRequests.get(url);
+  if (pendingRequest) return pendingRequest as Promise<T>;
+
+  const request = fetchWithReliability(url, { cache: "no-store" })
+    .then((response) => decodeResponse<T>(response));
+  pendingGetRequests.set(url, request);
+  void request.then(
+    () => pendingGetRequests.delete(url),
+    () => pendingGetRequests.delete(url),
+  );
+  return request;
+}
+
 export async function getPrograms(locale: string): Promise<ApiProgram[]> {
-  const response = await fetch(`${API_BASE_URL}/programs?locale=${encodeURIComponent(locale)}`, { cache: "no-store" });
-  return decodeResponse<ApiProgram[]>(response);
+  return getJson<ApiProgram[]>(`${API_BASE_URL}/programs?locale=${encodeURIComponent(locale)}`);
 }
 
 export async function getProgram(slug: string, locale: string): Promise<ApiProgram> {
-  const response = await fetch(
+  return getJson<ApiProgram>(
     `${API_BASE_URL}/programs/${encodeURIComponent(slug)}?locale=${encodeURIComponent(locale)}`,
-    { cache: "no-store" },
   );
-  return decodeResponse<ApiProgram>(response);
 }
 
 export async function getConditions(locale: string): Promise<ApiCondition[]> {
-  const response = await fetch(`${API_BASE_URL}/public/conditions?locale=${encodeURIComponent(locale)}`, { cache: "no-store" });
-  return decodeResponse<ApiCondition[]>(response);
+  return getJson<ApiCondition[]>(`${API_BASE_URL}/public/conditions?locale=${encodeURIComponent(locale)}`);
 }
 
 export async function getChakras(locale: string): Promise<ApiChakra[]> {
-  const response = await fetch(`${API_BASE_URL}/public/chakras?locale=${encodeURIComponent(locale)}`, { cache: "no-store" });
-  return decodeResponse<ApiChakra[]>(response);
+  return getJson<ApiChakra[]>(`${API_BASE_URL}/public/chakras?locale=${encodeURIComponent(locale)}`);
 }
 
 export async function getFaqs(page: string, locale: string): Promise<ApiFaq[]> {
   const query = new URLSearchParams({ page, locale });
-  const response = await fetch(`${API_BASE_URL}/public/faqs?${query}`, { cache: "no-store" });
-  return decodeResponse<ApiFaq[]>(response);
+  return getJson<ApiFaq[]>(`${API_BASE_URL}/public/faqs?${query}`);
 }
 
 export async function getTestimonials(locale: string): Promise<ApiTestimonial[]> {
-  const response = await fetch(`${API_BASE_URL}/public/testimonials?locale=${encodeURIComponent(locale)}`, { cache: "no-store" });
-  return decodeResponse<ApiTestimonial[]>(response);
+  return getJson<ApiTestimonial[]>(`${API_BASE_URL}/public/testimonials?locale=${encodeURIComponent(locale)}`);
 }
 
 export async function getHealers(): Promise<ApiHealer[]> {
-  const response = await fetch(`${API_BASE_URL}/public/healer`, { cache: "no-store" });
-  return decodeResponse<ApiHealer[]>(response);
+  return getJson<ApiHealer[]>(`${API_BASE_URL}/public/healer`);
 }
 
 export async function submitContact(name: string, email: string, message: string): Promise<{ id: string; status: string; message: string }> {
-  const response = await fetch(`${API_BASE_URL}/contact`, {
+  const response = await fetchWithReliability(`${API_BASE_URL}/contact`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name, ...(email.trim() ? { email: email.trim() } : {}), message }),
@@ -227,12 +287,12 @@ export async function submitContact(name: string, email: string, message: string
   return decodeResponse(response);
 }
 
-export async function submitBooking(request: BookingRequest): Promise<BookingResponse> {
-  const response = await fetch(`${API_BASE_URL}/appointments`, {
+export async function submitBooking(request: BookingRequest, idempotencyKey: string): Promise<BookingResponse> {
+  const response = await fetchWithReliability(`${API_BASE_URL}/appointments`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Idempotency-Key": crypto.randomUUID(),
+      "Idempotency-Key": idempotencyKey,
     },
     body: JSON.stringify(request),
   });
@@ -240,7 +300,7 @@ export async function submitBooking(request: BookingRequest): Promise<BookingRes
 }
 
 export async function register(request: RegistrationRequest): Promise<RegistrationResponse> {
-  const response = await fetch(`${API_BASE_URL}/auth/register`, {
+  const response = await fetchWithReliability(`${API_BASE_URL}/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
@@ -249,7 +309,7 @@ export async function register(request: RegistrationRequest): Promise<Registrati
 }
 
 export async function login(email: string, password: string): Promise<AuthResponse> {
-  const response = await fetch(`${API_BASE_URL}/auth/login`, {
+  const response = await fetchWithReliability(`${API_BASE_URL}/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),
@@ -266,7 +326,7 @@ export async function login(email: string, password: string): Promise<AuthRespon
 async function refreshAccessToken(): Promise<boolean> {
   if (!refreshToken) return false;
   if (!refreshInProgress) {
-    refreshInProgress = fetch(`${API_BASE_URL}/auth/refresh`, {
+    refreshInProgress = fetchWithReliability(`${API_BASE_URL}/auth/refresh`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refreshToken }),
@@ -290,7 +350,7 @@ async function refreshAccessToken(): Promise<boolean> {
 }
 
 export async function adminRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const send = () => fetch(`${API_BASE_URL}${path}`, {
+  const send = () => fetchWithReliability(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
@@ -309,7 +369,7 @@ export async function logout(): Promise<void> {
   accessToken = null;
   refreshToken = null;
   if (!currentRefreshToken) return;
-  const response = await fetch(`${API_BASE_URL}/auth/logout`, {
+  const response = await fetchWithReliability(`${API_BASE_URL}/auth/logout`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refreshToken: currentRefreshToken }),
