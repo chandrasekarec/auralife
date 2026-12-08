@@ -59,7 +59,10 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .chakra-node { aspect-ratio:1.25;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center; }
 .chakra-node i { width:23px;height:23px;border-radius:50%;display:block;margin-bottom:8px;box-shadow:0 0 16px currentColor; }
 .testimonial-strip { display:grid;grid-template-columns:repeat(3,1fr);gap:16px; }
+.testimonial-strip .info-empty-state { grid-column:1/-1;margin:0; }
 .quote { background:#fff;border:1px solid #e6eae6;padding:24px;border-radius:16px; }
+.testimonial-sample { grid-column:1/-1;max-width:520px;width:100%;margin-inline:auto; }
+.testimonial-sample-label { display:flex;align-items:center;gap:8px;color:#587568;font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase; }
 .quote p { line-height:1.7;color:#5f7168; }
 .quote-meta { font-size:12px;color:#8a9991; }
 @media(max-width:900px) {

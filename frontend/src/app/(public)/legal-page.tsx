@@ -5,25 +5,25 @@ type LegalPageKind = "privacy" | "terms" | "wellness" | "cancellation";
 const pageContent: Record<LegalPageKind, { title: string; intro: string; sections: [string, string][] }> = {
   privacy: {
     title: "Privacy notice",
-    intro: "Appointment requests and contact messages are sent to AuraLife's configured backend and stored for the practice to review. Publish an approved privacy notice and retention schedule before production use.",
+    intro: "AuraLife uses the information you provide to review appointment requests and respond to questions. Please share only what is needed to arrange and manage a session.",
     sections: [
       ["Appointment requests", "The practice stores your name, phone number, optional email and location, selected program, preferred time and timezone, and your recorded privacy and wellness consent versions. A request remains pending until an administrator reviews and schedules it."],
       ["Contact messages", "Your name, optional email address and message are stored so the practice can review them. Do not send medical history, medical records, or sensitive health information."],
-      ["Security and retention", "Administrator access is protected by authentication and role checks. Configure and publish the approved privacy policy, data-retention period, and applicable contact details before accepting production traffic."],
+      ["Security and retention", "Access to practice records is restricted to authorized staff. Personal information is retained only as reasonably needed to manage requests, appointments, and legal responsibilities."],
     ],
   },
   terms: {
     title: "Terms and conditions",
-    intro: "Draft placeholder for review. These terms are not a finalized service agreement.",
+    intro: "These terms explain the general conditions for using AuraLife’s website and requesting a complementary wellness session.",
     sections: [
       ["Appointment requests", "The practice confirms your appointment after approving and scheduling your request."],
       ["Service details", "Availability, fees, session arrangements, cancellation rules, and operating terms must be confirmed with the practice."],
-      ["Finalization", "Have qualified legal counsel review and replace this draft before publishing final service terms."],
+      ["Website use", "Use this website responsibly and provide accurate contact details. AuraLife may update these terms to reflect changes to the practice or applicable requirements."],
     ],
   },
   wellness: {
     title: "Wellness disclaimer",
-    intro: "AuraLife energy therapy is complementary wellness support only.",
+    intro: "AuraLife provides complementary wellness support through Pranic Healing and holistic practices.",
     sections: [
       ["Not medical care", "Energy healing does not provide medical diagnosis, treatment, or advice and is not a substitute for care from a qualified healthcare professional."],
       ["Seek professional advice", "For health concerns, diagnosis, treatment decisions, urgent symptoms, or changes to medication, consult an appropriately qualified healthcare professional."],
@@ -32,11 +32,10 @@ const pageContent: Record<LegalPageKind, { title: string; intro: string; section
   },
   cancellation: {
     title: "Cancellation policy",
-    intro: "Policy details are not configured. This page is a placeholder, not a published cancellation agreement.",
+    intro: "Please contact the practice as soon as possible if you need to cancel or reschedule an appointment.",
     sections: [
       ["Pending requests", "Contact the practice if you need to withdraw a request."],
-      ["Confirmed appointments", "Contact the practice directly to request a cancellation or reschedule. No refund terms have been published on this website."],
-      ["Finalization", "Replace this placeholder with the practice's approved policy before confirming appointments or accepting payments."],
+      ["Confirmed appointments", "Contact the practice directly to request a cancellation or reschedule. Any applicable fee or rescheduling terms will be explained before the appointment is confirmed."],
     ],
   },
 };

@@ -1,5 +1,6 @@
 // package com.auralife.api;
 
+// import static org.junit.jupiter.api.Assertions.assertEquals;
 // import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 // import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 // import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -99,8 +100,8 @@
 //             .andExpect(status().isCreated())
 //             .andExpect(jsonPath("$.status").value("PENDING"));
 
-//         org.junit.jupiter.api.Assertions.assertEquals(1, appointmentRepository.count());
-//         org.junit.jupiter.api.Assertions.assertEquals(2, consentRepository.count());
+//         assertEquals(1, appointmentRepository.count());
+//         assertEquals(2, consentRepository.count());
 //     }
 
 //     @Test
@@ -156,6 +157,6 @@
 //             .andExpect(status().isBadRequest())
 //             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
-//         org.junit.jupiter.api.Assertions.assertEquals(0, appointmentRepository.count());
+//         assertEquals(0, appointmentRepository.count());
 //     }
 // }

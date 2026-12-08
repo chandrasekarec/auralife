@@ -1,4 +1,5 @@
 export const publicSiteConfig = {
+  siteUrl: "https://auralife-wzog.netlify.app",
   practitioner: {
     name: "P. Sri Menatchisundaram",
     role: "Energy Wellness Practitioner",

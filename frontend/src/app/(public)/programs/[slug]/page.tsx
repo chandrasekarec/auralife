@@ -9,6 +9,7 @@ const programSlugs = [
   "parental-couple",
   "financial-healing",
   "adhd-addiction",
+  "free-sample",
 ];
 
 export function generateStaticParams() {
