@@ -22,7 +22,7 @@ public record AdminProgramResponse(
         Map<String, ProgramTranslationView> mappedTranslations = translations.stream()
             .map(ProgramTranslationView::from)
             .collect(java.util.stream.Collectors.toUnmodifiableMap(
-                ProgramTranslationView::locale,
+                translation -> translation.locale(),
                 translation -> translation
             ));
         return new AdminProgramResponse(
@@ -32,7 +32,7 @@ public record AdminProgramResponse(
             program.getCurrency(),
             program.getSessionCount(),
             program.getSessionDurationMinutes(),
-            program.getSessionTypes().stream().map(Enum::name).sorted().toList(),
+            program.getSessionTypes().stream().map(sessionType -> sessionType.name()).sorted().toList(),
             program.isActive(),
             program.isPublished(),
             mappedTranslations

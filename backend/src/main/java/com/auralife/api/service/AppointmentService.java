@@ -1,10 +1,33 @@
 package com.auralife.api.service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
 import com.auralife.api.dto.AdminAppointmentResponse;
 import com.auralife.api.dto.AppointmentConfirmationResponse;
+import com.auralife.api.dto.AppointmentStatusUpdateRequest;
 import com.auralife.api.dto.BookingStatusRequest;
 import com.auralife.api.dto.BookingStatusResponse;
-import com.auralife.api.dto.AppointmentStatusUpdateRequest;
 import com.auralife.api.dto.GuestAppointmentRequest;
 import com.auralife.api.dto.PageResponse;
 import com.auralife.api.entity.Appointment;
@@ -17,7 +40,6 @@ import com.auralife.api.entity.Healer;
 import com.auralife.api.entity.HealerAvailability;
 import com.auralife.api.entity.HealerAvailabilityException;
 import com.auralife.api.entity.Program;
-import com.auralife.api.entity.SessionType;
 import com.auralife.api.entity.TherapySession;
 import com.auralife.api.entity.TherapySessionStatus;
 import com.auralife.api.entity.UserAccount;
@@ -33,30 +55,14 @@ import com.auralife.api.repository.HealerRepository;
 import com.auralife.api.repository.ProgramRepository;
 import com.auralife.api.repository.TherapySessionRepository;
 import com.auralife.api.repository.UserAccountRepository;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.time.DateTimeException;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
+import com.auralife.api.time.IndiaTime;
+
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class AppointmentService {
+    private static final Logger log = LoggerFactory.getLogger(AppointmentService.class);
     private static final List<AppointmentStatus> SCHEDULED_STATUSES = List.of(
         AppointmentStatus.CONFIRMED,
         AppointmentStatus.RESCHEDULED
@@ -75,6 +81,7 @@ public class AppointmentService {
     private final TherapySessionRepository therapySessionRepository;
     private final UserAccountRepository userAccountRepository;
     private final ObjectMapper objectMapper;
+    private final NotificationService notificationService;
     private final String privacyPolicyVersion;
     private final String wellnessPolicyVersion;
 
@@ -91,6 +98,7 @@ public class AppointmentService {
         TherapySessionRepository therapySessionRepository,
         UserAccountRepository userAccountRepository,
         ObjectMapper objectMapper,
+        NotificationService notificationService,
         @Value("${app.policies.privacy-version:}") String privacyPolicyVersion,
         @Value("${app.policies.wellness-version:}") String wellnessPolicyVersion
     ) {
@@ -106,6 +114,7 @@ public class AppointmentService {
         this.therapySessionRepository = therapySessionRepository;
         this.userAccountRepository = userAccountRepository;
         this.objectMapper = objectMapper;
+        this.notificationService = notificationService;
         this.privacyPolicyVersion = privacyPolicyVersion;
         this.wellnessPolicyVersion = wellnessPolicyVersion;
     }
@@ -146,7 +155,7 @@ public class AppointmentService {
             );
         }
 
-        validateTimezone(request.timezone());
+        validateIndiaTimezone(request.timezone(), request.requestedStartAt());
         Program program = programRepository.findBySlugAndActiveTrueAndPublishedTrue(request.programSlug())
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PROGRAM_NOT_FOUND", "Published program was not found."));
         if (!program.getSessionTypes().contains(request.sessionType())) {
@@ -169,15 +178,15 @@ public class AppointmentService {
                 customer,
                 cleanOptional(request.city()),
                 cleanOptional(request.country()),
-                request.timezone(),
+                IndiaTime.ZONE_ID,
                 true
             ));
         }
         Appointment appointment = appointmentRepository.saveAndFlush(new Appointment(
             customer,
             program,
-            request.requestedStartAt(),
-            request.timezone(),
+            IndiaTime.normalize(request.requestedStartAt()),
+            IndiaTime.ZONE_ID,
             request.sessionType(),
             "GUEST",
             normalizedKey,
@@ -191,36 +200,68 @@ public class AppointmentService {
         ));
         consentRepository.save(new AppointmentConsent(appointment, "PRIVACY", privacyPolicyVersion));
         consentRepository.save(new AppointmentConsent(appointment, "WELLNESS_DISCLAIMER", wellnessPolicyVersion));
+        if (Boolean.TRUE.equals(request.emailNotificationsConsentAccepted())) {
+            consentRepository.save(new AppointmentConsent(
+                appointment, "EMAIL_NOTIFICATIONS", privacyPolicyVersion));
+        }
+        if (Boolean.TRUE.equals(request.whatsappNotificationsConsentAccepted())) {
+            consentRepository.save(new AppointmentConsent(
+                appointment, "WHATSAPP_NOTIFICATIONS", privacyPolicyVersion));
+        }
+        try {
+            notificationService.enqueueAppointmentEvent(appointment, "BOOKING_RECEIVED");
+        } catch (RuntimeException exception) {
+            log.error("Could not queue notifications for booking {}", appointment.getBookingReference(), exception);
+        }
         return AppointmentConfirmationResponse.from(appointment);
     }
 
     @Transactional(readOnly = true)
     public PageResponse<AdminAppointmentResponse> listAdminAppointments(int page, int size) {
-        Page<Appointment> appointments = appointmentRepository.findAllByOrderByCreatedAtDesc(pageRequest(page, size));
-        return PageResponse.from(appointments.map(AdminAppointmentResponse::from));
+        log.info("Listing admin appointments: page={}, size={}", page, size);
+        PageRequest pageRequest = pageRequest(page, size);
+        log.info("Built page request for admin appointments: page={}, size={}", pageRequest.getPageNumber(), pageRequest.getPageSize());
+        Page<Appointment> appointments = appointmentRepository.findAllByOrderByCreatedAtDesc(pageRequest);
+        log.info("Loaded {} admin appointments for page {}", appointments.getNumberOfElements(), page);
+        PageResponse<AdminAppointmentResponse> response = PageResponse.from(appointments.map(AdminAppointmentResponse::from));
+        log.info("Built admin appointment page response");
+        return response;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<AdminAppointmentResponse> listCustomerAppointments(UUID userId, int page, int size) {
+        log.info("Listing appointments for customer user {}: page={}, size={}", userId, page, size);
+        PageRequest pageRequest = pageRequest(page, size);
+        log.info("Built page request for customer {}: page={}, size={}", userId, pageRequest.getPageNumber(), pageRequest.getPageSize());
         Page<Appointment> appointments = appointmentRepository.findByCustomerUserIdOrderByCreatedAtDesc(
             userId,
-            pageRequest(page, size)
+            pageRequest
         );
-        return PageResponse.from(appointments.map(AdminAppointmentResponse::from));
+        log.info("Loaded {} appointments for customer {} on page {}", appointments.getNumberOfElements(), userId, page);
+        PageResponse<AdminAppointmentResponse> response = PageResponse.from(appointments.map(AdminAppointmentResponse::from));
+        log.info("Built customer appointment page response");
+        return response;
     }
 
     @Transactional(readOnly = true)
     public BookingStatusResponse getGuestBookingStatus(BookingStatusRequest request) {
+        log.info("Looking up guest booking status for reference {}", request.bookingReference());
         Appointment appointment = appointmentRepository.findByBookingReferenceAndCustomer_PhoneE164(
                 request.bookingReference().trim().toUpperCase(),
                 request.phoneE164().trim()
             )
-            .orElseThrow(() -> new ApiException(
-                HttpStatus.NOT_FOUND,
-                "BOOKING_NOT_FOUND",
-                "No booking request matched the reference and phone number."
-            ));
-        return BookingStatusResponse.from(appointment);
+            .orElseThrow(() -> {
+                log.warn("Guest booking not found for reference {}", request.bookingReference());
+                return new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    "BOOKING_NOT_FOUND",
+                    "No booking request matched the reference and phone number."
+                );
+            });
+        log.info("Found guest booking {} with status {}", appointment.getBookingReference(), appointment.getStatus());
+        BookingStatusResponse response = BookingStatusResponse.from(appointment);
+        log.info("Built guest booking status response");
+        return response;
     }
 
     @Transactional
@@ -229,118 +270,233 @@ public class AppointmentService {
         AppointmentStatusUpdateRequest request,
         UUID actorId
     ) {
+        log.info("Updating appointment status: appointmentId={}, actorId={}, requestedStatus={}",
+            appointmentId, actorId, request.status());
         Appointment appointment = appointmentRepository.findByIdForUpdate(appointmentId)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "APPOINTMENT_NOT_FOUND", "Appointment was not found."));
+        log.info("Loaded appointment {} for status update", appointmentId);
         AppointmentStatus previousStatus = appointment.getStatus();
+        log.info("Appointment {} current status is {}", appointmentId, previousStatus);
         ensureTransitionAllowed(previousStatus, request.status());
+        log.info("Validated status transition for appointment {}: {} -> {}", appointmentId, previousStatus, request.status());
         UserAccount actor = userAccountRepository.findById(actorId)
             .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_ADMIN", "Administrator account was not found."));
+        log.info("Validated actor {} for appointment status update", actorId);
 
         if (request.status() == AppointmentStatus.CONFIRMED || request.status() == AppointmentStatus.RESCHEDULED) {
+            log.info("Assigning schedule for appointment {} with status {}", appointmentId, request.status());
             assignSchedule(appointment, request);
+            log.info("Assigned schedule for appointment {}", appointmentId);
         } else if (request.healerId() != null || request.scheduledStartAt() != null) {
+            log.warn("Unexpected schedule supplied for appointment {} with status {}", appointmentId, request.status());
             throw new ApiException(
                 HttpStatus.BAD_REQUEST,
                 "UNEXPECTED_SCHEDULE",
                 "Healer and schedule are only accepted when confirming or rescheduling."
             );
+        } else {
+            log.info("No schedule supplied for appointment {} status {}", appointmentId, request.status());
         }
 
         appointment.setStatus(request.status());
+        log.info("Set appointment {} status to {}", appointmentId, request.status());
         if (request.status() == AppointmentStatus.CONFIRMED || request.status() == AppointmentStatus.RESCHEDULED) {
             ensureTherapySession(appointment);
+            log.info("Ensured therapy session exists for appointment {}", appointmentId);
         } else if (request.status() == AppointmentStatus.CANCELLED || request.status() == AppointmentStatus.REJECTED) {
             therapySessionRepository.findByAppointmentId(appointment.getId())
-                .ifPresent(session -> session.setStatus(TherapySessionStatus.CANCELLED));
+                .ifPresent(session -> {
+                    session.setStatus(TherapySessionStatus.CANCELLED);
+                    log.info("Cancelled therapy session {} for appointment {}", session.getId(), appointmentId);
+                });
         } else if (request.status() == AppointmentStatus.COMPLETED) {
             therapySessionRepository.findByAppointmentId(appointment.getId())
-                .ifPresent(session -> session.setStatus(TherapySessionStatus.COMPLETED));
+                .ifPresent(session -> {
+                    session.setStatus(TherapySessionStatus.COMPLETED);
+                    log.info("Completed therapy session {} for appointment {}", session.getId(), appointmentId);
+                });
         }
 
         historyRepository.save(new AppointmentStatusHistory(appointment, previousStatus, request.status(), actor));
+        log.info("Saved status history for appointment {}: {} -> {}", appointmentId, previousStatus, request.status());
+        String notificationEvent = switch (request.status()) {
+            case CONFIRMED -> "CONFIRMATION";
+            case RESCHEDULED -> "RESCHEDULED";
+            case CANCELLED -> "CANCELLATION";
+            default -> null;
+        };
+        log.info("Selected notification event {} for appointment {}", notificationEvent, appointmentId);
+        if (notificationEvent != null) {
+            try {
+                notificationService.enqueueAppointmentEvent(appointment, notificationEvent);
+                log.info("Queued {} notification for appointment {}", notificationEvent, appointmentId);
+            } catch (RuntimeException exception) {
+                log.error("Could not queue {} notification for booking {}",
+                    notificationEvent, appointment.getBookingReference(), exception);
+            }
+        } else {
+            log.info("No notification queued for appointment {} status {}", appointmentId, request.status());
+        }
+        log.info("Completed status update for appointment {}", appointmentId);
         return AdminAppointmentResponse.from(appointment);
     }
 
     private void assignSchedule(Appointment appointment, AppointmentStatusUpdateRequest request) {
+        log.info("Starting schedule assignment for appointment {}", appointment.getId());
         if (request.healerId() == null || request.scheduledStartAt() == null) {
+            log.warn("Schedule assignment missing healer or start time for appointment {}", appointment.getId());
             throw new ApiException(
                 HttpStatus.BAD_REQUEST,
                 "SCHEDULE_REQUIRED",
                 "An active healer and scheduled start time are required to confirm or reschedule."
             );
         }
+        log.info("Schedule assignment has healer {} and start time {} for appointment {}",
+            request.healerId(), request.scheduledStartAt(), appointment.getId());
         Short duration = appointment.getProgram().getSessionDurationMinutes();
+        log.info("Resolved session duration {} for appointment {}", duration, appointment.getId());
         if (duration == null || duration < 1) {
+            log.warn("Session duration is not configured for appointment {}", appointment.getId());
             throw new ApiException(
                 HttpStatus.CONFLICT,
                 "PROGRAM_DURATION_NOT_CONFIGURED",
                 "Configure a session duration for the program before scheduling it."
             );
         }
-        OffsetDateTime startAt = request.scheduledStartAt();
-        if (!startAt.isAfter(OffsetDateTime.now())) {
+        validateIndiaTimestamp(request.scheduledStartAt());
+        log.info("Validated India timestamp {} for appointment {}", request.scheduledStartAt(), appointment.getId());
+        OffsetDateTime startAt = IndiaTime.normalize(request.scheduledStartAt());
+        log.info("Normalized scheduled start time to {} for appointment {}", startAt, appointment.getId());
+        if (!startAt.isAfter(OffsetDateTime.now(IndiaTime.ZONE))) {
+            log.warn("Scheduled start time {} is not in the future for appointment {}", startAt, appointment.getId());
             throw new ApiException(HttpStatus.BAD_REQUEST, "SCHEDULE_MUST_BE_FUTURE", "Scheduled time must be in the future.");
         }
+        log.info("Verified scheduled start time is in the future for appointment {}", appointment.getId());
         validateTimezone(appointment.getTimezone());
+        log.info("Validated timezone {} for appointment {}", appointment.getTimezone(), appointment.getId());
 
         Healer healer = healerRepository.findActiveByIdForUpdate(request.healerId())
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ACTIVE_HEALER_NOT_FOUND", "Active healer was not found."));
+        log.info("Found active healer {} for appointment {}", healer.getId(), appointment.getId());
         OffsetDateTime endAt = startAt.plusMinutes(duration);
+        log.info("Calculated scheduled interval {}..{} for appointment {}", startAt, endAt, appointment.getId());
         if (!isWithinAvailability(healer.getId(), startAt, endAt)) {
+            log.warn("Healer {} is unavailable for scheduled interval {}..{} on appointment {}",
+                healer.getId(), startAt, endAt, appointment.getId());
             throw new ApiException(
                 HttpStatus.CONFLICT,
                 "HEALER_UNAVAILABLE",
                 "The requested time is outside the healer's configured availability."
             );
         }
-        if (appointmentRepository.hasScheduleConflict(
+        log.info("Healer {} availability passed for appointment {}", healer.getId(), appointment.getId());
+        boolean hasScheduleConflict = appointmentRepository.hasScheduleConflict(
             healer.getId(),
             appointment.getId(),
             SCHEDULED_STATUSES,
             startAt,
             endAt
-        )) {
+        );
+        log.info("Checked schedule conflicts for healer {} and appointment {}: {}",
+            healer.getId(), appointment.getId(), hasScheduleConflict);
+        if (hasScheduleConflict) {
+            log.warn("Schedule conflict found for healer {} and appointment {}", healer.getId(), appointment.getId());
             throw new ApiException(HttpStatus.CONFLICT, "HEALER_SCHEDULE_CONFLICT", "The healer already has an appointment at that time.");
         }
 
         appointment.setHealerId(healer.getId());
+        log.info("Assigned healer {} to appointment {}", healer.getId(), appointment.getId());
         appointment.setScheduledStartAt(startAt);
+        log.info("Assigned scheduled start time {} to appointment {}", startAt, appointment.getId());
         appointment.setScheduledEndAt(endAt);
+        log.info("Assigned scheduled end time {} to appointment {}", endAt, appointment.getId());
+        log.info("Completed schedule assignment for appointment {}", appointment.getId());
     }
 
     private boolean isWithinAvailability(UUID healerId, OffsetDateTime startAt, OffsetDateTime endAt) {
+        log.info("Checking availability for healer {} in interval {}..{}", healerId, startAt, endAt);
         List<HealerAvailabilityException> exceptions = availabilityExceptionRepository.findByHealerId(healerId);
-        if (exceptions.stream().anyMatch(exception ->
+        log.info("Found {} availability exceptions for healer {}", exceptions.size(), healerId);
+        HealerAvailabilityException blockingException = exceptions.stream().filter(exception ->
             !exception.isAvailable()
                 && exception.getStartsAt().isBefore(endAt)
                 && exception.getEndsAt().isAfter(startAt)
-        )) {
+        ).findFirst().orElse(null);
+        log.info("Blocking availability exception for healer {}: {}", healerId, blockingException);
+        if (blockingException != null) {
+            log.warn(
+                "Healer {} blocked by availability exception {}..{} for requested interval {}..{}",
+                healerId,
+                blockingException.getStartsAt(),
+                blockingException.getEndsAt(),
+                startAt,
+                endAt
+            );
             return false;
         }
-        if (exceptions.stream().anyMatch(exception ->
+        boolean matchesAvailabilityException = exceptions.stream().anyMatch(exception ->
             exception.isAvailable()
                 && !startAt.isBefore(exception.getStartsAt())
                 && !endAt.isAfter(exception.getEndsAt())
-        )) {
+        );
+        log.info("Availability exception override matched for healer {}: {}", healerId, matchesAvailabilityException);
+        if (matchesAvailabilityException) {
+            log.info("Healer {} availability confirmed by availability exception", healerId);
             return true;
         }
 
-        for (HealerAvailability availability : availabilityRepository.findByHealerIdAndActiveTrue(healerId)) {
-            ZoneId zone = zoneId(availability.getTimezone());
-            ZonedDateTime localStart = startAt.atZoneSameInstant(zone);
-            ZonedDateTime localEnd = endAt.atZoneSameInstant(zone);
+        List<HealerAvailability> availabilities = availabilityRepository.findByHealerIdAndActiveTrue(healerId);
+        log.info("Found {} active availability windows for healer {}", availabilities.size(), healerId);
+        List<String> availabilityDetails = new ArrayList<>();
+        for (HealerAvailability availability : availabilities) {
+            log.info("##### date {} to {} start {} end {}", availability.getEffectiveFrom(), availability.getEffectiveTo(), availability.getStartTime(), availability.getEndTime());
+            log.info("Checking availability window {} for healer {}", availability.getId(), healerId);
+            ZonedDateTime localStart = startAt.atZoneSameInstant(IndiaTime.ZONE);
+            log.info("Converted requested start {} to local zone {} as {}", startAt, IndiaTime.ZONE, localStart);
+            ZonedDateTime localEnd = endAt.atZoneSameInstant(IndiaTime.ZONE);
+            log.info("Converted requested end {} to local zone {} as {}", endAt, IndiaTime.ZONE, localEnd);
             LocalDate localDate = localStart.toLocalDate();
+            log.info("Local availability date for healer {}: {}", healerId, localDate);
             boolean effective = (availability.getEffectiveFrom() == null || !localDate.isBefore(availability.getEffectiveFrom()))
                 && (availability.getEffectiveTo() == null || !localDate.isAfter(availability.getEffectiveTo()));
+            log.info("Availability window {} effective status: {}", availability.getId(), effective);
             short weekday = (short) (localStart.getDayOfWeek().getValue() % 7);
-            if (effective
-                && availability.getWeekday() == weekday
-                && localStart.toLocalDate().equals(localEnd.toLocalDate())
-                && !localStart.toLocalTime().isBefore(availability.getStartTime())
-                && !localEnd.toLocalTime().isAfter(availability.getEndTime())) {
+            log.info("Requested weekday value for healer {}: {}", healerId, weekday);
+            log.info("@@@@@@@@@@ Availability window {} weekday value: {} also weekday: {}", availability.getId(), availability.getWeekday(), weekday);
+            boolean weekdayMatches = availability.getWeekday() == weekday;
+            log.info("Availability window {} weekday match: {}", availability.getId(), weekdayMatches);
+            log.info("Availability window {} start time: {} end time: {}", availability.getId(), availability.getStartTime(), availability.getEndTime());
+            log.info("@@@@@@@@@@ Availability window {} time-range match: {}",localStart.toLocalDate(), localEnd.toLocalDate());
+            boolean sameLocalDay = localStart.toLocalDate().equals(localEnd.toLocalDate());
+            log.info("Availability window {} same-local-day check: {}", availability.getId(), sameLocalDay);
+            log.info("@@@@@@@@@@ Availability window localStart.toLocalTime{} localEnd.toLocalTime(): {} and availability.getStartTime {}, availability.getEndTime{}",localStart.toLocalTime(), localEnd.toLocalTime(), availability.getStartTime(), availability.getEndTime());
+            boolean withinTimes = !localStart.toLocalTime().isBefore(availability.getStartTime())
+                && !localEnd.toLocalTime().isAfter(availability.getEndTime());
+            log.info("Availability window {} time-range match: {}", availability.getId(), withinTimes);
+            boolean matches = effective && weekdayMatches && sameLocalDay && withinTimes;
+            log.info("Availability window {} overall match: {}", availability.getId(), matches);
+            availabilityDetails.add(
+                "weekday=" + availability.getWeekday()
+                    + ", timezone=" + availability.getTimezone()
+                    + ", window=" + availability.getStartTime() + "-" + availability.getEndTime()
+                    + ", effective=" + effective
+                    + ", weekdayMatches=" + weekdayMatches
+                    + ", sameLocalDay=" + sameLocalDay
+                    + ", withinTimes=" + withinTimes
+            );
+            if (matches) {
+                log.info("Healer {} availability confirmed by window {}", healerId, availability.getId());
                 return true;
             }
         }
+        log.warn(
+            "No availability match for healer {} in {}..{}; checked {} active windows: {}",
+            healerId,
+            startAt,
+            endAt,
+            availabilities.size(),
+            availabilityDetails
+        );
         return false;
     }
 
@@ -374,6 +530,27 @@ public class AppointmentService {
 
     private void validateTimezone(String timezone) {
         zoneId(timezone);
+    }
+
+    private void validateIndiaTimezone(String timezone, OffsetDateTime value) {
+        if (!IndiaTime.ZONE_ID.equals(timezone)) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "UNSUPPORTED_TIMEZONE",
+                "All appointment times must use Asia/Kolkata (IST)."
+            );
+        }
+        validateIndiaTimestamp(value);
+    }
+
+    private void validateIndiaTimestamp(OffsetDateTime value) {
+        if (!IndiaTime.OFFSET.equals(value.getOffset())) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "UNSUPPORTED_TIMEZONE",
+                "Appointment timestamps must include the IST offset +05:30."
+            );
+        }
     }
 
     private ZoneId zoneId(String timezone) {

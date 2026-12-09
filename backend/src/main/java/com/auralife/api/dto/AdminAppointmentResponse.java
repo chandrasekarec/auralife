@@ -1,6 +1,7 @@
 package com.auralife.api.dto;
 
 import com.auralife.api.entity.Appointment;
+import com.auralife.api.time.IndiaTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -31,10 +32,10 @@ public record AdminAppointmentResponse(
             appointment.getCustomer().getGuestEmail(),
             appointment.getProgram().getSlug(),
             appointment.getSessionType().name(),
-            appointment.getRequestedStartAt(),
-            appointment.getScheduledStartAt(),
-            appointment.getScheduledEndAt(),
-            appointment.getTimezone(),
+            IndiaTime.normalize(appointment.getRequestedStartAt()),
+            appointment.getScheduledStartAt() == null ? null : IndiaTime.normalize(appointment.getScheduledStartAt()),
+            appointment.getScheduledEndAt() == null ? null : IndiaTime.normalize(appointment.getScheduledEndAt()),
+            IndiaTime.ZONE_ID,
             appointment.getHealerId()
         );
     }

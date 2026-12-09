@@ -1,6 +1,7 @@
 package com.auralife.api.dto;
 
 import com.auralife.api.entity.Appointment;
+import com.auralife.api.time.IndiaTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -19,7 +20,7 @@ public record AppointmentConfirmationResponse(
             appointment.getStatus().name(),
             "Request received. It is pending and is not a confirmed appointment.",
             appointment.getProgram().getSlug(),
-            appointment.getRequestedStartAt()
+            IndiaTime.normalize(appointment.getRequestedStartAt())
         );
     }
 }

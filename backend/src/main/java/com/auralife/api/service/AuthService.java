@@ -24,7 +24,6 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -132,14 +131,14 @@ public class AuthService {
     public void logout(String presentedToken) {
         refreshTokenRepository.findByTokenHash(hashToken(presentedToken))
             .filter(token -> token.getRevokedAt() == null)
-            .ifPresent(RefreshToken::revoke);
+            .ifPresent(token -> token.revoke());
     }
 
     private AuthResponse createResponse(UserAccount account) {
         Instant now = Instant.now();
         Instant accessExpiresAt = now.plus(accessTokenTtl);
         List<String> roles = account.getRoles().stream()
-            .map(Role::getCode)
+            .map(role -> role.getCode())
             .sorted()
             .toList();
         String accessToken = jwtEncoder.encode(JwtEncoderParameters.from(

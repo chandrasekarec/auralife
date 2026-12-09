@@ -24,6 +24,8 @@ public record GuestAppointmentRequest(
     @NotBlank @Size(max = 64) String timezone,
     @NotNull SessionType sessionType,
     @AssertTrue(message = "Privacy consent is required.") boolean privacyConsentAccepted,
-    @AssertTrue(message = "Wellness disclaimer consent is required.") boolean wellnessDisclaimerAccepted
+    @AssertTrue(message = "Wellness disclaimer consent is required.") boolean wellnessDisclaimerAccepted,
+    Boolean emailNotificationsConsentAccepted,
+    Boolean whatsappNotificationsConsentAccepted
 ) {
 }

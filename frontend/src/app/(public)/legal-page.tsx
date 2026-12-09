@@ -7,7 +7,7 @@ const pageContent: Record<LegalPageKind, { title: string; intro: string; section
     title: "Privacy notice",
     intro: "AuraLife uses the information you provide to review appointment requests and respond to questions. Please share only what is needed to arrange and manage a session.",
     sections: [
-      ["Appointment requests", "The practice stores your name, phone number, optional email and location, selected program, preferred time and timezone, and your recorded privacy and wellness consent versions. A request remains pending until an administrator reviews and schedules it."],
+      ["Appointment requests", "The practice stores your name, phone number, optional email and location, selected program, preferred time in India Standard Time (IST), and your recorded privacy and wellness consent versions. A request remains pending until an administrator reviews and schedules it."],
       ["Contact messages", "Your name, optional email address and message are stored so the practice can review them. Do not send medical history, medical records, or sensitive health information."],
       ["Security and retention", "Access to practice records is restricted to authorized staff. Personal information is retained only as reasonably needed to manage requests, appointments, and legal responsibilities."],
     ],

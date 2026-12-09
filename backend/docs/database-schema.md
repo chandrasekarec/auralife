@@ -2,6 +2,8 @@
 
 The canonical schema is the ordered Flyway history in `src/main/resources/db/migration`; this page describes the relational boundaries and operational intent. PostgreSQL schema name is `auralife`. UUID primary keys and `created_at`/`updated_at` timestamps are used where appropriate. Foreign keys, uniqueness constraints, check constraints, and indexes are defined by the migrations. Hibernate runs with `ddl-auto=validate` and must not be used to mutate production schema.
 
+All appointment inputs, API timestamp responses, and user-facing date/time displays use `Asia/Kolkata` (IST, `+05:30`). Database timestamps remain timezone-aware instants; JDBC uses UTC for storage and retrieval.
+
 ## Main relationships
 
 - **Identity and authorization:** `users` holds account identity and password hashes; roles are assigned through the user-role relationship. Refresh tokens are stored as hashes and can be revoked. Administrative actions are captured in audit records. Never return hashes or credential fields in API DTOs.

@@ -20,7 +20,7 @@ spring:
       hibernate:
         default_schema: auralife
         jdbc:
-          time_zone: UTC
+          time_zone: Asia/Kolkata
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -29,8 +29,25 @@ spring:
     create-schemas: true
   jackson:
     default-property-inclusion: non_null
+    time-zone: Asia/Kolkata
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:chandrasekarec@gmail.com}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          connectiontimeout: ${MAIL_SMTP_CONNECTION_TIMEOUT:10000}
+          timeout: ${MAIL_SMTP_TIMEOUT:10000}
+          writetimeout: ${MAIL_SMTP_WRITE_TIMEOUT:10000}
+          starttls:
+            enable: ${MAIL_STARTTLS_ENABLE:true}
+            required: ${MAIL_STARTTLS_REQUIRED:true}
+    from: ${MAIL_FROM:chandrasekarec@gmail.com}
 server:
   port: ${PORT:${SERVER_PORT:8087}}
   forward-headers-strategy: framework
@@ -64,6 +81,23 @@ app:
     privacy-version: ${PRIVACY_POLICY_VERSION:}
     wellness-version: ${WELLNESS_DISCLAIMER_VERSION:}
     testimonial-version: ${TESTIMONIAL_CONSENT_VERSION:}
+  notifications:
+    email-enabled: ${NOTIFICATION_EMAIL_ENABLED:true}
+    admin-email-recipients: ${NOTIFICATION_ADMIN_EMAILS:chandrasekarec@gmail.com}
+    whatsapp-enabled: ${NOTIFICATION_WHATSAPP_ENABLED:true}
+    admin-whatsapp-recipients: ${NOTIFICATION_ADMIN_WHATSAPP_NUMBERS:9899727854}
+    whatsapp:
+      phone-number-id: ${META_WHATSAPP_PHONE_NUMBER_ID:}
+      access-token: ${META_WHATSAPP_ACCESS_TOKEN:}
+      api-version: ${META_WHATSAPP_API_VERSION:v23.0}
+      language: ${META_WHATSAPP_TEMPLATE_LANGUAGE:en}
+      booking-template: ${META_TEMPLATE_BOOKING:auralife_booking_received}
+      confirmation-template: ${META_TEMPLATE_CONFIRMATION:auralife_booking_confirmed}
+      reschedule-template: ${META_TEMPLATE_RESCHEDULE:auralife_booking_rescheduled}
+      cancellation-template: ${META_TEMPLATE_CANCELLATION:auralife_booking_cancelled}
+      reminder-template: ${META_TEMPLATE_REMINDER:auralife_booking_reminder}
+      admin-new-template: ${META_TEMPLATE_ADMIN_NEW:auralife_admin_new_booking}
+      admin-cancellation-template: ${META_TEMPLATE_ADMIN_CANCEL:auralife_admin_booking_cancelled}
 springdoc:
   api-docs:
     enabled: ${OPENAPI_ENABLED:true}

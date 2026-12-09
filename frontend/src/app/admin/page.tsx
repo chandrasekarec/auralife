@@ -3,11 +3,17 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Activity, CalendarDays, Check, ChevronRight, FileText, Flower2,
+  Activity, Bell, CalendarDays, Check, ChevronRight, FileText, Flower2,
   HeartPulse, LayoutDashboard, LogOut, Mail, Menu, MessageSquare, Package, ShieldCheck,
   Users, X,
 } from "lucide-react";
 import { LanguageSwitcher } from "../language-provider";
+import {
+  APP_TIME_ZONE_LABEL,
+  dateTimeInputInIndia,
+  dateTimeLocalToIndiaIso,
+  formatDateTimeInIndia,
+} from "../../lib/time";
 import {
   adminRequest,
   logout,
@@ -19,6 +25,7 @@ import {
   type AdminDashboard,
   type AdminFaq,
   type AdminHealer,
+  type AdminNotification,
   type AdminProgram,
   type AdminSession,
   type AdminTestimonial,
@@ -38,6 +45,7 @@ const sections = [
   { name: "FAQs", icon: MessageSquare },
   { name: "Testimonials", icon: ShieldCheck },
   { name: "Contact messages", icon: Mail },
+  { name: "Notifications", icon: Bell },
   { name: "Website content", icon: FileText },
   { name: "Admin users", icon: ShieldCheck },
 ] as const;
@@ -56,52 +64,18 @@ type WorkspaceData = {
   testimonials: AdminTestimonial[];
   contacts: AdminContactMessage[];
   users: AdminUser[];
+  notifications: AdminNotification[];
 };
 
 const emptyData: WorkspaceData = {
   dashboard: { customers: 0, pendingAppointments: 0, confirmedAppointments: 0, completedSessions: 0, openContactMessages: 0 },
   appointments: [], healers: [], customers: [], sessions: [], programs: [], conditions: [], chakras: [],
   faqs: [], testimonials: [], contacts: [], users: [],
+  notifications: [],
 };
 
-function localDateTime(value: string, timezone: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).formatToParts(new Date(value));
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`;
-}
-
-function requestedTimeToIso(value: string, timezone: string) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
-  if (!match) throw new Error("Choose a valid date and time.");
-  const [, yearText, monthText, dayText, hourText, minuteText] = match;
-  const [year, month, day, hour, minute] = [yearText, monthText, dayText, hourText, minuteText].map(Number);
-  const expected = Date.UTC(year, month - 1, day, hour, minute);
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  });
-  const parts = formatter.formatToParts(new Date(expected));
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  const represented = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), Number(values.hour), Number(values.minute));
-  const result = new Date(expected - (represented - expected));
-  const check = Object.fromEntries(formatter.formatToParts(result).map((part) => [part.type, part.value]));
-  if (
-    Number(check.year) !== year || Number(check.month) !== month || Number(check.day) !== day
-    || Number(check.hour) !== hour || Number(check.minute) !== minute
-  ) {
-    throw new Error("The selected time is not valid in the booking timezone.");
-  }
-  return result.toISOString();
-}
-
-function displayDate(value: string, timezone?: string) {
-  if (!value) return "—";
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium", timeStyle: "short", ...(timezone ? { timeZone: timezone } : {}),
-  }).format(new Date(value));
+function displayDate(value: string) {
+  return value ? formatDateTimeInIndia(value) : "—";
 }
 
 function statusLabel(status: string) {
@@ -228,6 +202,7 @@ export default function AdminPage() {
     const [
       dashboard, appointmentPage, healers, customerPage, sessionPage, programs,
       conditions, chakras, faqs, testimonials, contactPage, users,
+      notificationPage,
     ] = await Promise.all([
       adminRequest<AdminDashboard>("/admin/dashboard"),
       adminRequest<ApiPage<AdminAppointment>>("/admin/appointments?page=0&size=100"),
@@ -241,11 +216,13 @@ export default function AdminPage() {
       adminRequest<AdminTestimonial[]>("/admin/testimonials"),
       adminRequest<ApiPage<AdminContactMessage>>("/admin/contact-messages?page=0&size=100"),
       adminRequest<AdminUser[]>("/admin/users"),
+      adminRequest<ApiPage<AdminNotification>>("/admin/notifications?page=0&size=100"),
     ]);
     setData({
       dashboard, appointments: appointmentPage.content, healers, customers: customerPage.content,
       sessions: sessionPage.content, programs, conditions, chakras, faqs, testimonials,
       contacts: contactPage.content, users,
+      notifications: notificationPage.content,
     });
   }, []);
 
@@ -295,7 +272,7 @@ export default function AdminPage() {
     }
     setScheduleError("");
     try {
-      const scheduledStartAt = requestedTimeToIso(scheduleDate, selectedAppointment.timezone);
+      const scheduledStartAt = dateTimeLocalToIndiaIso(scheduleDate);
       const saved = await mutate(`/admin/appointments/${selectedAppointment.id}/status`, "PATCH", {
         status: "CONFIRMED",
         healerId: scheduleHealer,
@@ -382,7 +359,7 @@ export default function AdminPage() {
           {loadError && <p className="admin-error" role="alert">{loadError}</p>}
           {loading && <p className="admin-muted">Loading secure workspace…</p>}
           {!loading && !loadError && section === "Overview" && <Overview data={data} go={changeSection}/>}
-          {!loading && !loadError && section === "Bookings" && <Bookings data={data} schedule={(item) => { setSelectedAppointment(item); setScheduleHealer(data.healers[0]?.id ?? ""); setScheduleDate(item.requestedStartAt ? localDateTime(item.requestedStartAt, item.timezone) : ""); setScheduleError(""); }} mutate={mutate}/>}
+          {!loading && !loadError && section === "Bookings" && <Bookings data={data} schedule={(item) => { setSelectedAppointment(item); setScheduleHealer(data.healers[0]?.id ?? ""); setScheduleDate(item.requestedStartAt ? dateTimeInputInIndia(item.requestedStartAt) : ""); setScheduleError(""); }} mutate={mutate}/>}
           {!loading && !loadError && section === "Customers" && <Customers items={data.customers}/>}
           {!loading && !loadError && section === "Sessions" && <Sessions items={data.sessions} mutate={mutate}/>}
           {!loading && !loadError && section === "Programs" && <Programs items={data.programs} refresh={refresh} setDraft={setProgramDraft} draft={programDraft} newOpen={newProgramOpen} setNewOpen={setNewProgramOpen} save={saveProgram}/>}
@@ -391,12 +368,13 @@ export default function AdminPage() {
           {!loading && !loadError && section === "FAQs" && <JsonManager title="FAQs" endpoint="/admin/faqs" items={data.faqs} example={'{\n  "pageKey": "home",\n  "locale": "en",\n  "question": "",\n  "answer": "",\n  "sortOrder": 0,\n  "active": false,\n  "published": false\n}'} refresh={refresh} describe={(item) => `${item.pageKey} · ${item.question} · ${item.locale}`}/>}
           {!loading && !loadError && section === "Testimonials" && <Testimonials items={data.testimonials} mutate={mutate}/>}
           {!loading && !loadError && section === "Contact messages" && <Contacts items={data.contacts} mutate={mutate}/>}
+          {!loading && !loadError && section === "Notifications" && <Notifications items={data.notifications} mutate={mutate}/>}
           {!loading && !loadError && section === "Admin users" && <UsersView items={data.users} mutate={mutate}/>}
           {!loading && !loadError && section === "Website content" && <SiteContentForm keyName={siteContentKey} setKeyName={setSiteContentKey} json={siteContentJson} setJson={setSiteContentJson} error={siteContentError} save={saveSiteContent}/>}
         </div>
       </div>
 
-      {selectedAppointment && <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedAppointment(null); }}><section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="schedule-title"><header><h2 id="schedule-title">Approve and schedule request</h2><button className="admin-icon-btn" onClick={() => setSelectedAppointment(null)} aria-label="Close"><X size={18}/></button></header><form className="admin-form" onSubmit={(event) => void approveAppointment(event)}><p className="admin-muted">Reference {selectedAppointment.bookingReference}. This request remains pending until saved with an active healer and time.</p><label>Active healer<select required value={scheduleHealer} onChange={(event) => setScheduleHealer(event.target.value)}><option value="">Select a healer</option>{data.healers.map((healer) => <option key={healer.id} value={healer.id}>{healer.displayName}</option>)}</select></label><label>Scheduled time ({selectedAppointment.timezone})<input type="datetime-local" required value={scheduleDate} onChange={(event) => setScheduleDate(event.target.value)}/></label>{data.healers.length === 0 && <p className="admin-error">No active healer is configured. Add a genuine healer profile and availability before approving bookings.</p>}{scheduleError && <p className="admin-error" role="alert">{scheduleError}</p>}<div className="admin-form-actions"><button className="admin-button secondary" type="button" onClick={() => setSelectedAppointment(null)}>Cancel</button><button className="admin-button primary" type="submit" disabled={!data.healers.length}>Approve and schedule</button></div></form></section></div>}
+      {selectedAppointment && <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedAppointment(null); }}><section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="schedule-title"><header><h2 id="schedule-title">Approve and schedule request</h2><button className="admin-icon-btn" onClick={() => setSelectedAppointment(null)} aria-label="Close"><X size={18}/></button></header><form className="admin-form" onSubmit={(event) => void approveAppointment(event)}><p className="admin-muted">Reference {selectedAppointment.bookingReference}. This request remains pending until saved with an active healer and time.</p><label>Active healer<select required value={scheduleHealer} onChange={(event) => setScheduleHealer(event.target.value)}><option value="">Select a healer</option>{data.healers.map((healer) => <option key={healer.id} value={healer.id}>{healer.displayName}</option>)}</select></label><label>Scheduled time ({APP_TIME_ZONE_LABEL})<input type="datetime-local" required value={scheduleDate} onChange={(event) => setScheduleDate(event.target.value)}/></label>{data.healers.length === 0 && <p className="admin-error">No active healer is configured. Add a genuine healer profile and availability before approving bookings.</p>}{scheduleError && <p className="admin-error" role="alert">{scheduleError}</p>}<div className="admin-form-actions"><button className="admin-button secondary" type="button" onClick={() => setSelectedAppointment(null)}>Cancel</button><button className="admin-button primary" type="submit" disabled={!data.healers.length}>Approve and schedule</button></div></form></section></div>}
     </main>
   );
 }
@@ -410,15 +388,36 @@ function Overview({ data, go }: { data: WorkspaceData; go: (section: SectionName
   ];
   return <>
     <div className="admin-stat-grid">{stats.map(({ title, value, icon: Icon, tone }) => <article className="admin-stat-card" key={title}><div className="stat-top"><span>{title}</span><span className={`stat-icon ${tone}`}><Icon size={16}/></span></div><strong className="stat-value">{value}</strong><small className="stat-delta">Live database count</small></article>)}</div>
-    <div className="dashboard-lower-grid"><Panel title="Recent appointment requests">{data.appointments.slice(0, 6).map((item) => <div className="admin-list-row" key={item.id}><span><strong>{item.customerName}</strong><small>{item.bookingReference} · {item.programSlug} · {displayDate(item.requestedStartAt, item.timezone)}</small></span><span className={`admin-pill ${statusTone(item.status)}`}>{statusLabel(item.status)}</span></div>)}{data.appointments.length === 0 && <p className="admin-muted">No appointment requests yet.</p>}<button className="admin-text-btn" onClick={() => go("Bookings")}>Open bookings <ChevronRight size={14}/></button></Panel><Panel title="Needs attention"><div className="admin-list-row"><span><strong>{data.dashboard.openContactMessages} open messages</strong><small>Review contact form submissions</small></span><button className="admin-button secondary tiny" onClick={() => go("Contact messages")}>Open</button></div><div className="admin-list-row"><span><strong>{data.dashboard.pendingAppointments} pending requests</strong><small>Review before scheduling</small></span><button className="admin-button secondary tiny" onClick={() => go("Bookings")}>Open</button></div></Panel></div>
+    <div className="dashboard-lower-grid"><Panel title="Recent appointment requests">{data.appointments.slice(0, 6).map((item) => <div className="admin-list-row" key={item.id}><span><strong>{item.customerName}</strong><small>{item.bookingReference} · {item.programSlug} · {displayDate(item.requestedStartAt)}</small></span><span className={`admin-pill ${statusTone(item.status)}`}>{statusLabel(item.status)}</span></div>)}{data.appointments.length === 0 && <p className="admin-muted">No appointment requests yet.</p>}<button className="admin-text-btn" onClick={() => go("Bookings")}>Open bookings <ChevronRight size={14}/></button></Panel><Panel title="Needs attention"><div className="admin-list-row"><span><strong>{data.dashboard.openContactMessages} open messages</strong><small>Review contact form submissions</small></span><button className="admin-button secondary tiny" onClick={() => go("Contact messages")}>Open</button></div><div className="admin-list-row"><span><strong>{data.dashboard.pendingAppointments} pending requests</strong><small>Review before scheduling</small></span><button className="admin-button secondary tiny" onClick={() => go("Bookings")}>Open</button></div></Panel></div>
   </>;
 }
 
 function Bookings({ data, schedule, mutate }: { data: WorkspaceData; schedule: (appointment: AdminAppointment) => void; mutate: (path: string, method: string, body?: unknown, success?: string) => Promise<boolean> }) {
   return <Panel title="Appointment requests">
     <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>REFERENCE</th><th>CUSTOMER</th><th>PROGRAM</th><th>REQUESTED TIME</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>
-      {data.appointments.map((item) => <tr key={item.id}><td className="mono">{item.bookingReference}</td><td><strong>{item.customerName}</strong><small>{item.customerPhone}{item.customerEmail ? ` · ${item.customerEmail}` : ""}</small></td><td>{item.programSlug}<small>{item.sessionType}</small></td><td>{displayDate(item.requestedStartAt, item.timezone)}<small>{item.timezone}</small></td><td><span className={`admin-pill ${statusTone(item.status)}`}>{statusLabel(item.status)}</span></td><td><div className="row-actions">{item.status === "PENDING" && <><button className="admin-button tiny primary" onClick={() => schedule(item)}>Approve</button><button className="admin-button tiny danger" onClick={() => void mutate(`/admin/appointments/${item.id}/status`, "PATCH", { status: "REJECTED" }, "Request rejected.")}>Reject</button></>}{["CONFIRMED", "RESCHEDULED"].includes(item.status) && <button className="admin-button tiny secondary" onClick={() => void mutate(`/admin/appointments/${item.id}/status`, "PATCH", { status: "COMPLETED" }, "Appointment marked complete.")}>Complete</button>}</div></td></tr>)}
+      {data.appointments.map((item) => <tr key={item.id}><td className="mono">{item.bookingReference}</td><td><strong>{item.customerName}</strong><small>{item.customerPhone}{item.customerEmail ? ` · ${item.customerEmail}` : ""}</small></td><td>{item.programSlug}<small>{item.sessionType}</small></td><td>{displayDate(item.requestedStartAt)}<small>{APP_TIME_ZONE_LABEL}</small></td><td><span className={`admin-pill ${statusTone(item.status)}`}>{statusLabel(item.status)}</span></td><td><div className="row-actions">{item.status === "PENDING" && <><button className="admin-button tiny primary" onClick={() => schedule(item)}>Approve</button><button className="admin-button tiny danger" onClick={() => void mutate(`/admin/appointments/${item.id}/status`, "PATCH", { status: "REJECTED" }, "Request rejected.")}>Reject</button></>}{["CONFIRMED", "RESCHEDULED"].includes(item.status) && <button className="admin-button tiny secondary" onClick={() => void mutate(`/admin/appointments/${item.id}/status`, "PATCH", { status: "COMPLETED" }, "Appointment marked complete.")}>Complete</button>}</div></td></tr>)}
     </tbody></table></div>{data.appointments.length === 0 && <p className="admin-muted">No appointment requests yet.</p>}
+  </Panel>;
+}
+
+function Notifications({ items, mutate }: {
+  items: AdminNotification[];
+  mutate: (path: string, method: string, body?: unknown, success?: string) => Promise<boolean>;
+}) {
+  return <Panel title="Notification delivery history">
+    <div className="admin-table-wrap"><table className="admin-table">
+      <thead><tr><th>CHANNEL</th><th>EVENT</th><th>RECIPIENT</th><th>BOOKING</th><th>STATUS</th><th>ATTEMPTS</th><th>ACTIONS</th></tr></thead>
+      <tbody>{items.map((item) => <tr key={item.id}>
+        <td><strong>{item.channel}</strong><small>{item.createdAt ? displayDate(item.createdAt) : "—"}</small></td>
+        <td>{item.eventType.replaceAll("_", " ")}</td>
+        <td className="mono">{item.recipient}</td>
+        <td>{item.bookingReference || "—"}</td>
+        <td><span className={`admin-pill ${statusTone(item.status)}`}>{item.status}</span><small>{item.lastError || (item.sentAt ? `Sent ${displayDate(item.sentAt)}` : "")}</small></td>
+        <td>{item.attempts}/{item.maxAttempts}</td>
+        <td>{item.status !== "SENT" && item.status !== "SKIPPED" && <button className="admin-button tiny secondary" onClick={() => void mutate(`/admin/notifications/${item.id}/retry`, "POST", undefined, "Notification queued for retry.")}>Retry</button>}</td>
+      </tr>)}</tbody>
+    </table></div>
+    {items.length === 0 && <p className="admin-muted">No notification deliveries yet.</p>}
   </Panel>;
 }
 

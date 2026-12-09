@@ -32,7 +32,7 @@ public record PublicProgramResponse(
             program.getCurrency(),
             program.getSessionCount(),
             program.getSessionDurationMinutes(),
-            program.getSessionTypes().stream().map(Enum::name).sorted().toList()
+            program.getSessionTypes().stream().map(sessionType -> sessionType.name()).sorted().toList()
         );
     }
 }
