@@ -86,11 +86,11 @@ export type AdminAppointment = {
   requestedStartAt: string;
   scheduledStartAt: string | null;
   scheduledEndAt: string | null;
-  timezone: string;
+  timezone: "Asia/Kolkata";
   healerId: string | null;
 };
 
-export type AdminHealer = { id: string; displayName: string; timezone: string | null };
+export type AdminHealer = { id: string; displayName: string; timezone: "Asia/Kolkata" };
 export type AdminCustomer = { id: string; fullName: string; phoneE164: string; email: string | null; createdAt: string; appointmentCount: number };
 export type AdminSession = { id: string; appointmentId: string; status: string; actualStartAt: string | null; actualEndAt: string | null; durationMinutes: number | null; customerName: string; programSlug: string };
 export type AdminContactMessage = { id: string; senderName: string; senderEmail: string | null; message: string; status: string; createdAt: string };
@@ -111,6 +111,23 @@ export type AdminCondition = { id: string; slug: string; category: string; name:
 export type AdminChakra = { id: string; slug: string; color: string; sortOrder: number; name: string; location: string | null; description: string; active: boolean };
 export type AdminTestimonial = { id: string; locale: string; displayName: string | null; content: string; rating: number | null; approved: boolean; published: boolean; submittedAt: string };
 export type AdminUser = { id: string; email: string; status: string; createdAt: string; roles: string[] };
+export type AdminNotification = {
+  id: string;
+  appointmentId: string | null;
+  bookingReference: string | null;
+  channel: "EMAIL" | "WHATSAPP";
+  eventType: string;
+  recipient: string;
+  subject: string | null;
+  status: "QUEUED" | "SENT" | "FAILED" | "SKIPPED";
+  providerMessageId: string | null;
+  attempts: number;
+  maxAttempts: number;
+  nextAttemptAt: string;
+  lastError: string | null;
+  sentAt: string | null;
+  createdAt: string;
+};
 
 export type BookingRequest = {
   fullName: string;
@@ -120,10 +137,12 @@ export type BookingRequest = {
   country?: string;
   programSlug: string;
   requestedStartAt: string;
-  timezone: string;
+  timezone: "Asia/Kolkata";
   sessionType: "ONLINE" | "DISTANCE" | "IN_PERSON";
   privacyConsentAccepted: true;
   wellnessDisclaimerAccepted: true;
+  emailNotificationsConsentAccepted: boolean;
+  whatsappNotificationsConsentAccepted: boolean;
 };
 
 export type BookingResponse = {

@@ -4,7 +4,6 @@ import com.auralife.api.entity.Program;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ProgramRepository extends JpaRepository<Program, UUID> {

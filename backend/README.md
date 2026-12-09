@@ -122,7 +122,7 @@ The regular test profile uses H2. `PostgresMigrationTests` runs Flyway and Hiber
 
 ## External services and launch checklist
 
-- No email provider, SMS provider, payment gateway, CAPTCHA, rate-limiting service, or media storage integration is configured. Any required credentials and operational setup must be supplied by the deployer.
+- Appointment email delivery uses SMTP configured through backend environment variables; set a provider app password as `MAIL_PASSWORD` and an admin recipient through `NOTIFICATION_ADMIN_EMAILS`. No SMS provider, payment gateway, CAPTCHA, rate-limiting service, or media storage integration is configured. Any required credentials and operational setup must be supplied by the deployer.
 - Public content has an English seed; other translations and genuine practitioner details must be entered by authorized administrators when available.
 - The database stores booking/contact details and consent records, but this implementation does not collect medical reports or free-text health history. Apply least-privilege database access, retention rules, backups, and a privacy review before production use.
 - Verify Flyway migrations against a disposable PostgreSQL database before deploying to Supabase. Migrations are forward-only; review and back up the target database before applying them.

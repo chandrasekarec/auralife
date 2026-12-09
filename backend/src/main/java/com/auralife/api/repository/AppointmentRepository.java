@@ -5,6 +5,7 @@ import com.auralife.api.entity.AppointmentStatus;
 import jakarta.persistence.LockModeType;
 import java.time.OffsetDateTime;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -32,6 +33,18 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
     Optional<Appointment> findByIdempotencyKeyForUpdate(@Param("key") String key);
 
     boolean existsByIdempotencyKey(String key);
+
+    @Query("""
+        select appointment from Appointment appointment
+        where appointment.status in :statuses
+          and appointment.scheduledStartAt >= :from
+          and appointment.scheduledStartAt < :to
+        """)
+    List<Appointment> findScheduledBetween(
+        @Param("statuses") Collection<AppointmentStatus> statuses,
+        @Param("from") OffsetDateTime from,
+        @Param("to") OffsetDateTime to
+    );
 
     @Query("""
         select count(appointment) > 0

@@ -10,6 +10,7 @@ import com.auralife.api.dto.PageResponse;
 import com.auralife.api.dto.SessionStatusUpdateRequest;
 import com.auralife.api.entity.TherapySessionStatus;
 import com.auralife.api.exception.ApiException;
+import com.auralife.api.time.IndiaTime;
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -48,12 +49,12 @@ public class AdminWorkspaceService {
     @Transactional(readOnly = true)
     public List<AdminHealerResponse> activeHealers() {
         return jdbcTemplate.query("""
-            SELECT id, display_name, timezone
+            SELECT id, display_name
             FROM auralife.healers
             WHERE active = true
             ORDER BY display_name
             """, (rs, row) -> new AdminHealerResponse(
-            rs.getObject("id", UUID.class), rs.getString("display_name"), rs.getString("timezone")
+            rs.getObject("id", UUID.class), rs.getString("display_name"), IndiaTime.ZONE_ID
         ));
     }
 
@@ -97,7 +98,7 @@ public class AdminWorkspaceService {
                 TherapySessionStatus.valueOf(rs.getString("status")),
                 offsetDateTime(rs.getObject("actual_start_at")),
                 offsetDateTime(rs.getObject("actual_end_at")),
-                (Short) rs.getObject("duration_minutes"),
+                shortValue(rs.getObject("duration_minutes")),
                 rs.getString("customer_name"), rs.getString("program_slug")
             ), request.getPageSize(), request.getOffset());
         return new PageResponse<>(content, request.getPageNumber(), request.getPageSize(), total,
@@ -124,12 +125,12 @@ public class AdminWorkspaceService {
                 TherapySessionStatus.valueOf(rs.getString("status")),
                 offsetDateTime(rs.getObject("actual_start_at")),
                 offsetDateTime(rs.getObject("actual_end_at")),
-                (Short) rs.getObject("duration_minutes"),
+                shortValue(rs.getObject("duration_minutes")),
                 rs.getString("customer_name"), rs.getString("program_slug")
             ), sessionId).stream().findFirst()
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session was not found."));
         ensureSessionTransition(current.status(), request.status());
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now(IndiaTime.ZONE);
         OffsetDateTime start = request.status() == TherapySessionStatus.IN_PROGRESS && current.actualStartAt() == null
             ? now : current.actualStartAt();
         OffsetDateTime end = request.status() == TherapySessionStatus.COMPLETED
@@ -200,9 +201,15 @@ public class AdminWorkspaceService {
 
     private OffsetDateTime offsetDateTime(Object value) {
         if (value == null) return null;
-        if (value instanceof OffsetDateTime dateTime) return dateTime;
-        if (value instanceof Timestamp timestamp) return timestamp.toInstant().atOffset(java.time.ZoneOffset.UTC);
+        if (value instanceof OffsetDateTime dateTime) return IndiaTime.normalize(dateTime);
+        if (value instanceof Timestamp timestamp) return IndiaTime.atOffset(timestamp.toInstant());
         throw new IllegalStateException("Unsupported database timestamp value.");
+    }
+
+    static Short shortValue(Object value) {
+        if (value == null) return null;
+        if (value instanceof Number number) return number.shortValue();
+        throw new IllegalStateException("Unsupported database duration value.");
     }
 
     private void ensureSessionTransition(TherapySessionStatus current, TherapySessionStatus requested) {

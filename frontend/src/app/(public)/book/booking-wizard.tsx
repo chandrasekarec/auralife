@@ -5,6 +5,12 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
 import { useLanguage } from "../../language-provider";
 import { getPrograms, submitBooking, type ApiProgram, type BookingRequest } from "../../../lib/api";
+import {
+  APP_TIME_ZONE,
+  APP_TIME_ZONE_LABEL,
+  bookingTimeToIndiaIso,
+  todayInIndia,
+} from "../../../lib/time";
 
 function subscribeToUrl(onChange: () => void) {
   window.addEventListener("popstate", onChange);
@@ -20,18 +26,7 @@ function subscribeToFocus(onChange: () => void) {
   return () => window.removeEventListener("focus", onChange);
 }
 
-function getToday() {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-}
-
 const times = ["9:00 AM", "10:00 AM", "11:00 AM", "1:00 PM", "2:30 PM", "4:00 PM", "5:00 PM"];
-const zones = [
-  { value: "Asia/Kolkata", label: "Asia/Kolkata (IST)" },
-  { value: "America/New_York", label: "America/New_York (EST)" },
-  { value: "Europe/London", label: "Europe/London (GMT)" },
-  { value: "Asia/Dubai", label: "Asia/Dubai (GST)" },
-];
 
 type BookingDetails = {
   program: string;
@@ -44,9 +39,10 @@ type BookingDetails = {
   format: BookingRequest["sessionType"] | "";
   date: string;
   time: string;
-  timezone: string;
   privacyConsent: boolean;
   disclaimerConsent: boolean;
+  emailNotificationsConsent: boolean;
+  whatsappNotificationsConsent: boolean;
 };
 
 const emptyBooking: BookingDetails = {
@@ -60,57 +56,16 @@ const emptyBooking: BookingDetails = {
   format: "",
   date: "",
   time: "",
-  timezone: zones[0].value,
   privacyConsent: false,
   disclaimerConsent: false,
+  emailNotificationsConsent: false,
+  whatsappNotificationsConsent: false,
 };
-
-function dateTimeInZone(date: string, time: string, timezone: string) {
-  const match = /^(\d{1,2}):(\d{2}) (AM|PM)$/.exec(time);
-  if (!match) throw new Error("Choose a valid appointment time.");
-  const hour12 = Number(match[1]);
-  const minute = Number(match[2]);
-  const hour = (hour12 % 12) + (match[3] === "PM" ? 12 : 0);
-  const [year, month, day] = date.split("-").map(Number);
-  const expectedLocal = Date.UTC(year, month - 1, day, hour, minute);
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
-  const utcGuess = expectedLocal;
-  const parts = formatter.formatToParts(new Date(utcGuess));
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  const localAtGuess = Date.UTC(
-    Number(values.year),
-    Number(values.month) - 1,
-    Number(values.day),
-    Number(values.hour),
-    Number(values.minute),
-  );
-  const instant = new Date(expectedLocal - (localAtGuess - utcGuess));
-  const resolved = formatter.formatToParts(instant);
-  const resolvedValues = Object.fromEntries(resolved.map((part) => [part.type, part.value]));
-  if (
-    Number(resolvedValues.year) !== year ||
-    Number(resolvedValues.month) !== month ||
-    Number(resolvedValues.day) !== day ||
-    Number(resolvedValues.hour) !== hour ||
-    Number(resolvedValues.minute) !== minute
-  ) {
-    throw new Error("That local time is not valid in the selected timezone. Choose another time.");
-  }
-  return instant.toISOString();
-}
 
 export default function BookingWizard() {
   const { t, language } = useLanguage();
   const requestedProgram = useSyncExternalStore(subscribeToUrl, getProgramFromUrl, () => "");
-  const today = useSyncExternalStore(subscribeToFocus, getToday, () => "");
+  const today = useSyncExternalStore(subscribeToFocus, todayInIndia, () => "");
   const [programs, setPrograms] = useState<ApiProgram[]>([]);
   const [programLoadError, setProgramLoadError] = useState<{ locale: string; message: string } | null>(null);
   const [programsLocale, setProgramsLocale] = useState<string | null>(null);
@@ -202,11 +157,13 @@ export default function BookingWizard() {
         ...(details.city.trim() ? { city: details.city.trim() } : {}),
         ...(details.country.trim() ? { country: details.country.trim() } : {}),
         programSlug: selectedProgram,
-        requestedStartAt: dateTimeInZone(details.date, details.time, details.timezone),
-        timezone: details.timezone,
+        requestedStartAt: bookingTimeToIndiaIso(details.date, details.time),
+        timezone: APP_TIME_ZONE,
         sessionType: details.format,
         privacyConsentAccepted: true,
         wellnessDisclaimerAccepted: true,
+        emailNotificationsConsentAccepted: details.emailNotificationsConsent,
+        whatsappNotificationsConsentAccepted: details.whatsappNotificationsConsent,
       };
       const fingerprint = JSON.stringify(bookingRequest);
       const idempotencyKey = bookingAttempt.current?.fingerprint === fingerprint
@@ -301,7 +258,7 @@ export default function BookingWizard() {
               <label>{t.bookingPreferredFormat} <span aria-hidden="true">*</span><select name="format" required value={details.format} onChange={(event) => update("format", parseSessionType(event.target.value))}><option value="">{t.bookingSelectFormat}</option>{sessionFormatOptions.filter((option) => availableSessionTypes.includes(option.value)).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><small>{t.bookingFormatAvailabilityNote}</small></label>
               <label>{t.date} <span aria-hidden="true">*</span><input type="date" name="date" min={today} required value={details.date} onChange={(event) => update("date", event.target.value)} /><small>{t.bookingDatePast}</small></label>
               <label>{t.bookingSelectTime} <span aria-hidden="true">*</span><select name="time" required value={details.time} onChange={(event) => update("time", event.target.value)}><option value="">{t.bookingSelectTime}</option>{times.map((time) => <option key={time}>{time}</option>)}</select></label>
-              <label>{t.timeZone}<small>{t.bookingOptional}</small><select name="timezone" value={details.timezone} onChange={(event) => update("timezone", event.target.value)}>{zones.map((zone) => <option key={zone.value} value={zone.value}>{zone.label}</option>)}</select></label>
+              <div><small>{t.timeZone}</small><strong>{APP_TIME_ZONE} ({APP_TIME_ZONE_LABEL})</strong></div>
             </div>
           </fieldset>
 
@@ -314,10 +271,12 @@ export default function BookingWizard() {
               <div><small>{t.bookingEmail}</small><strong>{details.email || "—"}</strong></div>
               <div><small>{t.bookingCity} / {t.bookingCountry}</small><strong>{[details.city, details.country].filter(Boolean).join(", ") || "—"}</strong></div>
               <div><small>{t.bookingPreferredFormat}</small><strong>{details.format === "ONLINE" ? t.bookingFormats[0] : details.format === "DISTANCE" ? t.bookingFormats[1] : t.bookingFormats[2]}</strong></div>
-              <div><small>{t.date} &amp; {t.bookingSelectTime}</small><strong>{details.date} · {details.time} · {details.timezone}</strong></div>
+              <div><small>{t.date} &amp; {t.bookingSelectTime}</small><strong>{details.date} · {details.time} · {APP_TIME_ZONE_LABEL}</strong></div>
             </div>
             <label className="booking-consent"><input type="checkbox" required checked={details.privacyConsent} onChange={(event) => update("privacyConsent", event.target.checked)} /><span><strong>{t.bookingPrivacyConsent} *</strong><small>{t.bookingPrivacyCopy}</small></span></label>
             <label className="booking-consent"><input type="checkbox" required checked={details.disclaimerConsent} onChange={(event) => update("disclaimerConsent", event.target.checked)} /><span><strong>{t.bookingDisclaimerConsent} *</strong><small>{t.disclaimer}</small></span></label>
+            <label className="booking-consent"><input type="checkbox" checked={details.emailNotificationsConsent} disabled={!details.email} onChange={(event) => update("emailNotificationsConsent", event.target.checked)} /><span><strong>{t.emailNotificationsTitle}</strong><small>{t.emailNotificationsCopy}</small></span></label>
+            <label className="booking-consent"><input type="checkbox" checked={details.whatsappNotificationsConsent} onChange={(event) => update("whatsappNotificationsConsent", event.target.checked)} /><span><strong>{t.whatsappNotificationsTitle}</strong><small>{t.whatsappNotificationsCopy}</small></span></label>
           </fieldset>
 
           {submissionError && <p className="booking-error" role="alert">{submissionError}</p>}

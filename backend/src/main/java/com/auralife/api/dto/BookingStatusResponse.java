@@ -1,6 +1,7 @@
 package com.auralife.api.dto;
 
 import com.auralife.api.entity.Appointment;
+import com.auralife.api.time.IndiaTime;
 import java.time.OffsetDateTime;
 
 public record BookingStatusResponse(
@@ -24,8 +25,8 @@ public record BookingStatusResponse(
             appointment.getStatus().name(),
             message,
             appointment.getProgram().getSlug(),
-            appointment.getRequestedStartAt(),
-            appointment.getScheduledStartAt()
+            IndiaTime.normalize(appointment.getRequestedStartAt()),
+            appointment.getScheduledStartAt() == null ? null : IndiaTime.normalize(appointment.getScheduledStartAt())
         );
     }
 }
