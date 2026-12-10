@@ -24,6 +24,12 @@ Local development uses `http://localhost:8087/api/v1` by default. For deployment
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Themes
+
+The shared `ThemeProvider` uses the design tokens in `src/app/themes.ts` to offer AuraLife Sage (default), Nature Zen, Spiritual Aura, Modern Luxury, Pure Wellness, Earth Harmony, Cosmic Energy, and Night Dark Mode. The theme selector is available in the public header, authentication pages, and admin workspace; theme changes apply immediately and persist in `localStorage` under `auralife-theme`. A before-interactive bootstrap applies saved tokens before the page is painted.
+
+Administrators can choose a default and enable or disable available themes from **Admin → Theme settings**. Because no backend theme-preference endpoint exists, these settings are stored in the current browser under `auralife-theme-settings`; visitors' own saved preference takes precedence over that browser's default.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

@@ -5,9 +5,12 @@ import { useRouter } from "next/navigation";
 import {
   Activity, Bell, CalendarDays, Check, ChevronRight, FileText, Flower2,
   HeartPulse, LayoutDashboard, LogOut, Mail, Menu, MessageSquare, Package, ShieldCheck,
-  Users, X,
+  SlidersHorizontal, Users, X,
 } from "lucide-react";
 import { LanguageSwitcher } from "../language-provider";
+import ThemeSelector from "../theme-selector";
+import { useTheme } from "../theme-provider";
+import { getThemeDefinition, THEMES, type Theme } from "../themes";
 import {
   APP_TIME_ZONE_LABEL,
   dateTimeInputInIndia,
@@ -47,6 +50,7 @@ const sections = [
   { name: "Contact messages", icon: Mail },
   { name: "Notifications", icon: Bell },
   { name: "Website content", icon: FileText },
+  { name: "Theme settings", icon: SlidersHorizontal },
   { name: "Admin users", icon: ShieldCheck },
 ] as const;
 
@@ -93,6 +97,79 @@ function statusTone(value: string) {
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return <section className="admin-panel"><div className="admin-panel-head"><h2>{title}</h2></div>{children}</section>;
+}
+
+function ThemeSettingsPanel() {
+  const { adminSettings, setAdminSettings } = useTheme();
+  const [notice, setNotice] = useState("");
+  const [saveError, setSaveError] = useState("");
+
+  function updateSettings(next: { defaultTheme: Theme; availableThemes: Theme[] }) {
+    try {
+      setAdminSettings(next);
+      setSaveError("");
+      setNotice("Theme settings saved in this browser.");
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Theme settings could not be saved.");
+    }
+  }
+
+  return (
+    <Panel title="Theme availability and default">
+      <p className="admin-muted theme-settings-note">
+        These settings control theme availability and the fallback theme in this browser. Individual visitors can still choose their own theme.
+      </p>
+      <label className="theme-default-field">
+        Default theme
+        <select
+          value={adminSettings.defaultTheme}
+          onChange={(event) => updateSettings({
+            ...adminSettings,
+            defaultTheme: event.target.value as Theme,
+          })}
+        >
+          {adminSettings.availableThemes.map((themeId) => (
+            <option value={themeId} key={themeId}>{getThemeDefinition(themeId).label}</option>
+          ))}
+        </select>
+      </label>
+      <div className="theme-settings-list">
+        {THEMES.map(({ id, label }) => {
+          const enabled = adminSettings.availableThemes.includes(id);
+          const previews = getThemeDefinition(id).tokens;
+          return (
+            <label className="theme-settings-option" key={id}>
+              <input
+                type="checkbox"
+                checked={enabled}
+                disabled={enabled && adminSettings.availableThemes.length === 1}
+                onChange={(event) => {
+                  const availableThemes = event.target.checked
+                    ? [...adminSettings.availableThemes, id]
+                    : adminSettings.availableThemes.filter((themeId) => themeId !== id);
+                  updateSettings({
+                    defaultTheme:
+                      adminSettings.defaultTheme === id && !event.target.checked
+                        ? availableThemes[0]
+                        : adminSettings.defaultTheme,
+                    availableThemes,
+                  });
+                }}
+              />
+              <span className="theme-settings-preview" aria-hidden="true">
+                {[previews.preview1, previews.preview2, previews.preview3, previews.preview4].map((color) => (
+                  <i key={color} style={{ backgroundColor: color }} />
+                ))}
+              </span>
+              <span>{label}</span>
+            </label>
+          );
+        })}
+      </div>
+      {notice && <p className="admin-muted" role="status">{notice}</p>}
+      {saveError && <p className="admin-error" role="alert">{saveError}</p>}
+    </Panel>
+  );
 }
 
 function JsonManager<T extends { id: string }>({
@@ -350,14 +427,14 @@ export default function AdminPage() {
       <div className="admin-workspace">
         <header className="admin-topbar">
           <div className="admin-top-left"><button className="admin-menu-toggle" onClick={() => setMobileNavOpen(true)} aria-label="Open navigation"><Menu size={18}/></button><div className="admin-breadcrumb"><span>AuraLife</span><ChevronRight size={14}/><strong>{section}</strong></div></div>
-          <div className="admin-top-actions"><LanguageSwitcher/><button className="admin-button secondary" onClick={() => void signOut()}><LogOut size={15}/> Sign out</button></div>
+          <div className="admin-top-actions"><ThemeSelector/><LanguageSwitcher/><button className="admin-button secondary" onClick={() => void signOut()}><LogOut size={15}/> Sign out</button></div>
         </header>
 
         <div className="admin-page-content">
           <div className="admin-section-heading"><div><span className="admin-eyebrow">AUTHENTICATED ADMIN WORKSPACE</span><h1>{section}</h1><p>Live records from the AuraLife backend. Appointment requests remain pending until explicitly approved and scheduled.</p></div><button className="admin-button secondary" onClick={() => setRefreshCounter((value) => value + 1)}>Refresh data</button></div>
           {notice && <p className="admin-notice" role="status">{notice}</p>}
-          {loadError && <p className="admin-error" role="alert">{loadError}</p>}
-          {loading && <p className="admin-muted">Loading secure workspace…</p>}
+          {loadError && section !== "Theme settings" && <p className="admin-error" role="alert">{loadError}</p>}
+          {loading && section !== "Theme settings" && <p className="admin-muted">Loading secure workspace…</p>}
           {!loading && !loadError && section === "Overview" && <Overview data={data} go={changeSection}/>}
           {!loading && !loadError && section === "Bookings" && <Bookings data={data} schedule={(item) => { setSelectedAppointment(item); setScheduleHealer(data.healers[0]?.id ?? ""); setScheduleDate(item.requestedStartAt ? dateTimeInputInIndia(item.requestedStartAt) : ""); setScheduleError(""); }} mutate={mutate}/>}
           {!loading && !loadError && section === "Customers" && <Customers items={data.customers}/>}
@@ -371,6 +448,7 @@ export default function AdminPage() {
           {!loading && !loadError && section === "Notifications" && <Notifications items={data.notifications} mutate={mutate}/>}
           {!loading && !loadError && section === "Admin users" && <UsersView items={data.users} mutate={mutate}/>}
           {!loading && !loadError && section === "Website content" && <SiteContentForm keyName={siteContentKey} setKeyName={setSiteContentKey} json={siteContentJson} setJson={setSiteContentJson} error={siteContentError} save={saveSiteContent}/>}
+          {section === "Theme settings" && <ThemeSettingsPanel />}
         </div>
       </div>
 

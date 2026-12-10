@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight, Flower2, Menu, X } from "lucide-react";
 import { LanguageSwitcher, useLanguage } from "./language-provider";
+import ThemeSelector from "./theme-selector";
 
 export default function PublicHeader() {
   const { t } = useLanguage();
@@ -37,7 +38,10 @@ export default function PublicHeader() {
       <div className="topbar">
         <div className="container topbar-inner">
           <span className="private-note">{t.privatePractice}</span>
-          <LanguageSwitcher />
+          <div className="topbar-actions">
+            <ThemeSelector />
+            <LanguageSwitcher />
+          </div>
         </div>
       </div>
       <nav className="nav" aria-label={t.mainNavigation}>
