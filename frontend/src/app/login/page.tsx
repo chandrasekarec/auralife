@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Flower2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { LanguageSwitcher } from "../language-provider";
+import ThemeSelector from "../theme-selector";
 import { login } from "../../lib/api";
 
 export default function LoginPage() {
@@ -36,7 +37,10 @@ export default function LoginPage() {
           <span className="brand-mark"><Flower2 size={22}/></span>
           <span><span className="brand-name">AuraLife</span><span className="brand-sub">Wellness workspace</span></span>
         </Link>
-        <LanguageSwitcher/>
+        <div className="topbar-actions">
+          <ThemeSelector />
+          <LanguageSwitcher/>
+        </div>
       </header>
       <section className="demo-login-card">
         <span className="demo-login-icon"><LockKeyhole size={22}/></span>

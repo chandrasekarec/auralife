@@ -12,6 +12,10 @@ spring:
       minimum-idle: ${DB_POOL_MIN_IDLE:1}
       connection-timeout: 30000
       max-lifetime: 1700000
+  servlet:
+    multipart:
+      max-file-size: ${VOICE_MAX_AUDIO_SIZE:8MB}
+      max-request-size: ${VOICE_MAX_REQUEST_SIZE:9MB}
   jpa:
     open-in-view: false
     hibernate:
@@ -49,6 +53,7 @@ spring:
             required: ${MAIL_STARTTLS_REQUIRED:true}
     from: ${MAIL_FROM:chandrasekarec@gmail.com}
 server:
+  address: ${SERVER_ADDRESS:0.0.0.0}
   port: ${PORT:${SERVER_PORT:8087}}
   forward-headers-strategy: framework
   error:
@@ -69,7 +74,7 @@ app:
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
     refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:P30D}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   storage:
     endpoint: ${SUPABASE_STORAGE_ENDPOINT:}
     bucket: ${SUPABASE_STORAGE_BUCKET:}
@@ -81,6 +86,15 @@ app:
     privacy-version: ${PRIVACY_POLICY_VERSION:}
     wellness-version: ${WELLNESS_DISCLAIMER_VERSION:}
     testimonial-version: ${TESTIMONIAL_CONSENT_VERSION:}
+  voice:
+    ollama-enabled: ${VOICE_OLLAMA_ENABLED:false}
+    ollama-base-url: ${VOICE_OLLAMA_BASE_URL:http://127.0.0.1:11434}
+    ollama-model: ${VOICE_OLLAMA_MODEL:qwen3:0.6b}
+    request-timeout: ${VOICE_OLLAMA_TIMEOUT:PT20S}
+    whisper-enabled: ${VOICE_WHISPER_ENABLED:false}
+    whisper-base-url: ${VOICE_WHISPER_BASE_URL:http://127.0.0.1:8178}
+    whisper-max-audio-bytes: ${VOICE_MAX_AUDIO_BYTES:8388608}
+    whisper-timeout: ${VOICE_WHISPER_TIMEOUT:PT90S}
   notifications:
     email-enabled: ${NOTIFICATION_EMAIL_ENABLED:true}
     admin-email-recipients: ${NOTIFICATION_ADMIN_EMAILS:chandrasekarec@gmail.com}

@@ -1,8 +1,8 @@
 .global-footer {
   margin-top: auto;
   padding: 48px 0 20px;
-  background: #10271f;
-  color: #dce7e1;
+  background: var(--theme-footer-bg);
+  color: var(--theme-footer-text);
 }
 
 .global-footer-container {
@@ -29,7 +29,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: #fff;
+  color: var(--theme-inverse-text);
   text-decoration: none;
 }
 
@@ -40,7 +40,7 @@
   place-items: center;
   border-radius: 50%;
   background: rgba(220, 231, 225, .12);
-  color: #c4d5c9;
+  color: var(--theme-inverse-muted);
 }
 
 .global-footer-brand-name {
@@ -52,7 +52,7 @@
 .global-footer-brand > p,
 .global-footer-section > p {
   margin: 12px 0 0;
-  color: #aabbb1;
+  color: var(--theme-footer-muted);
   font-size: 12px;
   line-height: 1.7;
   overflow-wrap: anywhere;
@@ -64,7 +64,7 @@
 }
 
 .global-footer-section > p > a:hover {
-  color: #fff;
+  color: var(--theme-inverse-text);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -76,7 +76,7 @@
 .global-footer-section h2,
 .global-footer-section h3 {
   margin: 3px 0 14px;
-  color: #fff;
+  color: var(--theme-inverse-text);
   font-size: 12px;
   font-weight: 750;
 }
@@ -90,7 +90,7 @@
   display: block;
   width: fit-content;
   margin-top: 10px;
-  color: #b9cbc1;
+  color: var(--theme-inverse-muted);
   font-size: 12px;
   line-height: 1.5;
   text-decoration: none;
@@ -98,7 +98,7 @@
 
 .global-footer-section > a:hover,
 .global-footer-bottom > a:hover {
-  color: #fff;
+  color: var(--theme-inverse-text);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -108,7 +108,7 @@
   padding: 17px 0;
   border-top: 1px solid rgba(255,255,255,.1);
   border-bottom: 1px solid rgba(255,255,255,.1);
-  color: #b9cbc1;
+  color: var(--theme-inverse-muted);
   font-size: 11px;
   line-height: 1.7;
 }
@@ -119,12 +119,12 @@
   justify-content: space-between;
   gap: 16px;
   padding-top: 17px;
-  color: #91a69b;
+  color: var(--theme-footer-muted);
   font-size: 10px;
 }
 
 .global-footer-bottom > a {
-  color: #b9cbc1;
+  color: var(--theme-inverse-muted);
   text-decoration: none;
 }
 

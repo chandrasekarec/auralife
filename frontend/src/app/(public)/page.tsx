@@ -160,7 +160,7 @@ export default function Home() {
       <section className="section conditions" id="conditions">
         <div className="container condition-layout">
           <div>
-            <div className="eyebrow" style={{color:"#b8caaf"}}>{t.wholePerson}</div>
+            <div className="eyebrow" style={{color:"var(--theme-inverse-muted)"}}>{t.wholePerson}</div>
             <h2 className="serif">{t.conditionsTitle}</h2>
             <p className="muted">{t.conditionsCopy}</p>
             <div className="condition-tags">{conditions.map((condition) => <span key={condition.slug}>{condition.name}</span>)}</div>
@@ -219,12 +219,12 @@ export default function Home() {
         <div className="container">
           <div className="section-head center"><div className="eyebrow">{t.anonymousStories}</div><h2 className="serif">{t.progressTitle}</h2><p className="muted">{t.testimonialsDemoNote}</p></div>
           <div className="testimonial-strip">
-            {testimonials.map((item)=><article className="quote" key={item.id}><ShieldCheck size={20} color="#7e9a86"/><p>&ldquo;{item.content}&rdquo;</p><div className="quote-meta">{item.displayName || t.anonymousStories}</div></article>)}
+            {testimonials.map((item)=><article className="quote" key={item.id}><ShieldCheck size={20} color="var(--theme-soft-text)"/><p>&ldquo;{item.content}&rdquo;</p><div className="quote-meta">{item.displayName || t.anonymousStories}</div></article>)}
             {testimonials.length === 0 && contentLoading && <p className="info-empty-state" role="status">{t.contentLoading}</p>}
             {testimonials.length === 0 && !contentLoading && failedSections.has("testimonials") && <p className="info-empty-state" role="status">{t.contentUnavailable}</p>}
             {testimonials.length === 0 && !contentLoading && !failedSections.has("testimonials") && (
               <article className="quote testimonial-sample" aria-label={t.testimonialSampleLabel}>
-                <div className="testimonial-sample-label"><ShieldCheck size={20} color="#7e9a86"/><span>{t.testimonialSampleLabel}</span></div>
+                <div className="testimonial-sample-label"><ShieldCheck size={20} color="var(--theme-soft-text)"/><span>{t.testimonialSampleLabel}</span></div>
                 <p>&ldquo;{t.testimonialSampleContent}&rdquo;</p>
               </article>
             )}

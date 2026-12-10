@@ -1,7 +1,10 @@
 const DEFAULT_API_BASE_URL = process.env.NODE_ENV === "production"
   ? "https://auralife-eyo6.onrender.com/api/v1"
-  : "http://localhost:8087/api/v1";
+  : "/api/v1";
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? DEFAULT_API_BASE_URL).replace(/\/+$/, "");
+const API_HOST = new URL(API_BASE_URL, "http://localhost").hostname;
+export const localVoiceAiEnabled = process.env.NEXT_PUBLIC_LOCAL_VOICE_AI_ENABLED === "true"
+  && ["localhost", "127.0.0.1", "::1"].includes(API_HOST);
 const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_GET_ATTEMPTS = 2;
 const pendingGetRequests = new Map<string, Promise<unknown>>();
@@ -152,6 +155,39 @@ export type BookingResponse = {
   message: string;
   programSlug: string;
   requestedStartAt: string;
+};
+
+export type VoiceBookingExtraction = {
+  fullName: string | null;
+  countryCode: string | null;
+  phone: string | null;
+  email: string | null;
+  city: string | null;
+  country: string | null;
+  programSlug: string | null;
+  sessionType: BookingRequest["sessionType"] | null;
+  date: string | null;
+  time: string | null;
+  extractedFields: string[];
+  provider: "OLLAMA" | "RULES";
+  followUpField: VoiceFollowUpField | null;
+};
+
+export type VoiceFollowUpField =
+  | "fullName"
+  | "countryCode"
+  | "phone"
+  | "email"
+  | "city"
+  | "country"
+  | "programSlug"
+  | "sessionType"
+  | "date"
+  | "time";
+
+export type VoiceTranscription = {
+  transcript: string;
+  provider: "WHISPER_CPP";
 };
 
 export type AuthResponse = {
@@ -316,6 +352,30 @@ export async function submitBooking(request: BookingRequest, idempotencyKey: str
     body: JSON.stringify(request),
   });
   return decodeResponse<BookingResponse>(response);
+}
+
+export async function extractVoiceBooking(
+  transcript: string,
+  locale: "en" | "ta" | "tanglish",
+  currentFields: Record<string, string>,
+  followUpField: VoiceFollowUpField | null,
+): Promise<VoiceBookingExtraction> {
+  const response = await fetchWithReliability(`${API_BASE_URL}/appointments/voice-extract`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ transcript, locale, currentFields, followUpField }),
+  });
+  return decodeResponse<VoiceBookingExtraction>(response);
+}
+
+export async function transcribeVoiceLocally(audio: Blob): Promise<VoiceTranscription> {
+  const form = new FormData();
+  form.append("audio", audio, "voice-recording.webm");
+  const response = await fetchWithReliability(`${API_BASE_URL}/appointments/voice-transcribe`, {
+    method: "POST",
+    body: form,
+  });
+  return decodeResponse<VoiceTranscription>(response);
 }
 
 export async function register(request: RegistrationRequest): Promise<RegistrationResponse> {
