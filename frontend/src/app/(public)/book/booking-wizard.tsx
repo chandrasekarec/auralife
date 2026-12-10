@@ -2,15 +2,61 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Mic, Square } from "lucide-react";
 import { useLanguage } from "../../language-provider";
-import { getPrograms, submitBooking, type ApiProgram, type BookingRequest } from "../../../lib/api";
+import {
+  extractVoiceBooking,
+  getPrograms,
+  localVoiceAiEnabled,
+  submitBooking,
+  transcribeVoiceLocally,
+  type ApiProgram,
+  type BookingRequest,
+  type VoiceFollowUpField,
+} from "../../../lib/api";
 import {
   APP_TIME_ZONE,
   APP_TIME_ZONE_LABEL,
   bookingTimeToIndiaIso,
   todayInIndia,
 } from "../../../lib/time";
+
+interface SpeechRecognitionAlternative {
+  transcript: string;
+}
+
+interface SpeechRecognitionResult extends ArrayLike<SpeechRecognitionAlternative> {
+  isFinal: boolean;
+}
+
+interface SpeechRecognitionEvent extends Event {
+  results: ArrayLike<SpeechRecognitionResult>;
+}
+
+interface SpeechRecognitionErrorEvent extends Event {
+  error: string;
+}
+
+interface SpeechRecognition {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: SpeechRecognitionEvent) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognition;
+
+declare global {
+  interface Window {
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  }
+}
 
 function subscribeToUrl(onChange: () => void) {
   window.addEventListener("popstate", onChange);
@@ -62,6 +108,21 @@ const emptyBooking: BookingDetails = {
   whatsappNotificationsConsent: false,
 };
 
+const voiceFollowUpDetailKeys: Record<VoiceFollowUpField, keyof BookingDetails> = {
+  fullName: "name",
+  countryCode: "countryCode",
+  phone: "phone",
+  email: "email",
+  city: "city",
+  country: "country",
+  programSlug: "program",
+  sessionType: "format",
+  date: "date",
+  time: "time",
+};
+
+const MAX_LOCAL_RECORDING_MS = 90_000;
+
 export default function BookingWizard() {
   const { t, language } = useLanguage();
   const requestedProgram = useSyncExternalStore(subscribeToUrl, getProgramFromUrl, () => "");
@@ -74,9 +135,24 @@ export default function BookingWizard() {
   const [reference, setReference] = useState("");
   const [submissionError, setSubmissionError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceProcessing, setVoiceProcessing] = useState(false);
+  const [voiceTranscript, setVoiceTranscript] = useState("");
+  const [voiceMessage, setVoiceMessage] = useState("");
+  const [voiceFollowUpField, setVoiceFollowUpField] = useState<VoiceFollowUpField | null>(null);
+  const [localRecording, setLocalRecording] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const submissionStarted = useRef(false);
   const bookingAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const recognitionRef = useRef<SpeechRecognition | null>(null);
+  const finalTranscriptRef = useRef("");
+  const committedTranscriptRef = useRef("");
+  const recognitionFailedRef = useRef(false);
+  const stopRecognitionRef = useRef(false);
+  const localRecorderRef = useRef<MediaRecorder | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const localChunksRef = useRef<Blob[]>([]);
+  const localStopTimerRef = useRef<number | null>(null);
   const locale = language === "tx" ? "tanglish" : language;
   const programsLoading = programsLocale !== locale;
   const availablePrograms = programsLoading ? [] : programs;
@@ -94,6 +170,18 @@ export default function BookingWizard() {
     { value: "DISTANCE", label: t.bookingFormats[1] },
     { value: "IN_PERSON", label: t.bookingFormats[2] },
   ] as const;
+  const voiceFollowUpPrompts: Record<VoiceFollowUpField, string> = {
+    fullName: t.bookingVoiceAsk.fullName,
+    countryCode: t.bookingVoiceAsk.countryCode,
+    phone: t.bookingVoiceAsk.phone,
+    email: t.bookingVoiceAsk.email,
+    city: t.bookingVoiceAsk.city,
+    country: t.bookingVoiceAsk.country,
+    programSlug: t.bookingVoiceAsk.programSlug,
+    sessionType: t.bookingVoiceAsk.sessionType,
+    date: t.bookingVoiceAsk.date,
+    time: t.bookingVoiceAsk.time,
+  };
 
   useEffect(() => {
     let active = true;
@@ -113,8 +201,25 @@ export default function BookingWizard() {
     return () => { active = false; };
   }, [locale, t.contentUnavailable]);
 
+  useEffect(() => () => {
+    if (recognitionRef.current) {
+      recognitionRef.current.onend = null;
+      recognitionRef.current.abort();
+      recognitionRef.current = null;
+    }
+    if (localStopTimerRef.current !== null) window.clearTimeout(localStopTimerRef.current);
+    if (localRecorderRef.current) {
+      localRecorderRef.current.onstop = null;
+      if (localRecorderRef.current.state === "recording") localRecorderRef.current.stop();
+    }
+    localStreamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
+
   function update<K extends keyof BookingDetails>(key: K, value: BookingDetails[K]) {
     setDetails((current) => ({ ...current, [key]: value }));
+    if (voiceFollowUpField && voiceFollowUpDetailKeys[voiceFollowUpField] === key) {
+      setVoiceFollowUpField(null);
+    }
   }
 
   function selectProgram(program: string) {
@@ -124,10 +229,258 @@ export default function BookingWizard() {
       program,
       format: nextProgram?.sessionTypes.includes(current.format) ? current.format : "",
     }));
+    if (voiceFollowUpField === "programSlug") setVoiceFollowUpField(null);
   }
 
   function parseSessionType(value: string): BookingDetails["format"] {
     return value === "ONLINE" || value === "DISTANCE" || value === "IN_PERSON" ? value : "";
+  }
+
+  async function fillFromVoice(transcript: string) {
+    setVoiceProcessing(true);
+    setVoiceMessage("");
+    try {
+      const currentFields = {
+        fullName: details.name,
+        countryCode: details.countryCode,
+        phone: details.phone,
+        email: details.email,
+        city: details.city,
+        country: details.country,
+        programSlug: details.program,
+        sessionType: details.format,
+        date: details.date,
+        time: details.time,
+      };
+      const extraction = await extractVoiceBooking(
+        transcript,
+        locale,
+        currentFields,
+        voiceFollowUpField,
+      );
+      if (extraction.extractedFields.length === 0 && !extraction.followUpField) {
+        setVoiceMessage(t.bookingVoiceNoMatches);
+        return;
+      }
+
+      const matchedProgram = availablePrograms.find((program) => program.slug === extraction.programSlug);
+      const requestedFormat = parseSessionType(extraction.sessionType ?? "");
+      const requestedTime = extraction.time && times.includes(extraction.time) ? extraction.time : null;
+      setVoiceFollowUpField(extraction.followUpField);
+      setDetails((current) => {
+        const nextProgram = matchedProgram?.slug
+          ?? (programsLoading
+            ? extraction.programSlug ?? current.program
+            : current.program || requestedProgram);
+        const nextProgramData = availablePrograms.find((program) => program.slug === nextProgram);
+        const nextFormat = requestedFormat
+          && (
+            programsLoading
+              ? Boolean(nextProgram)
+              : nextProgram
+                ? nextProgramData?.sessionTypes.includes(requestedFormat)
+                : true
+          )
+          ? requestedFormat
+          : current.format;
+        return {
+          ...current,
+          name: extraction.fullName ?? current.name,
+          countryCode: extraction.countryCode ?? current.countryCode,
+          phone: extraction.phone ?? current.phone,
+          email: extraction.email ?? current.email,
+          city: extraction.city ?? current.city,
+          country: extraction.country ?? current.country,
+          program: nextProgram,
+          format: nextFormat,
+          date: extraction.date ?? current.date,
+          time: requestedTime ?? current.time,
+        };
+      });
+      setVoiceMessage(extraction.provider === "OLLAMA" ? t.bookingVoiceReview : t.bookingVoiceRulesFallback);
+    } catch {
+      setVoiceMessage(t.bookingVoiceExtractionError);
+    } finally {
+      setVoiceProcessing(false);
+    }
+  }
+
+  async function startLocalWhisperRecording() {
+    if (!localVoiceAiEnabled) {
+      setVoiceMessage(t.bookingVoiceLocalUnavailable);
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setVoiceMessage(t.voiceUnsupported);
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      localStreamRef.current = stream;
+      localChunksRef.current = [];
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : "";
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      localRecorderRef.current = recorder;
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) localChunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        localStreamRef.current?.getTracks().forEach((track) => track.stop());
+        localStreamRef.current = null;
+        localRecorderRef.current = null;
+        setLocalRecording(false);
+        setVoiceListening(false);
+        setVoiceMessage(t.bookingVoiceError);
+      };
+      recorder.onstop = () => {
+        if (localStopTimerRef.current !== null) window.clearTimeout(localStopTimerRef.current);
+        localStopTimerRef.current = null;
+        localStreamRef.current?.getTracks().forEach((track) => track.stop());
+        localStreamRef.current = null;
+        localRecorderRef.current = null;
+        setLocalRecording(false);
+        setVoiceListening(false);
+
+        const recording = new Blob(localChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        localChunksRef.current = [];
+        if (recording.size === 0) {
+          setVoiceMessage(t.bookingVoiceNoMatches);
+          return;
+        }
+
+        setVoiceProcessing(true);
+        void transcribeVoiceLocally(recording)
+          .then(async (result) => {
+            setVoiceTranscript(result.transcript);
+            await fillFromVoice(result.transcript);
+          })
+          .catch(() => {
+            setVoiceProcessing(false);
+            setVoiceMessage(t.bookingVoiceLocalUnavailable);
+          });
+      };
+      recorder.start(1000);
+      setLocalRecording(true);
+      setVoiceListening(true);
+      setVoiceMessage(t.bookingVoiceLocalRecording);
+      localStopTimerRef.current = window.setTimeout(() => {
+        if (recorder.state === "recording") recorder.stop();
+      }, MAX_LOCAL_RECORDING_MS);
+    } catch {
+      localStreamRef.current?.getTracks().forEach((track) => track.stop());
+      localStreamRef.current = null;
+      localRecorderRef.current = null;
+      setLocalRecording(false);
+      setVoiceListening(false);
+      setVoiceMessage(t.bookingVoiceError);
+    }
+  }
+
+  function toggleVoiceRecognition() {
+    if (voiceListening) {
+      if (localRecording) {
+        if (localRecorderRef.current?.state === "recording") localRecorderRef.current.stop();
+        return;
+      }
+      stopRecognitionRef.current = true;
+      recognitionRef.current?.stop();
+      return;
+    }
+
+    const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+    if (!Recognition) {
+      if (localVoiceAiEnabled) {
+        void startLocalWhisperRecording();
+      } else {
+        setVoiceMessage(t.voiceUnsupported);
+      }
+      return;
+    }
+    const RecognitionConstructor: SpeechRecognitionConstructor = Recognition;
+
+    const recognition = new RecognitionConstructor();
+    recognitionFailedRef.current = false;
+    stopRecognitionRef.current = false;
+    committedTranscriptRef.current = "";
+    finalTranscriptRef.current = "";
+    setVoiceTranscript("");
+    setVoiceMessage("");
+
+    function listen(activeRecognition: SpeechRecognition) {
+      activeRecognition.lang = language === "en" ? "en-IN" : "ta-IN";
+      activeRecognition.continuous = true;
+      activeRecognition.interimResults = true;
+      activeRecognition.onresult = (event) => {
+        const results = Array.from(event.results);
+        finalTranscriptRef.current = results
+          .map((result) => result[0]?.transcript ?? "")
+          .join(" ")
+          .trim();
+        setVoiceTranscript(
+          [committedTranscriptRef.current, finalTranscriptRef.current].filter(Boolean).join(" "),
+        );
+      };
+      activeRecognition.onerror = (event) => {
+        if (event.error !== "no-speech" && event.error !== "aborted") {
+          recognitionFailedRef.current = true;
+          setVoiceMessage(t.bookingVoiceError);
+        }
+      };
+      activeRecognition.onend = () => {
+        const segment = finalTranscriptRef.current;
+        if (segment) {
+          committedTranscriptRef.current = [committedTranscriptRef.current, segment]
+            .filter(Boolean)
+            .join(" ");
+          setVoiceTranscript(committedTranscriptRef.current);
+        }
+        finalTranscriptRef.current = "";
+
+        if (recognitionFailedRef.current) {
+          recognitionRef.current = null;
+          setVoiceListening(false);
+          if (committedTranscriptRef.current) {
+            void fillFromVoice(committedTranscriptRef.current);
+          }
+          return;
+        }
+
+        if (stopRecognitionRef.current) {
+          recognitionRef.current = null;
+          setVoiceListening(false);
+          stopRecognitionRef.current = false;
+          if (committedTranscriptRef.current) {
+            void fillFromVoice(committedTranscriptRef.current);
+          } else {
+            setVoiceMessage(t.bookingVoiceNoMatches);
+          }
+          return;
+        }
+
+        try {
+          const nextRecognition = new RecognitionConstructor();
+          recognitionRef.current = nextRecognition;
+          listen(nextRecognition);
+        } catch {
+          recognitionRef.current = null;
+          setVoiceListening(false);
+          setVoiceMessage(t.bookingVoiceError);
+        }
+      };
+      activeRecognition.start();
+    }
+
+    try {
+      recognitionRef.current = recognition;
+      listen(recognition);
+      setVoiceListening(true);
+    } catch {
+      recognitionRef.current = null;
+      setVoiceMessage(t.bookingVoiceError);
+    }
   }
 
   function validateAndContinue() {
@@ -223,6 +576,38 @@ export default function BookingWizard() {
           <fieldset className="booking-step-panel" disabled={step !== 1} hidden={step !== 1}>
             <legend>{t.bookingStepLabels[0]}</legend>
             <p className="booking-step-copy">{t.bookingPersonalPrompt}</p>
+            <div className="booking-voice-input">
+              <button
+                className="booking-secondary-button"
+                type="button"
+                onClick={toggleVoiceRecognition}
+                disabled={voiceProcessing}
+                aria-pressed={voiceListening}
+              >
+                {voiceListening ? <Square size={15} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
+                {voiceListening ? t.bookingVoiceStop : t.bookingVoiceStart}
+              </button>
+              {localVoiceAiEnabled && (
+                <button
+                  className="booking-secondary-button"
+                  type="button"
+                  onClick={() => void startLocalWhisperRecording()}
+                  disabled={voiceProcessing || voiceListening}
+                >
+                  <Mic size={15} aria-hidden="true" />
+                  {t.bookingVoiceLocalStart}
+                </button>
+              )}
+              <p>{t.bookingVoiceDisclosure}</p>
+              {voiceListening && <p role="status">{t.listening}</p>}
+              {localRecording && <p role="status">{t.bookingVoiceLocalRecording}</p>}
+              {voiceProcessing && <p role="status">{t.bookingVoiceProcessing}</p>}
+              {voiceTranscript && <p className="booking-voice-transcript"><strong>{t.bookingVoiceTranscript}:</strong> {voiceTranscript}</p>}
+              {voiceMessage && <p role="status" aria-live="polite">{voiceMessage}</p>}
+              {voiceFollowUpField && (
+                <p role="status" aria-live="polite">{voiceFollowUpPrompts[voiceFollowUpField]}</p>
+              )}
+            </div>
             <div className="booking-fields-grid">
               <label className="wide-field">{t.fullName} <span aria-hidden="true">*</span><input name="name" autoComplete="name" required minLength={2} value={details.name} onChange={(event) => update("name", event.target.value)} /></label>
               <label>{t.bookingCountryCode} <span aria-hidden="true">*</span><input name="countryCode" type="text" inputMode="tel" autoComplete="tel-country-code" placeholder="+1" required pattern={"\\+[1-9][0-9]{0,3}"} title={t.bookingCountryCode} value={details.countryCode} onChange={(event) => update("countryCode", event.target.value)} /></label>
@@ -283,7 +668,7 @@ export default function BookingWizard() {
           <div className="booking-wizard-actions">
             {step > 1 && <button className="booking-secondary-button" type="button" onClick={() => setStep((current) => Math.max(current - 1, 1))}><ArrowLeft size={16} aria-hidden="true" />{t.bookingPrevious}</button>}
             {step < 4
-              ? <button className="btn btn-primary" type="button" disabled={step === 2 && (programsLoading || !selectedProgram)} onClick={validateAndContinue}>{t.bookingNext}<ArrowRight size={16} aria-hidden="true" /></button>
+              ? <button className="btn btn-primary" type="button" disabled={voiceListening || voiceProcessing || (step === 2 && (programsLoading || !selectedProgram))} onClick={validateAndContinue}>{t.bookingNext}<ArrowRight size={16} aria-hidden="true" /></button>
               : <button className="btn btn-primary" type="submit" disabled={submitting}>{submitting ? t.bookingSubmitting : t.bookingConfirm}<CheckCircle2 size={17} aria-hidden="true" /></button>}
           </div>
         </form>

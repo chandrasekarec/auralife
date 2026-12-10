@@ -95,6 +95,10 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .booking-step-panel[hidden] { display:none !important; }
 .booking-step-panel legend { width:100%; margin-bottom:12px; color:#294538; font-family:var(--font-playfair),Georgia,serif; font-size:24px; font-weight:700; }
 .booking-step-copy { margin:0 0 18px; }
+.booking-voice-input { display:grid; justify-items:start; gap:8px; margin:0 0 20px; padding:14px; border:1px solid #e3e9e3; border-radius:10px; background:#f8faf7; }
+.booking-voice-input p { margin:0; color:#718078; font-size:11px; line-height:1.6; }
+.booking-voice-input .booking-secondary-button { min-height:38px; }
+.booking-voice-input .booking-voice-transcript { color:#43594d; overflow-wrap:anywhere; }
 .booking-program-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:20px 0; }
 .booking-program-option { display:flex; align-items:flex-start; gap:11px; min-height:73px; padding:15px; border:1px solid #e1e8e2; border-radius:10px; background:#fff; cursor:pointer; }
 .booking-program-option.selected { border-color:#71977b; background:#f2f7f1; box-shadow:0 0 0 2px rgba(113,151,123,.12); }

@@ -20,6 +20,8 @@ To provision the first administrator, set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP
 
 The frontend is independently deployable from `frontend\`. Copy `frontend\.env.example` to `frontend\.env.local`, configure `NEXT_PUBLIC_API_BASE_URL` to the backend's `/api/v1` URL, and set the backend CORS origin to the deployed frontend origin.
 
+Optional local AI-powered voice form setup is documented in [`docs/LOCAL_VOICE_AI.md`](../docs/LOCAL_VOICE_AI.md). The local stack uses Ollama and whisper.cpp on loopback and is disabled by default.
+
 ## Profiles, deployment, and credentials
 
 - `local` is the default profile; the `prod` profile disables Swagger and OpenAPI by default. Set `SPRING_PROFILES_ACTIVE=prod` in production and explicitly set `OPENAPI_ENABLED=true` only when public API documentation is required.
@@ -78,6 +80,8 @@ Swagger UI is available at `/swagger-ui/index.html` (or `/swagger-ui.html`), and
 |---|---|
 | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` | Registration, authentication, refresh-token rotation, and revocation |
 | `GET /programs?locale=en`, `GET /programs/{slug}?locale=en` | Published healing programs |
+| `POST /appointments/voice-extract` | Temporarily suggest booking fields from a transcript; the endpoint does not store it or create a booking |
+| `POST /appointments/voice-transcribe` | Transcribe an audio upload using the optional local whisper.cpp service; disabled by default and does not store audio |
 | `POST /appointments` | Submit an idempotent guest booking request; response remains pending until approved |
 | `POST /appointments/status` | Check a guest request using its booking reference and phone number |
 | `GET /appointments/mine` | Read the authenticated customer's requests |

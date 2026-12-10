@@ -1,0 +1,130 @@
+package com.auralife.api.service;
+
+import com.auralife.api.dto.VoiceTranscriptionResponse;
+import com.auralife.api.exception.ApiException;
+import java.io.IOException;
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.databind.JsonNode;
+
+@Service
+public class LocalWhisperTranscriptionService {
+    private static final Logger LOGGER = LoggerFactory.getLogger(LocalWhisperTranscriptionService.class);
+    private static final Set<String> ALLOWED_MEDIA_TYPES = Set.of(
+        "audio/webm", "audio/ogg", "audio/wav", "audio/x-wav", "audio/mp4", "audio/mpeg"
+    );
+
+    private final RestClient client;
+    private final boolean enabled;
+    private final long maxAudioBytes;
+
+    public LocalWhisperTranscriptionService(
+        RestClient.Builder builder,
+        @Value("${app.voice.whisper-enabled:false}") boolean enabled,
+        @Value("${app.voice.whisper-base-url:http://127.0.0.1:8178}") String baseUrl,
+        @Value("${app.voice.whisper-max-audio-bytes:8388608}") long maxAudioBytes,
+        @Value("${app.voice.whisper-timeout:PT90S}") Duration timeout
+    ) {
+        if (enabled) LocalAiEndpoint.requireLoopbackHttp(baseUrl);
+        HttpClient httpClient = HttpClient.newBuilder().connectTimeout(timeout).build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(timeout);
+        this.client = builder.clone()
+            .baseUrl(baseUrl)
+            .requestFactory(requestFactory)
+            .build();
+        this.enabled = enabled;
+        this.maxAudioBytes = maxAudioBytes;
+    }
+
+    public VoiceTranscriptionResponse transcribe(MultipartFile audio) {
+        if (!enabled) {
+            throw new ApiException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "LOCAL_WHISPER_DISABLED",
+                "Local Whisper is not enabled on this server."
+            );
+        }
+        if (audio == null || audio.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "VOICE_AUDIO_REQUIRED", "Record audio before transcription.");
+        }
+        if (audio.getSize() > maxAudioBytes) {
+            throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "VOICE_AUDIO_TOO_LARGE", "The voice recording is too large.");
+        }
+        String mediaType = audio.getContentType() == null
+            ? ""
+            : audio.getContentType().split(";", 2)[0].trim().toLowerCase();
+        if (!ALLOWED_MEDIA_TYPES.contains(mediaType)) {
+            throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "VOICE_AUDIO_TYPE_UNSUPPORTED", "Use a supported audio recording.");
+        }
+
+        try {
+            ByteArrayResource resource = new ByteArrayResource(audio.getBytes()) {
+                @Override
+                public String getFilename() {
+                    return switch (mediaType) {
+                        case "audio/webm" -> "voice-recording.webm";
+                        case "audio/ogg" -> "voice-recording.ogg";
+                        case "audio/wav", "audio/x-wav" -> "voice-recording.wav";
+                        case "audio/mp4" -> "voice-recording.mp4";
+                        default -> "voice-recording.mp3";
+                    };
+                }
+            };
+            HttpHeaders fileHeaders = new HttpHeaders();
+            fileHeaders.setContentType(MediaType.parseMediaType(mediaType));
+            MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+            form.add("file", new HttpEntity<>(resource, fileHeaders));
+            form.add("response_format", "json");
+            form.add("temperature", "0.0");
+
+            JsonNode result = client.post()
+                .uri("/inference")
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(form)
+                .retrieve()
+                .body(JsonNode.class);
+            String transcript = result == null ? "" : result.path("text").asText("").trim();
+            if (transcript.isBlank()) {
+                throw new ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "VOICE_TRANSCRIPTION_EMPTY",
+                    "No speech was recognized. Try again or enter the details manually."
+                );
+            }
+            return new VoiceTranscriptionResponse(transcript, "WHISPER_CPP");
+        } catch (IOException exception) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "VOICE_AUDIO_UNREADABLE",
+                "The voice recording could not be read. Try recording it again."
+            );
+        } catch (RestClientException exception) {
+            LOGGER.warn(
+                "Local Whisper transcription failed ({})",
+                exception.getClass().getSimpleName()
+            );
+            throw new ApiException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "LOCAL_WHISPER_UNAVAILABLE",
+                "Local Whisper is unavailable. Use browser speech recognition or enter the details manually."
+            );
+        }
+    }
+}
