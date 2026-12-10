@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useLanguage } from "../../language-provider";
 import { publicSiteConfig } from "../../public-site-config";
+import EnergyFlow from "../../energy-flow";
 
 export default function AboutPage() {
   const { t } = useLanguage();
@@ -11,7 +12,8 @@ export default function AboutPage() {
 
   return (
     <main className="info-page about-us-page">
-      <section className="info-page-hero" id="about-aura-life">
+      <section className="info-page-hero energy-flow-host" id="about-aura-life">
+        <EnergyFlow variant="quiet" />
         <div className="container">
           <span className="eyebrow">{t.about}</span>
           <h1 className="serif">{t.aboutPageTitle}</h1>
@@ -38,7 +40,8 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="section" id="philosophy">
+      <section className="section energy-flow-host" id="philosophy">
+        <EnergyFlow variant="quiet" />
         <div className="container">
           <div className="section-head center">
             <h2 className="serif">{t.aboutPhilosophyTitle}</h2>

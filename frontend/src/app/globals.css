@@ -389,6 +389,7 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .info-disclaimer { padding:14px 16px; border:1px solid var(--theme-line); border-radius:10px; background:var(--theme-soft-bg); color:var(--theme-soft-text); font-size:12px; line-height:1.7; }
 .info-program-link { justify-self:start; }
 .chakra-explorer { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr); gap:22px; align-items:start; }
+.chakra-explorer-visual { display:grid; grid-template-columns:minmax(0,1fr) minmax(160px,.46fr); gap:12px; align-items:center; }
 .chakra-explorer-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
 .chakra-choice { display:flex; min-width:0; min-height:50px; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--theme-line); border-radius:10px; background:var(--theme-surface); color:var(--theme-text); text-align:left; cursor:pointer; }
 .chakra-choice:hover,.chakra-choice.selected { border-color:var(--theme-focus-border); background:var(--theme-surface-2); }
@@ -428,6 +429,914 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .hero-actions { flex-wrap:wrap; }
 .hero-actions .btn { flex:0 0 auto; }
 .conditions .eyebrow,.home-contact .eyebrow { color:var(--theme-inverse-muted); }
+
+.energy-flow-host { position:relative; isolation:isolate; }
+.energy-flow-host > :not(.energy-flow) { position:relative; z-index:1; }
+.energy-flow {
+  position:absolute;
+  z-index:0;
+  inset:0;
+  overflow:hidden;
+  pointer-events:none;
+  color:var(--theme-accent);
+  contain:paint;
+}
+.energy-flow::before {
+  position:absolute;
+  inset:-20%;
+  background:
+    radial-gradient(ellipse at 18% 35%,color-mix(in srgb,var(--theme-accent) 15%,transparent),transparent 42%),
+    radial-gradient(ellipse at 76% 34%,color-mix(in srgb,var(--theme-emphasis) 13%,transparent),transparent 44%),
+    radial-gradient(ellipse at 55% 88%,color-mix(in srgb,var(--theme-core-from) 16%,transparent),transparent 44%);
+  content:"";
+  animation:energy-breathe 6s ease-in-out infinite alternate;
+}
+.energy-flow-pathways { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.energy-flow-pathways path {
+  fill:none;
+  stroke:var(--theme-core-from);
+  stroke-width:1.15;
+  stroke-dasharray:10 18;
+  stroke-linecap:round;
+  opacity:.22;
+  animation:energy-path-drift 8s linear infinite;
+}
+.energy-flow-pathways path:nth-child(2) {
+  stroke:var(--theme-accent);
+  stroke-dasharray:4 22;
+  opacity:.18;
+  animation-duration:9s;
+  animation-direction:reverse;
+}
+.energy-flow-pathways path:nth-child(3) {
+  stroke:var(--theme-emphasis);
+  stroke-dasharray:2 24;
+  opacity:.15;
+  animation-duration:10s;
+}
+.energy-flow-wave {
+  position:absolute;
+  top:50%;
+  left:50%;
+  width:min(42vw,420px);
+  aspect-ratio:1;
+  border:1px solid color-mix(in srgb,var(--theme-accent) 20%,transparent);
+  border-radius:50%;
+  opacity:0;
+  transform:translate(-50%,-50%) scale(.6);
+  animation:energy-wave-expand 14s ease-out infinite;
+}
+.energy-flow-wave--two { animation-delay:7s; }
+.energy-flow-particle {
+  position:absolute;
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:var(--theme-accent);
+  box-shadow:0 0 12px 2px color-mix(in srgb,var(--theme-accent) 42%,transparent);
+  opacity:.52;
+  animation:energy-particle-drift 9s ease-in-out infinite alternate;
+}
+.energy-flow-particle--one { top:24%; left:18%; }
+.energy-flow-particle--two {
+  top:68%;
+  left:71%;
+  width:4px;
+  height:4px;
+  background:var(--theme-emphasis);
+  box-shadow:0 0 12px 2px color-mix(in srgb,var(--theme-emphasis) 40%,transparent);
+  animation-delay:-8s;
+  animation-duration:10s;
+}
+.energy-flow-particle--three {
+  top:34%;
+  left:86%;
+  width:3px;
+  height:3px;
+  background:var(--theme-core-from);
+  box-shadow:0 0 12px 2px color-mix(in srgb,var(--theme-core-from) 40%,transparent);
+  animation-delay:-13s;
+  animation-duration:12s;
+}
+.energy-flow--hero::before { opacity:.9; }
+.energy-flow--hero .energy-flow-wave { width:min(34vw,360px); }
+.energy-flow--chakra .energy-flow-pathways path { opacity:.28; }
+.energy-flow--quiet::before { opacity:.65; }
+.energy-flow--quiet .energy-flow-wave { width:min(34vw,340px); animation:none; }
+.energy-flow::before,
+.energy-flow-pathways path,
+.energy-flow-wave,
+.energy-flow-particle,
+.distance-energy-trail,
+.chakra-art .chakra-ring,
+.chakra-art .chakra-core,
+.chakra-art .floating-dot,
+.chakra-node i,
+.chakra-central-path,
+.chakra-side-path,
+.chakra-point-core,
+.chakra-path-particle,
+.chakra-golden-orbit,
+.chakra-nadi,
+.chakra-flow-particle,
+.chakra-mandala__aura,
+.chakra-mandala__orbit,
+.chakra-mandala__spark,
+.chakra-selected-connection__path,
+.chakra-selected-connection__end {
+  animation-play-state:paused;
+}
+.energy-flow-active .energy-flow::before,
+.energy-flow-active .energy-flow-pathways path,
+.energy-flow-active .energy-flow-wave,
+.energy-flow-active .energy-flow-particle,
+.energy-flow-active .distance-energy-trail,
+.energy-flow-active .chakra-art .chakra-ring,
+.energy-flow-active .chakra-art .chakra-core,
+.energy-flow-active .chakra-art .floating-dot,
+.energy-flow-active .chakra-node i,
+.energy-flow-active .chakra-central-path,
+.energy-flow-active .chakra-side-path,
+.energy-flow-active .chakra-point-core,
+.energy-flow-active .chakra-path-particle,
+.energy-flow-active .chakra-golden-orbit,
+.energy-flow-active .chakra-nadi,
+.energy-flow-active .chakra-flow-particle,
+.energy-flow-active .chakra-mandala__aura,
+.energy-flow-active .chakra-mandala__orbit,
+.energy-flow-active .chakra-mandala__spark,
+.energy-flow-active .chakra-selected-connection__path,
+.energy-flow-active .chakra-selected-connection__end {
+  animation-play-state:running;
+}
+.chakra-art .chakra-ring {
+  z-index:1;
+  animation:chakra-orbit-pulse 4.5s ease-in-out infinite alternate;
+}
+.chakra-art .chakra-ring:nth-child(2) { animation-delay:-1.5s; }
+.chakra-art .chakra-ring:nth-child(3) { animation-delay:-3s; }
+.chakra-art .chakra-core { position:relative; z-index:1; animation:chakra-core-breathe 6s ease-in-out infinite; }
+.chakra-art .floating-dot { z-index:1; animation:energy-particle-drift 12s ease-in-out infinite alternate; }
+.chakra-node i { animation:chakra-node-pulse 4.5s ease-in-out infinite; }
+.chakra-node:nth-child(3n) i { animation-delay:-1.5s; }
+.chakra-node:nth-child(3n + 1) i { animation-delay:-3s; }
+.chakra-energy-map-wrap {
+  position:relative;
+  display:grid;
+  width:min(185px,100%);
+  height:300px;
+  place-items:center;
+  flex:0 0 auto;
+}
+.chakra-energy-map-wrap--hero {
+  position:absolute;
+  z-index:2;
+  top:50%;
+  left:50%;
+  width:178px;
+  height:330px;
+  transform:translate(-50%,-50%);
+}
+.chakra-energy-map { display:block; width:100%; height:100%; overflow:visible; }
+.chakra-silhouette {
+  fill:color-mix(in srgb,var(--theme-core-from) 22%,transparent);
+  stroke:color-mix(in srgb,var(--theme-emphasis) 62%,transparent);
+  stroke-width:1.2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.chakra-silhouette-detail { fill:none; stroke:var(--theme-emphasis); opacity:.52; }
+.chakra-central-path,.chakra-side-path {
+  fill:none;
+  stroke:var(--theme-accent);
+  stroke-width:1.2;
+  stroke-linecap:round;
+  stroke-dasharray:2 7;
+  opacity:.58;
+  animation:energy-path-drift 8s linear infinite;
+}
+.chakra-side-path { stroke:var(--theme-core-from); stroke-dasharray:1 8; opacity:.4; animation-duration:9s; }
+.chakra-point-core { animation:chakra-point-glow 4.5s ease-in-out infinite; }
+.chakra-point-halo { fill:currentColor; opacity:.13; transition:opacity .55s ease, transform .55s ease; }
+.chakra-point-core { fill:currentColor; filter:drop-shadow(0 0 3px currentColor); transition:filter .55s ease, r .55s ease; }
+.chakra-energy-point.is-selected .chakra-point-halo { opacity:.48; transform:scale(1.65); }
+.chakra-energy-point.is-selected .chakra-point-core { filter:drop-shadow(0 0 7px currentColor); }
+.chakra-path-particle {
+  position:absolute;
+  top:9%;
+  left:50%;
+  width:4px;
+  height:4px;
+  border-radius:50%;
+  background:var(--theme-accent);
+  box-shadow:0 0 9px 2px color-mix(in srgb,var(--theme-accent) 48%,transparent);
+  opacity:.32;
+  transform:translate(-50%,0);
+  --chakra-path-travel:252px;
+  animation:chakra-path-travel 8s ease-in-out infinite;
+}
+.chakra-energy-map-panel {
+  display:grid;
+  min-height:340px;
+  place-items:center;
+  border:1px solid var(--theme-line-2);
+  border-radius:14px;
+  background:radial-gradient(ellipse at 50% 45%,var(--theme-gradient-d),var(--theme-surface) 72%);
+}
+.chakra-cosmic-section {
+  --chakra-page-text:#f5f3ff;
+  --chakra-page-muted:#cbd3e8;
+  --chakra-page-accent:#ead29a;
+  position:relative;
+  min-height:calc(100vh - 120px);
+  overflow:hidden;
+  padding:clamp(34px,5vw,62px) 0 30px;
+  background:
+    radial-gradient(ellipse at 50% 43%,rgba(118,130,239,.23),transparent 42%),
+    radial-gradient(ellipse at 13% 78%,rgba(122,104,210,.21),transparent 38%),
+    radial-gradient(ellipse at 88% 18%,rgba(54,158,195,.16),transparent 34%),
+    linear-gradient(145deg,#111631,#0d1028 70%,#090d20);
+  color:var(--chakra-page-text);
+}
+.chakra-cosmic-section::before {
+  position:absolute;
+  inset:0;
+  background-image:
+    radial-gradient(circle at 12% 17%,rgba(255,255,255,.72) 0 1px,transparent 1.6px),
+    radial-gradient(circle at 72% 12%,rgba(255,255,255,.55) 0 1px,transparent 1.7px),
+    radial-gradient(circle at 86% 54%,rgba(255,255,255,.58) 0 1px,transparent 1.6px),
+    radial-gradient(circle at 31% 68%,rgba(255,255,255,.52) 0 1px,transparent 1.7px),
+    radial-gradient(circle at 58% 88%,rgba(255,255,255,.46) 0 1px,transparent 1.5px);
+  content:"";
+  opacity:.48;
+  pointer-events:none;
+}
+.chakra-cosmic-container { z-index:1; }
+.chakra-cosmic-heading { max-width:760px; margin:0 auto 30px; text-align:center; }
+.chakra-cosmic-heading .eyebrow { color:var(--chakra-page-accent); }
+.chakra-cosmic-heading h1 {
+  margin:12px 0 10px;
+  color:var(--chakra-page-text);
+  font-size:clamp(34px,5vw,54px);
+  line-height:1.08;
+}
+.chakra-cosmic-heading p {
+  max-width:680px;
+  margin:0 auto;
+  color:var(--chakra-page-muted);
+  font-size:14px;
+  line-height:1.75;
+}
+.chakra-cosmic-layout {
+  display:grid;
+  grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);
+  grid-template-areas:"map detail" "nav detail";
+  gap:18px clamp(18px,2.5vw,34px);
+  align-items:stretch;
+}
+.chakra-cosmic-map-stage {
+  grid-area:map;
+  position:relative;
+  min-width:0;
+  width:100%;
+  aspect-ratio:640 / 760;
+  max-height:760px;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.13);
+  border-radius:28px;
+  background:
+    radial-gradient(ellipse at 50% 43%,rgba(179,164,255,.38),transparent 20%),
+    radial-gradient(ellipse at 50% 61%,rgba(92,226,184,.16),transparent 27%),
+    radial-gradient(ellipse at 18% 75%,rgba(155,96,229,.34),transparent 32%),
+    radial-gradient(ellipse at 82% 24%,rgba(64,202,225,.24),transparent 31%),
+    radial-gradient(ellipse at 88% 72%,rgba(103,126,233,.18),transparent 28%),
+    linear-gradient(155deg,#20285a,#101735 55%,#090d20);
+  box-shadow:0 28px 80px rgba(0,0,0,.24),inset 0 0 70px rgba(255,255,255,.035);
+  isolation:isolate;
+}
+.chakra-cosmic-map-stage::before {
+  position:absolute;
+  z-index:0;
+  inset:-12%;
+  background:
+    radial-gradient(ellipse at 50% 45%,rgba(213,226,255,.18),transparent 34%),
+    radial-gradient(ellipse at 27% 38%,rgba(219,143,240,.09),transparent 21%),
+    radial-gradient(ellipse at 73% 62%,rgba(92,224,215,.10),transparent 22%),
+    conic-gradient(from 205deg at 50% 51%,transparent 0deg,rgba(148,169,255,.16) 28deg,transparent 72deg,rgba(224,166,232,.13) 130deg,transparent 188deg,rgba(91,223,220,.16) 248deg,transparent 300deg);
+  content:"";
+  filter:blur(14px);
+  pointer-events:none;
+  animation:chakra-sacred-drift 90s linear infinite;
+}
+.chakra-live-visualization {
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+}
+.chakra-live-scene {
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  overflow:visible;
+  filter:contrast(1.06) saturate(1.12);
+}
+.chakra-star {
+  fill:#eaf1ff;
+  opacity:.68;
+}
+.chakra-star--bright {
+  filter:drop-shadow(0 0 6px #cde0ff);
+  opacity:.96;
+}
+.chakra-premium-aura {
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:chakra-core-breathe 7s ease-in-out infinite;
+}
+.chakra-premium-beam {
+  opacity:.72;
+  filter:blur(18px);
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:chakra-core-breathe 6s ease-in-out infinite;
+}
+.chakra-premium-wing {
+  fill:none;
+  stroke:#b8c6ff;
+  stroke-width:34;
+  stroke-linecap:round;
+  opacity:.055;
+  filter:blur(18px);
+}
+.chakra-premium-wing--right {
+  stroke:#87deda;
+}
+.chakra-nebula {
+  fill:none;
+  stroke:#947de8;
+  stroke-linecap:round;
+  stroke-width:58;
+  opacity:.15;
+  filter:blur(13px);
+}
+.chakra-nebula--two { stroke:#50cad8; opacity:.12; }
+.chakra-sacred-geometry {
+  fill:none;
+  stroke:#d4be80;
+  stroke-width:1;
+  opacity:.28;
+}
+.chakra-golden-orbit {
+  stroke-dasharray:2 8;
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:chakra-sacred-drift 150s linear infinite;
+}
+.chakra-golden-orbit--inner {
+  stroke-dasharray:1 11;
+  animation-duration:112s;
+  animation-direction:reverse;
+}
+.chakra-energy-field {
+  fill:none;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.chakra-nadi {
+  fill:none;
+  stroke:url(#chakra-nadi-rainbow);
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  stroke-dasharray:2 11;
+  animation:chakra-nadi-flow 14s linear infinite;
+}
+.chakra-nadi--sushumna {
+  stroke-width:7;
+  stroke-dasharray:none;
+  opacity:.34;
+  filter:url(#chakra-soft-glow);
+}
+.chakra-nadi--ida,.chakra-nadi--pingala {
+  stroke-width:2;
+  opacity:.68;
+  animation-duration:18s;
+}
+.chakra-nadi--pingala { animation-direction:reverse; }
+.chakra-nadi--current {
+  stroke-width:1.4;
+  stroke-dasharray:1 12;
+  opacity:.86;
+  filter:url(#chakra-soft-glow);
+  animation-duration:7s;
+}
+.chakra-flow-particle {
+  fill:#fff4d6;
+  filter:url(#chakra-soft-glow);
+  animation:chakra-particle-rise 8s linear infinite;
+}
+.chakra-flow-particle--two { animation-delay:-2.7s; animation-duration:9s; }
+.chakra-flow-particle--three { animation-delay:-5.2s; animation-duration:7.5s; }
+.chakra-body-silhouette {
+  fill:url(#chakra-body-glass);
+  stroke:rgba(222,235,255,.76);
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  stroke-width:2.2;
+  filter:drop-shadow(0 0 12px rgba(151,185,255,.28));
+}
+.chakra-body-aura {
+  fill:url(#chakra-body-aura);
+  stroke:none;
+}
+.chakra-body-head {
+  fill:rgba(199,216,255,.08);
+}
+.chakra-body-neck { fill:none; }
+.chakra-body-torso {
+  fill:rgba(182,203,255,.075);
+}
+.chakra-body-lotus {
+  fill:rgba(179,197,245,.08);
+}
+.chakra-body-arm,.chakra-body-hand,.chakra-body-front-detail,.chakra-body-back-detail {
+  fill:none;
+}
+.chakra-body-arm { stroke-width:7; opacity:.78; }
+.chakra-body-hand { stroke-width:2.4; opacity:.86; }
+.chakra-body-front-detail { stroke-width:1.2; opacity:.42; }
+.chakra-body-back-detail { display:none; stroke-width:1.25; opacity:.58; }
+.chakra-live-visualization--back .chakra-body-front-detail { display:none; }
+.chakra-live-visualization--back .chakra-body-back-detail { display:block; }
+.chakra-live-visualization--back .chakra-nadi--current { opacity:.48; }
+.chakra-label-guides {
+  fill:none;
+  stroke-linecap:round;
+  stroke-width:1;
+  opacity:.2;
+}
+.chakra-label-guides path { stroke:currentColor; stroke-dasharray:2 5; }
+.chakra-selected-connection__path {
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.6;
+  stroke-dasharray:2 7;
+  opacity:.82;
+  filter:url(#chakra-soft-glow);
+  animation:chakra-selected-flow 5s linear infinite;
+}
+.chakra-selected-connection__end {
+  fill:currentColor;
+  filter:url(#chakra-soft-glow);
+  animation:chakra-selected-pulse 3.8s ease-in-out infinite;
+}
+.chakra-mandala {
+  cursor:pointer;
+  outline:none;
+  color:var(--chakra-color,var(--theme-accent));
+  transition:filter .45s ease,opacity .45s ease;
+}
+.chakra-mandala__aura {
+  fill:currentColor;
+  opacity:.11;
+  filter:url(#chakra-soft-glow);
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:chakra-mandala-breathe 5.2s ease-in-out infinite;
+}
+.chakra-mandala__orbit {
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.1;
+  opacity:.74;
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:chakra-mandala-orbit 17s linear infinite;
+}
+.chakra-mandala__orbit--outer { stroke-dasharray:2 4; }
+.chakra-mandala__orbit--inner {
+  stroke-dasharray:1 3;
+  opacity:.53;
+  animation-duration:11s;
+  animation-direction:reverse;
+}
+.chakra-mandala__petal {
+  fill:color-mix(in srgb,currentColor 13%,transparent);
+  stroke:currentColor;
+  stroke-width:.8;
+  opacity:.82;
+  transform-box:fill-box;
+  transform-origin:center;
+}
+.chakra-mandala__core {
+  fill:currentColor;
+  stroke:rgba(255,255,255,.82);
+  stroke-width:.8;
+  filter:url(#chakra-soft-glow);
+}
+.chakra-mandala__spark {
+  fill:#fff;
+  filter:url(#chakra-soft-glow);
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:chakra-mandala-orbit 8s linear infinite;
+}
+.chakra-mandala.is-selected {
+  filter:drop-shadow(0 0 11px currentColor);
+}
+.chakra-mandala.is-selected .chakra-mandala__aura { opacity:.36; }
+.chakra-mandala.is-selected .chakra-mandala__orbit { opacity:1; stroke-width:1.65; }
+.chakra-mandala.is-selected .chakra-mandala__petal { fill:color-mix(in srgb,currentColor 29%,transparent); opacity:1; }
+.chakra-mandala.is-selected .chakra-mandala__core { stroke-width:1.5; }
+.chakra-mandala:focus-visible .chakra-mandala__orbit--outer {
+  stroke:#fff;
+  stroke-width:2;
+  stroke-dasharray:1 2;
+}
+.chakra-mandala--earth-star .chakra-mandala__orbit--outer { stroke-dasharray:4 3; animation-duration:28s; }
+.chakra-mandala--earth-star .chakra-mandala__aura { animation-duration:7s; }
+.chakra-mandala--root .chakra-mandala__petal { stroke-width:1.3; }
+.chakra-mandala--root .chakra-mandala__aura { animation-duration:4.2s; }
+.chakra-mandala--sacral .chakra-mandala__orbit--outer { stroke-dasharray:1 6; animation-duration:12s; }
+.chakra-mandala--solar-plexus .chakra-mandala__orbit--inner { stroke-width:2; animation-duration:8s; }
+.chakra-mandala--heart .chakra-mandala__petal { fill:color-mix(in srgb,currentColor 22%,transparent); }
+.chakra-mandala--heart .chakra-mandala__aura { animation-duration:4.6s; }
+.chakra-mandala--throat .chakra-mandala__orbit--outer { stroke-dasharray:5 3 1 3; animation-duration:13s; }
+.chakra-mandala--third-eye .chakra-mandala__orbit--inner { stroke-dasharray:1 2; stroke-width:1.7; animation-duration:9s; }
+.chakra-mandala--crown .chakra-mandala__orbit--outer { stroke-width:2; animation-duration:25s; }
+.chakra-mandala--soul-star .chakra-mandala__orbit--inner { stroke-dasharray:2 5; animation-duration:10s; }
+.chakra-mandala--stellar-gateway .chakra-mandala__orbit--outer { stroke-dasharray:1 2; animation-duration:34s; }
+.chakra-mandala--universal .chakra-mandala__orbit { stroke-width:1.5; animation-duration:40s; }
+.chakra-inside-labels {
+  pointer-events:none;
+}
+.chakra-inside-label {
+  fill:currentColor;
+  font-family:inherit;
+  font-size:14.5px;
+  font-weight:700;
+  letter-spacing:.15px;
+  opacity:.96;
+  paint-order:stroke fill;
+  stroke:rgba(7,10,28,.96);
+  stroke-width:4px;
+  stroke-linejoin:round;
+  text-shadow:0 0 5px currentColor,0 2px 5px rgba(0,0,0,.92);
+  transition:opacity .35s ease,fill .35s ease,font-size .35s ease,filter .35s ease;
+}
+.chakra-inside-label.is-selected {
+  fill:currentColor;
+  font-size:15.5px;
+  font-weight:800;
+  opacity:1;
+  filter:drop-shadow(0 0 7px currentColor);
+  transform:translateY(-50%) scale(1.04);
+}
+.chakra-view-switch {
+  position:absolute;
+  z-index:4;
+  top:12px;
+  right:12px;
+  display:flex;
+  gap:4px;
+  padding:4px;
+  border:1px solid rgba(255,255,255,.16);
+  border-radius:999px;
+  background:rgba(7,10,27,.82);
+  box-shadow:0 8px 24px rgba(0,0,0,.18);
+  backdrop-filter:blur(12px);
+}
+.chakra-view-switch button {
+  min-height:32px;
+  padding:6px 11px;
+  border:1px solid transparent;
+  border-radius:999px;
+  background:transparent;
+  color:var(--chakra-page-muted);
+  cursor:pointer;
+  font-size:10px;
+  transition:background-color .3s ease,color .3s ease,border-color .3s ease;
+}
+.chakra-view-switch button[aria-pressed="true"] {
+  border-color:color-mix(in srgb,var(--chakra-page-accent) 55%,transparent);
+  background:color-mix(in srgb,var(--theme-emphasis) 22%,transparent);
+  color:var(--chakra-page-text);
+}
+.chakra-view-switch button:focus-visible,
+.chakra-bottom-choice:focus-visible {
+  outline:2px solid var(--chakra-page-accent);
+  outline-offset:2px;
+}
+.chakra-detail-card--cosmic {
+  grid-area:detail;
+  position:relative;
+  align-self:stretch;
+  padding:clamp(22px,3vw,32px);
+  border-color:rgba(255,255,255,.14);
+  background:
+    radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--theme-emphasis) 16%,transparent),transparent 42%),
+    rgba(18,23,48,.9);
+  box-shadow:0 18px 50px rgba(0,0,0,.18);
+  color:var(--chakra-page-text);
+  backdrop-filter:blur(18px);
+  animation:chakra-card-arrive .45s ease-out both;
+}
+.chakra-detail-card--cosmic .eyebrow { color:var(--chakra-page-accent); }
+.chakra-detail-card--cosmic h2 {
+  margin:6px 0 22px;
+  color:var(--chakra-page-text);
+  font-size:clamp(27px,3vw,38px);
+}
+.chakra-detail-dot--cosmic {
+  width:14px;
+  height:14px;
+  margin-top:16px;
+  box-shadow:0 0 16px currentColor;
+}
+.chakra-fact-grid {
+  display:grid;
+  gap:14px;
+  margin:0;
+}
+.chakra-fact-grid > div {
+  padding-bottom:12px;
+  border-bottom:1px solid rgba(255,255,255,.1);
+}
+.chakra-fact-grid dt {
+  margin-bottom:5px;
+  color:var(--chakra-page-accent);
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+.chakra-fact-grid dd {
+  margin:0;
+  color:var(--chakra-page-text);
+  font-size:13px;
+  line-height:1.65;
+}
+.chakra-fact-grid > div:nth-child(-n+3) dd { font-weight:600; }
+.chakra-color-swatch {
+  display:inline-block;
+  width:10px;
+  height:10px;
+  margin-right:8px;
+  border-radius:50%;
+  box-shadow:0 0 12px currentColor;
+  vertical-align:middle;
+}
+.chakra-detail-card--cosmic .chakra-model-note {
+  margin:16px 0 12px;
+  color:var(--chakra-page-muted);
+  font-size:11px;
+  line-height:1.6;
+}
+.chakra-detail-card--cosmic .info-disclaimer {
+  border-color:rgba(255,255,255,.1);
+  background:rgba(255,255,255,.055);
+  color:var(--chakra-page-muted);
+}
+.chakra-bottom-nav {
+  grid-area:nav;
+  display:flex;
+  min-width:0;
+  gap:7px;
+  padding:9px;
+  overflow-x:auto;
+  border:1px solid rgba(255,255,255,.1);
+  border-radius:999px;
+  background:rgba(255,255,255,.075);
+  scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.42) transparent;
+}
+.chakra-bottom-choice {
+  display:inline-flex;
+  min-height:38px;
+  flex:0 0 auto;
+  align-items:center;
+  gap:7px;
+  padding:8px 12px;
+  border:1px solid transparent;
+  border-radius:999px;
+  background:transparent;
+  color:var(--chakra-page-muted);
+  cursor:pointer;
+  font-size:11px;
+  white-space:nowrap;
+  transition:background-color .4s ease,border-color .4s ease,color .4s ease,box-shadow .4s ease;
+}
+.chakra-bottom-choice > span {
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  box-shadow:0 0 9px currentColor;
+}
+.chakra-bottom-choice:hover,
+.chakra-bottom-choice.selected {
+  border-color:color-mix(in srgb,var(--chakra-page-accent) 55%,transparent);
+  background:color-mix(in srgb,var(--theme-emphasis) 19%,transparent);
+  color:var(--chakra-page-text);
+  box-shadow:0 0 18px color-mix(in srgb,var(--theme-emphasis) 13%,transparent);
+}
+.chakra-api-archive {
+  margin-top:26px;
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:16px;
+  background:rgba(255,255,255,.075);
+  color:var(--chakra-page-text);
+}
+.chakra-api-archive summary {
+  padding:15px 18px;
+  color:var(--chakra-page-text);
+  cursor:pointer;
+  font-size:13px;
+  font-weight:700;
+}
+.chakra-api-archive > p {
+  margin:0;
+  padding:0 18px 15px;
+  color:var(--chakra-page-muted);
+  font-size:12px;
+}
+.chakra-api-archive__records {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:10px;
+  padding:0 12px 12px;
+}
+.chakra-api-archive__records article {
+  padding:14px;
+  border:1px solid rgba(255,255,255,.1);
+  border-radius:12px;
+  background:rgba(11,15,36,.72);
+}
+.chakra-api-archive__records h2 {
+  margin:0 0 6px;
+  color:var(--chakra-page-text);
+  font-size:14px;
+}
+.chakra-api-archive__records p {
+  margin:6px 0 0;
+  color:var(--chakra-page-muted);
+  font-size:12px;
+  line-height:1.55;
+}
+.chakra-cosmic-section .info-empty-state {
+  margin:18px 0 0;
+  border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.06);
+  color:var(--chakra-page-text);
+}
+.distance-energy-link { position:absolute; inset:0; width:100%; height:100%; opacity:.38; }
+.distance-energy-figure { fill:none; stroke:var(--theme-core-from); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; opacity:.55; }
+.distance-energy-trail {
+  fill:none;
+  stroke:var(--theme-accent);
+  stroke-width:1.4;
+  stroke-linecap:round;
+  stroke-dasharray:1 20;
+  opacity:.64;
+  animation:energy-path-drift 8s linear infinite;
+}
+@keyframes energy-breathe {
+  from { transform:scale(.96) translate3d(-1%,0,0); opacity:.72; }
+  to { transform:scale(1.05) translate3d(1%,1%,0); opacity:1; }
+}
+@keyframes energy-path-drift { to { stroke-dashoffset:-240; } }
+@keyframes energy-wave-expand {
+  0% { opacity:0; transform:translate(-50%,-50%) scale(.62); }
+  18% { opacity:.2; }
+  78% { opacity:.1; }
+  100% { opacity:0; transform:translate(-50%,-50%) scale(1.38); }
+}
+@keyframes energy-particle-drift {
+  from { transform:translate3d(-8px,7px,0); }
+  to { transform:translate3d(14px,-12px,0); }
+}
+@keyframes chakra-orbit-pulse {
+  from { transform:scale(.985); opacity:.72; }
+  to { transform:scale(1.025); opacity:1; }
+}
+@keyframes chakra-core-breathe {
+  0%,100% { transform:scale(.97); box-shadow:0 16px 48px var(--theme-shadow-strong); }
+  50% { transform:scale(1.035); box-shadow:0 22px 62px var(--theme-shadow-strong); }
+}
+@keyframes chakra-node-pulse {
+  0%,100% { transform:scale(.96); }
+  50% { transform:scale(1.08); }
+}
+@keyframes chakra-path-travel {
+  0% { transform:translate(-50%,0); opacity:.2; }
+  12%,82% { opacity:.6; }
+  100% { transform:translate(-50%,var(--chakra-path-travel)); opacity:.18; }
+}
+@keyframes chakra-point-glow {
+  0%,100% { opacity:.84; }
+  50% { opacity:1; }
+}
+@keyframes chakra-sacred-drift { to { transform:rotate(1turn); } }
+@keyframes chakra-nadi-flow { to { stroke-dashoffset:-120; } }
+@keyframes chakra-particle-rise {
+  0% { transform:translateY(40px); opacity:0; }
+  18%,82% { opacity:.9; }
+  100% { transform:translateY(-46px); opacity:0; }
+}
+@keyframes chakra-mandala-breathe {
+  0%,100% { transform:scale(.88); opacity:.08; }
+  50% { transform:scale(1.12); opacity:.2; }
+}
+@keyframes chakra-mandala-orbit { to { transform:rotate(1turn); } }
+@keyframes chakra-selected-flow { to { stroke-dashoffset:-54; } }
+@keyframes chakra-selected-pulse {
+  0%,100% { opacity:.48; transform:scale(.72); }
+  50% { opacity:1; transform:scale(1.18); }
+}
+@keyframes chakra-card-arrive {
+  from { opacity:0; transform:translateY(8px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@media(max-width:1000px) {
+  .chakra-cosmic-layout {
+    grid-template-columns:minmax(0,1.05fr) minmax(280px,.95fr);
+    gap:16px;
+  }
+  .chakra-cosmic-map-stage { max-height:680px; border-radius:23px; }
+  .chakra-detail-card--cosmic { padding:21px; }
+  .chakra-inside-label { font-size:14px; }
+}
+@media(max-width:900px) {
+  .chakra-cosmic-layout {
+    grid-template-columns:1fr;
+    grid-template-areas:"map" "nav" "detail";
+    gap:14px;
+  }
+  .chakra-cosmic-map-stage { width:min(100%,640px); max-height:none; justify-self:center; }
+  .chakra-bottom-nav,
+  .chakra-detail-card--cosmic { width:100%; max-width:640px; justify-self:center; }
+  .chakra-detail-card--cosmic { min-height:0; }
+  .chakra-api-archive__records { grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); }
+}
+@media(max-width:700px) {
+  .energy-flow-wave { width:min(68vw,300px); }
+  .energy-flow--hero .energy-flow-wave { width:min(62vw,280px); }
+  .energy-flow-pathways path { stroke-width:1.5; }
+  .energy-flow-particle { width:4px; height:4px; }
+  .chakra-art .chakra-ring { animation-duration:4.5s; }
+  .chakra-energy-map-wrap--hero { width:116px; height:205px; }
+  .chakra-energy-map-wrap--hero .chakra-path-particle { --chakra-path-travel:158px; }
+  .chakra-explorer-visual { grid-template-columns:1fr; }
+  .chakra-energy-map-panel { min-height:320px; }
+  .distance-energy-link { opacity:.22; }
+  .chakra-cosmic-section { min-height:0; padding:38px 0 24px; }
+  .chakra-cosmic-heading { margin-bottom:22px; }
+  .chakra-cosmic-heading h1 { font-size:clamp(32px,9vw,44px); }
+  .chakra-cosmic-heading p { font-size:13px; }
+  .chakra-cosmic-map-stage { max-height:none; border-radius:19px; }
+  .chakra-live-visualization { inset:0; }
+  .chakra-inside-label { font-size:12.5px; letter-spacing:0; stroke-width:3px; }
+  .chakra-view-switch { top:7px; left:7px; }
+  .chakra-view-switch button { min-height:29px; padding:5px 9px; font-size:9px; }
+  .chakra-detail-card--cosmic { gap:10px; padding:19px; }
+  .chakra-fact-grid { gap:11px; }
+  .chakra-fact-grid dd { font-size:12px; }
+  .chakra-bottom-nav { margin:0; border-radius:18px; }
+  .chakra-bottom-choice { min-height:38px; padding:8px 10px; font-size:10px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .chakra-bottom-choice,
+  .chakra-view-switch button { transition:none; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .energy-flow::before,
+  .energy-flow-pathways path,
+  .energy-flow-wave,
+  .energy-flow-particle,
+  .chakra-art .chakra-ring,
+  .chakra-art .chakra-core,
+  .chakra-art .floating-dot,
+  .chakra-node i,
+  .chakra-central-path,
+  .chakra-side-path,
+  .chakra-point-core,
+  .chakra-path-particle,
+  .distance-energy-trail,
+  .chakra-live-visualization .chakra-golden-orbit,
+  .chakra-live-visualization .chakra-nadi,
+  .chakra-live-visualization .chakra-flow-particle,
+  .chakra-live-visualization .chakra-mandala__aura,
+  .chakra-live-visualization .chakra-mandala__orbit,
+  .chakra-live-visualization .chakra-mandala__spark,
+  .chakra-live-visualization .chakra-selected-connection__path,
+  .chakra-live-visualization .chakra-selected-connection__end,
+  .chakra-detail-card--cosmic {
+    animation:none;
+  }
+  .chakra-point-halo,.chakra-point-core { transition:none; }
+  .chakra-path-particle { top:50%; opacity:.5; animation:none; }
+  .chakra-mandala__aura { opacity:.16; }
+}
 
 @media(max-width:900px) {
   .home-contact-card { align-items:stretch; flex-direction:column; gap:18px; }
