@@ -74,7 +74,7 @@ app:
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
     refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:P30D}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   storage:
     endpoint: ${SUPABASE_STORAGE_ENDPOINT:}
     bucket: ${SUPABASE_STORAGE_BUCKET:}
