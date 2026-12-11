@@ -19,6 +19,8 @@ export default function PublicHeader() {
       ? "conditions"
       : pathname === "/chakras"
         ? "chakras"
+        : pathname === "/meditation-on-twin-hearts"
+          ? "meditation-on-twin-hearts"
         : pathname.startsWith("/programs/")
           ? "programs"
           : pathname === "/book"
@@ -30,6 +32,7 @@ export default function PublicHeader() {
     { key: "programs", href: "/#packages", label: t.navPrograms, accessibleName: t.programs },
     { key: "conditions", href: "/conditions", label: t.navConditions, accessibleName: t.conditions },
     { key: "chakras", href: "/chakras", label: t.chakras, accessibleName: t.chakras },
+    { key: "meditation-on-twin-hearts", href: "/meditation-on-twin-hearts", label: t.navMeditationTwinHearts, accessibleName: t.navMeditationTwinHearts },
     { key: "faq", href: "/#faq", label: t.navFaq, accessibleName: t.faqTitle },
   ];
 

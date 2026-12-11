@@ -7,6 +7,8 @@ const publicPaths = [
   "/practitioner-profile",
   "/conditions",
   "/chakras",
+  "/pranic-healing",
+  "/meditation-on-twin-hearts",
   "/book",
   "/privacy",
   "/terms",

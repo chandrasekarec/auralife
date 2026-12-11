@@ -84,17 +84,17 @@ export const chakraVisualizationCopy = {
 }>;
 
 const chakraGeometry: Array<Pick<ChakraCenter, "id" | "color" | "y" | "petals" | "labelSide">> = [
-  { id: "universal", color: "#f6e8c1", y: 54, petals: 24, labelSide: "right" },
-  { id: "stellar-gateway", color: "#e5d38d", y: 103, petals: 20, labelSide: "left" },
-  { id: "soul-star", color: "#d982cb", y: 151, petals: 16, labelSide: "right" },
-  { id: "crown", color: "#a77aeb", y: 198, petals: 12, labelSide: "left" },
-  { id: "third-eye", color: "#707ee9", y: 235, petals: 10, labelSide: "right" },
-  { id: "throat", color: "#54c1db", y: 286, petals: 16, labelSide: "left" },
-  { id: "heart", color: "#50ca83", y: 349, petals: 12, labelSide: "right" },
-  { id: "solar-plexus", color: "#edc64f", y: 411, petals: 10, labelSide: "left" },
-  { id: "sacral", color: "#f28d45", y: 473, petals: 6, labelSide: "right" },
-  { id: "root", color: "#df4e58", y: 533, petals: 4, labelSide: "left" },
-  { id: "earth-star", color: "#b77c50", y: 654, petals: 8, labelSide: "right" },
+  { id: "universal", color: "#f6e8c1", y: 22, petals: 8, labelSide: "right" },
+  { id: "stellar-gateway", color: "#e5d38d", y: 58, petals: 8, labelSide: "left" },
+  { id: "soul-star", color: "#d982cb", y: 94, petals: 8, labelSide: "right" },
+  { id: "crown", color: "#a77aeb", y: 132, petals: 8, labelSide: "left" },
+  { id: "third-eye", color: "#707ee9", y: 174, petals: 8, labelSide: "right" },
+  { id: "throat", color: "#54c1db", y: 228, petals: 8, labelSide: "left" },
+  { id: "heart", color: "#50ca83", y: 294, petals: 8, labelSide: "right" },
+  { id: "solar-plexus", color: "#edc64f", y: 360, petals: 8, labelSide: "left" },
+  { id: "sacral", color: "#f28d45", y: 414, petals: 8, labelSide: "right" },
+  { id: "root", color: "#df4e58", y: 465, petals: 8, labelSide: "left" },
+  { id: "earth-star", color: "#b77c50", y: 668, petals: 8, labelSide: "right" },
 ];
 
 const english: Record<ChakraCenterId, CenterText> = {

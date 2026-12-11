@@ -6,11 +6,6 @@ import type { ChakraCenter, ChakraCenterId } from "./chakra-visualization-data";
 export type ChakraBodyView = "front" | "back";
 
 const viewBox = { width: 640, height: 760 };
-const flowerCenters = [
-  [320, 377], [320, 255], [426, 316], [426, 438],
-  [320, 499], [214, 438], [214, 316], [320, 133],
-  [532, 377], [320, 621], [108, 377], [426, 560], [214, 560],
-];
 const stars = [
   [48, 96, 1.4], [91, 178, 1], [116, 87, 1.2], [151, 221, .8],
   [187, 105, 1.1], [224, 172, .8], [452, 95, 1], [501, 177, 1.3],
@@ -32,6 +27,8 @@ export default function ChakraVisualization({
   frontLabel,
   backLabel,
   sceneLabel,
+  chakraNamesLabel,
+  bodyImageSrc,
   onSelect,
   onViewChange,
 }: {
@@ -41,9 +38,15 @@ export default function ChakraVisualization({
   frontLabel: string;
   backLabel: string;
   sceneLabel: string;
+  chakraNamesLabel: string;
+  bodyImageSrc?: string;
   onSelect: (id: ChakraCenterId) => void;
   onViewChange: (view: ChakraBodyView) => void;
 }) {
+  const bodyImage = bodyImageSrc
+    ? { href: bodyImageSrc, x: 40, y: 126, width: 560, height: 315 }
+    : { href: "/images/chakra-human-meditation.png", x: 54, y: 61, width: 532, height: 631 };
+
   return (
     <div className={`chakra-live-visualization chakra-live-visualization--${view}`}>
       <div className="chakra-view-switch" role="group" aria-label={sceneLabel}>
@@ -64,15 +67,11 @@ export default function ChakraVisualization({
       >
         <defs>
           <radialGradient id="chakra-body-aura">
-            <stop offset="0%" stopColor="#c6d9ff" stopOpacity=".22" />
-            <stop offset="68%" stopColor="#8ca7e8" stopOpacity=".09" />
-            <stop offset="100%" stopColor="#8ca7e8" stopOpacity="0" />
+            <stop offset="0%" stopColor="#e9ddff" stopOpacity=".30" />
+            <stop offset="54%" stopColor="#9b9ce8" stopOpacity=".16" />
+            <stop offset="82%" stopColor="#657bd0" stopOpacity=".07" />
+            <stop offset="100%" stopColor="#657bd0" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id="chakra-body-glass" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0%" stopColor="#e9f4ff" stopOpacity=".16" />
-            <stop offset="48%" stopColor="#bcd3ff" stopOpacity=".05" />
-            <stop offset="100%" stopColor="#ebdaff" stopOpacity=".16" />
-          </linearGradient>
           <linearGradient id="chakra-nadi-rainbow" x1="0" x2="0" y1="1" y2="0">
             <stop offset="0%" stopColor="#c99156" />
             <stop offset="13%" stopColor="#f05a62" />
@@ -121,47 +120,43 @@ export default function ChakraVisualization({
         </g>
 
         <g className="chakra-sacred-geometry" aria-hidden="true">
-          <circle className="chakra-golden-orbit chakra-golden-orbit--outer" cx="320" cy="379" r="248" />
-          <circle className="chakra-golden-orbit chakra-golden-orbit--inner" cx="320" cy="379" r="205" />
-          {flowerCenters.map(([cx, cy], index) => (
-            <circle key={index} cx={cx} cy={cy} r="122" />
-          ))}
-        </g>
-
-        <g className="chakra-energy-field" aria-hidden="true">
-          <path className="chakra-nadi chakra-nadi--sushumna" d="M320 661C312 603 329 575 320 535S329 485 320 473 329 430 320 411 329 370 320 349 329 309 320 286 329 254 320 235 326 215 320 198 324 169 320 151 324 123 320 103 323 78 320 54" />
-          <path className="chakra-nadi chakra-nadi--ida" d="M308 641C365 601 274 566 332 526S275 480 326 439 275 389 326 349 274 307 326 267 278 215 324 177 287 112 320 54" />
-          <path className="chakra-nadi chakra-nadi--pingala" d="M332 641C275 601 366 566 308 526S365 480 314 439 365 389 314 349 366 307 314 267 362 215 316 177 353 112 320 54" />
-          <path className="chakra-nadi chakra-nadi--current" d="M320 661C312 603 329 575 320 535S329 485 320 473 329 430 320 411 329 370 320 349 329 309 320 286 329 254 320 235 326 215 320 198 324 169 320 151 324 123 320 103 323 78 320 54" />
-          <circle className="chakra-flow-particle chakra-flow-particle--one" cx="320" cy="611" r="3" />
-          <circle className="chakra-flow-particle chakra-flow-particle--two" cx="320" cy="455" r="2.3" />
-          <circle className="chakra-flow-particle chakra-flow-particle--three" cx="320" cy="314" r="2" />
+          <ellipse className="chakra-golden-orbit chakra-golden-orbit--outer" cx="320" cy="380" rx="270" ry="324" />
+          <ellipse className="chakra-golden-orbit chakra-golden-orbit--inner" cx="320" cy="380" rx="230" ry="284" />
+          <path d="M320 58C445 175 445 585 320 702C195 585 195 175 320 58Z" />
         </g>
 
         <g className="chakra-body-silhouette" aria-hidden="true">
-          <path className="chakra-body-aura" d="M320 159C388 159 436 212 451 284 475 392 471 492 528 539 578 580 514 616 440 605 390 598 356 577 320 556 284 577 250 598 200 605 126 616 62 580 112 539 169 492 165 392 189 284 204 212 252 159 320 159Z" />
-          <ellipse className="chakra-body-head" cx="320" cy="205" rx="35" ry="44" />
-          <path className="chakra-body-neck" d="M300 239v29m40-29v29" />
-          <path className="chakra-body-torso" d="M300 252C285 263 261 267 244 279 218 297 214 328 224 361l22 70c9 28 36 42 74 47 38-5 65-19 74-47l22-70c10-33 6-64-20-82-17-12-41-16-56-27" />
-          <path className="chakra-body-lotus" d="M282 456c-37 10-78 30-111 54-27 20-20 47 13 51 39 5 88-19 136-44 48 25 97 49 136 44 33-4 40-31 13-51-33-24-74-44-111-54-12 16-24 27-38 34-14-7-26-18-38-34Z" />
-          <path className="chakra-body-arm" d="M255 279c-37 8-59 32-71 66l-18 51c-7 20 1 36 19 47 18 11 28 23 34 40m166-204c37 8 59 32 71 66l18 51c7 20-1 36-19 47-18 11-28 23-34 40" />
-          <path className="chakra-body-hand" d="M203 479c5-10 15-12 23-5 7 6 7 15 1 20-6 5-15 2-18-4-3-7 1-13 8-14m220 3c-5-10-15-12-23-5-7 6-7 15-1 20 6 5 15 2 18-4 3-7-1-13-8-14" />
-          <path className="chakra-body-front-detail" d="M282 290c12 13 25 19 38 19s26-6 38-19M285 353c11 9 23 13 35 13s24-4 35-13" />
-          <g className="chakra-body-back-detail">
-            <path d="M320 269v190m-48-132c17 18 32 27 48 27s31-9 48-27m-67 70c-10 12-18 24-22 39m82-39c10 12 18 24 22 39" />
-            <circle cx="320" cy="315" r="2.5" /><circle cx="320" cy="344" r="2.5" />
-            <circle cx="320" cy="373" r="2.5" /><circle cx="320" cy="402" r="2.5" />
-          </g>
+          <ellipse className="chakra-body-aura" cx="320" cy="405" rx="150" ry="286" />
+          <image
+            className="chakra-human-figure"
+            href={bodyImage.href}
+            x={bodyImage.x}
+            y={bodyImage.y}
+            width={bodyImage.width}
+            height={bodyImage.height}
+            preserveAspectRatio="xMidYMid meet"
+            transform={view === "back" ? "translate(640 0) scale(-1 1)" : undefined}
+          />
+        </g>
+
+        <g className="chakra-energy-field" aria-hidden="true">
+          <path className="chakra-nadi chakra-nadi--sushumna" d="M320 668C306 594 334 530 320 465S334 397 320 360 334 326 320 294 332 257 320 228 332 200 320 174 330 151 320 132 330 111 320 94 328 76 320 58 326 39 320 22" />
+          <path className="chakra-nadi chakra-nadi--ida" d="M310 668C366 625 274 574 330 526S274 477 330 430 276 383 328 351 276 319 328 286 277 253 328 222 282 193 326 166 288 139 324 116 296 91 322 66 302 43 320 22" />
+          <path className="chakra-nadi chakra-nadi--pingala" d="M330 668C274 625 366 574 310 526S366 477 310 430 364 383 312 351 364 319 312 286 363 253 312 222 358 193 314 166 352 139 316 116 344 91 318 66 338 43 320 22" />
+          <path className="chakra-nadi chakra-nadi--current" d="M320 668C306 594 334 530 320 465S334 397 320 360 334 326 320 294 332 257 320 228 332 200 320 174 330 151 320 132 330 111 320 94 328 76 320 58 326 39 320 22" />
+          <circle className="chakra-flow-particle chakra-flow-particle--one" cx="320" cy="465" r="2.5" />
+          <circle className="chakra-flow-particle chakra-flow-particle--two" cx="320" cy="294" r="2" />
+          <circle className="chakra-flow-particle chakra-flow-particle--three" cx="320" cy="132" r="1.8" />
         </g>
 
         <g className="chakra-label-guides" aria-hidden="true">
           {centers.map((center) => {
-            const endX = center.labelSide === "left" ? 208 : 432;
-            const bendX = center.labelSide === "left" ? 270 : 370;
+            const endX = center.labelSide === "left" ? 112 : 528;
+            const bendX = center.labelSide === "left" ? 260 : 380;
             return (
               <path
                 key={center.id}
-                d={`M320 ${center.y}C${bendX} ${center.y} ${endX + (center.labelSide === "left" ? 22 : -22)} ${center.y} ${endX} ${center.y}`}
+                d={`M320 ${center.y}C${bendX} ${center.y} ${endX + (center.labelSide === "left" ? 36 : -36)} ${center.y} ${endX} ${center.y}`}
                 style={{ color: center.color }}
               />
             );
@@ -171,27 +166,28 @@ export default function ChakraVisualization({
         <g className="chakra-selected-connection" aria-hidden="true">
           {centers.filter((center) => center.id === selectedId).map((center) => (
             <g key={center.id} style={{ color: center.color }}>
-              <path className="chakra-selected-connection__path" d={`M320 ${center.y}C395 ${center.y - 10} 475 ${center.y + 10} 604 ${center.y}`} />
-              <circle className="chakra-selected-connection__end" cx="604" cy={center.y} r="4" />
+              <path className="chakra-selected-connection__path" d={`M320 ${center.y}C${center.labelSide === "left" ? 260 : 380} ${center.y - 8} ${center.labelSide === "left" ? 190 : 450} ${center.y + 8} ${center.labelSide === "left" ? 112 : 528} ${center.y}`} />
+              <circle className="chakra-selected-connection__end" cx={center.labelSide === "left" ? 112 : 528} cy={center.y} r="3" />
             </g>
           ))}
         </g>
 
-        <g className="chakra-inside-labels" aria-label="Chakra names">
-          {centers.filter((center) => center.id !== "heart").map((center) => {
+        <g className="chakra-inside-labels" aria-label={chakraNamesLabel}>
+          {centers.map((center) => {
             const selected = center.id === selectedId;
-            const labelX = center.labelSide === "left" ? 208 : 432;
+            const labelX = center.labelSide === "left" ? 100 : 540;
+            const labelY = center.y + 5;
             return (
-              <text
-                className={`chakra-inside-label chakra-inside-label--${center.labelSide}${selected ? " is-selected" : ""}`}
-                key={center.id}
-                x={labelX}
-                y={center.y + 4}
-                textAnchor={center.labelSide === "left" ? "end" : "start"}
-                style={{ color: center.color }}
-              >
-                {center.name}
-              </text>
+              <g key={center.id} style={{ color: center.color }}>
+                <text
+                  className={`chakra-inside-label chakra-inside-label--${center.labelSide}${selected ? " is-selected" : ""}`}
+                  x={labelX}
+                  y={labelY}
+                  textAnchor={center.labelSide === "left" ? "end" : "start"}
+                >
+                  {center.name}
+                </text>
+              </g>
             );
           })}
         </g>
@@ -212,19 +208,19 @@ export default function ChakraVisualization({
                 onClick={() => onSelect(center.id)}
                 onKeyDown={(event) => handleNodeKeyDown(event, center.id, onSelect)}
               >
-                <circle className="chakra-mandala__aura" r={selected ? 28 : 23} />
-                <circle className="chakra-mandala__orbit chakra-mandala__orbit--outer" r="21" />
-                <circle className="chakra-mandala__orbit chakra-mandala__orbit--inner" r="13" />
+                <circle className="chakra-mandala__aura" r={selected ? 20 : 16} />
+                <circle className="chakra-mandala__orbit chakra-mandala__orbit--outer" r="11" />
+                <circle className="chakra-mandala__orbit chakra-mandala__orbit--inner" r="7" />
                 {Array.from({ length: center.petals }, (_, petal) => (
                   <path
                     className="chakra-mandala__petal"
                     key={petal}
-                    d="M0-9C5-17 5-25 0-30-5-25-5-17 0-9Z"
+                    d="M0-5C3-9 3-13 0-16-3-13-3-9 0-5Z"
                     transform={`rotate(${(360 / center.petals) * petal})`}
                   />
                 ))}
-                <circle className="chakra-mandala__core" r={selected ? 5 : 3.6} />
-                <circle className="chakra-mandala__spark" cx="0" cy="-34" r="1.7" />
+                <circle className="chakra-mandala__core" r={selected ? 3.8 : 3} />
+                <circle className="chakra-mandala__spark" cx="0" cy="-18" r="1.2" />
               </g>
             );
           })}

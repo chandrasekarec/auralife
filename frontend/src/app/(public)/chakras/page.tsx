@@ -2,18 +2,31 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { useLanguage } from "../../language-provider";
 import { getChakras, type ApiChakra } from "../../../lib/api";
 import EnergyFlow from "../../energy-flow";
-import ChakraVisualization, { type ChakraBodyView } from "../../chakra-visualization";
 import { getChakraCenters, type ChakraCenterId, chakraVisualizationCopy } from "../../chakra-visualization-data";
+
+const chakraPosterPositions: Record<ChakraCenterId, number> = {
+  universal: 8.5,
+  "stellar-gateway": 18.5,
+  "soul-star": 27.5,
+  crown: 35.6,
+  "third-eye": 41.2,
+  throat: 50.8,
+  heart: 58,
+  "solar-plexus": 66.4,
+  sacral: 74,
+  root: 82.4,
+  "earth-star": 93.4,
+};
 
 export default function ChakrasPage() {
   const { t, language } = useLanguage();
   const locale = language === "tx" ? "tanglish" : language;
   const [selectedCenterId, setSelectedCenterId] = useState<ChakraCenterId>("heart");
-  const [bodyView, setBodyView] = useState<ChakraBodyView>("front");
   const [chakras, setChakras] = useState<ApiChakra[]>([]);
   const [loadError, setLoadError] = useState<{ locale: string; message: string } | null>(null);
   const [loadedLocale, setLoadedLocale] = useState<string | null>(null);
@@ -55,16 +68,25 @@ export default function ChakrasPage() {
 
           <div className="chakra-cosmic-layout">
             <div className="chakra-cosmic-map-stage">
-              <ChakraVisualization
-                centers={centers}
-                selectedId={selectedCenterId}
-                view={bodyView}
-                frontLabel={copy.front}
-                backLabel={copy.back}
-                sceneLabel={copy.sceneLabel}
-                onSelect={setSelectedCenterId}
-                onViewChange={setBodyView}
+              <Image
+                className="chakra-poster-image"
+                src="/images/chakra-cosmic-poster.png"
+                alt={copy.sceneLabel}
+                fill
+                priority
+                sizes="(max-width: 900px) 100vw, 55vw"
               />
+              {centers.map((center) => (
+                <button
+                  className={`chakra-poster-hotspot${selectedCenterId === center.id ? " is-selected" : ""}`}
+                  key={center.id}
+                  type="button"
+                  aria-label={`${center.name}, ${center.sanskritName}`}
+                  aria-pressed={selectedCenterId === center.id}
+                  style={{ top: `${chakraPosterPositions[center.id]}%`, color: center.color }}
+                  onClick={() => setSelectedCenterId(center.id)}
+                />
+              ))}
             </div>
 
             {selectedCenter && (
