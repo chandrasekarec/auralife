@@ -20,9 +20,9 @@ export default function LoginPage() {
     setMessage("");
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
+      const account = await login(email.trim(), password);
       setPassword("");
-      router.replace("/admin");
+      router.replace(account.roles.includes("ADMIN") ? "/admin" : "/book");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Sign-in failed. Please try again.");
     } finally {
@@ -46,7 +46,7 @@ export default function LoginPage() {
         <span className="demo-login-icon"><LockKeyhole size={22}/></span>
         <span className="eyebrow">Account access</span>
         <h1 className="serif">Welcome back</h1>
-        <p>Sign in with an AuraLife administrator account.</p>
+        <p>Sign in with your AuraLife customer or administrator account.</p>
         <form onSubmit={signIn}>
           <label>Email address<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
           <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>

@@ -1,0 +1,706 @@
+package com.auralife.api.service;
+
+import com.auralife.api.dto.HealingPlanFrequencyRequest;
+import com.auralife.api.dto.HealingPlanMonthRequest;
+import com.auralife.api.dto.HealingPlanPaymentRequest;
+import com.auralife.api.dto.HealingPlanPaymentResponse;
+import com.auralife.api.dto.HealingPlanPaymentVerificationRequest;
+import com.auralife.api.dto.HealingPlanResponse;
+import com.auralife.api.dto.HealingPlanScheduleBatchRequest;
+import com.auralife.api.dto.HealingPlanScheduleItem;
+import com.auralife.api.dto.HealingPlanScheduleRequest;
+import com.auralife.api.dto.HealingPlanSessionResponse;
+import com.auralife.api.dto.HealingPlanStatusRequest;
+import com.auralife.api.dto.HealingPlanUpsertRequest;
+import com.auralife.api.entity.Appointment;
+import com.auralife.api.entity.AppointmentStatus;
+import com.auralife.api.entity.BookingType;
+import com.auralife.api.entity.Customer;
+import com.auralife.api.entity.Healer;
+import com.auralife.api.entity.HealingPlan;
+import com.auralife.api.entity.HealingPlanSession;
+import com.auralife.api.entity.HealingPlanSessionStatus;
+import com.auralife.api.entity.HealingPlanStatus;
+import com.auralife.api.entity.Payment;
+import com.auralife.api.entity.PaymentStatus;
+import com.auralife.api.entity.PaymentTransaction;
+import com.auralife.api.entity.Program;
+import com.auralife.api.entity.TherapySession;
+import com.auralife.api.entity.TherapySessionStatus;
+import com.auralife.api.exception.ApiException;
+import com.auralife.api.repository.AppointmentRepository;
+import com.auralife.api.repository.CustomerRepository;
+import com.auralife.api.repository.HealerRepository;
+import com.auralife.api.repository.HealingPlanRepository;
+import com.auralife.api.repository.HealingPlanSessionRepository;
+import com.auralife.api.repository.PaymentRepository;
+import com.auralife.api.repository.PaymentTransactionRepository;
+import com.auralife.api.repository.ProgramRepository;
+import com.auralife.api.repository.TherapySessionRepository;
+import com.auralife.api.time.IndiaTime;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class HealingPlanService {
+    private static final int DEFAULT_MONTHLY_FREQUENCY = 7;
+
+    private final HealingPlanRepository healingPlanRepository;
+    private final HealingPlanSessionRepository healingPlanSessionRepository;
+    private final PaymentRepository paymentRepository;
+    private final PaymentTransactionRepository paymentTransactionRepository;
+    private final CustomerRepository customerRepository;
+    private final HealerRepository healerRepository;
+    private final ProgramRepository programRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final TherapySessionRepository therapySessionRepository;
+    private final AppointmentService appointmentService;
+    private final BookingAvailabilityService bookingAvailabilityService;
+
+    public HealingPlanService(
+        HealingPlanRepository healingPlanRepository,
+        HealingPlanSessionRepository healingPlanSessionRepository,
+        PaymentRepository paymentRepository,
+        PaymentTransactionRepository paymentTransactionRepository,
+        CustomerRepository customerRepository,
+        HealerRepository healerRepository,
+        ProgramRepository programRepository,
+        AppointmentRepository appointmentRepository,
+        TherapySessionRepository therapySessionRepository,
+        AppointmentService appointmentService,
+        BookingAvailabilityService bookingAvailabilityService
+    ) {
+        this.healingPlanRepository = healingPlanRepository;
+        this.healingPlanSessionRepository = healingPlanSessionRepository;
+        this.paymentRepository = paymentRepository;
+        this.paymentTransactionRepository = paymentTransactionRepository;
+        this.customerRepository = customerRepository;
+        this.healerRepository = healerRepository;
+        this.programRepository = programRepository;
+        this.appointmentRepository = appointmentRepository;
+        this.therapySessionRepository = therapySessionRepository;
+        this.appointmentService = appointmentService;
+        this.bookingAvailabilityService = bookingAvailabilityService;
+    }
+
+    @Transactional(readOnly = true)
+    public List<HealingPlanResponse> list() {
+        return healingPlanRepository.findAllByOrderByCreatedAtDesc().stream()
+            .map(HealingPlanResponse::from)
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public HealingPlanResponse getByCustomer(UUID customerId) {
+        return HealingPlanResponse.from(healingPlanRepository.findByCustomerId(customerId)
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "HEALING_PLAN_NOT_FOUND",
+                "Healing plan was not found for this customer."
+            )));
+    }
+
+    @Transactional
+    public HealingPlanResponse upsert(UUID customerId, HealingPlanUpsertRequest request) {
+        validateDates(request.startsOn(), request.endsOn());
+        Customer customer = customerRepository.findById(customerId)
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "CUSTOMER_NOT_FOUND",
+                "Customer was not found."
+            ));
+        Healer healer = activeHealer(request.healerId());
+        Program program = activeProgram(request.programId());
+        HealingPlan plan = healingPlanRepository.findByCustomerIdForUpdate(customerId)
+            .orElse(null);
+        if (plan == null) {
+            int frequency = request.monthlyFrequency() > 0
+                ? request.monthlyFrequency()
+                : DEFAULT_MONTHLY_FREQUENCY;
+            plan = healingPlanRepository.save(new HealingPlan(
+                customer,
+                healer,
+                program,
+                frequency,
+                request.sessionType(),
+                request.startsOn(),
+                request.endsOn()
+            ));
+        } else {
+            plan.setHealer(healer);
+            plan.setProgram(program);
+            plan.setMonthlyFrequency(request.monthlyFrequency());
+            plan.setSessionType(request.sessionType());
+            plan.setStartsOn(request.startsOn());
+            plan.setEndsOn(request.endsOn());
+            if (plan.getStatus() == HealingPlanStatus.CANCELLED) {
+                plan.setStatus(HealingPlanStatus.PENDING_PAYMENT);
+                plan.setPaymentVerifiedAt(null);
+            }
+            healingPlanRepository.save(plan);
+        }
+        return HealingPlanResponse.from(plan);
+    }
+
+    @Transactional
+    public HealingPlanResponse updateFrequency(UUID planId, HealingPlanFrequencyRequest request) {
+        HealingPlan plan = planForUpdate(planId);
+        plan.setMonthlyFrequency(request.monthlyFrequency());
+        healingPlanRepository.save(plan);
+        return HealingPlanResponse.from(plan);
+    }
+
+    @Transactional
+    public HealingPlanPaymentResponse createPayment(
+        UUID planId,
+        HealingPlanPaymentRequest request
+    ) {
+        HealingPlan plan = planForUpdate(planId);
+        String currency = request.currency().trim().toUpperCase();
+        String reference = request.paymentReference() == null
+            ? "AL-PAY-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase()
+            : request.paymentReference().trim();
+        Payment payment = paymentRepository.save(new Payment(
+            plan.getCustomer(),
+            plan,
+            request.amount(),
+            currency,
+            request.paymentMethod(),
+            reference
+        ));
+        return HealingPlanPaymentResponse.from(payment);
+    }
+
+    @Transactional
+    public HealingPlanResponse verifyPayment(
+        UUID planId,
+        UUID paymentId,
+        HealingPlanPaymentVerificationRequest request,
+        UUID actorId
+    ) {
+        HealingPlan plan = planForUpdate(planId);
+        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "PAYMENT_NOT_FOUND",
+                "Payment was not found."
+            ));
+        if (payment.getHealingPlan() == null || !payment.getHealingPlan().getId().equals(planId)) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "PAYMENT_PLAN_MISMATCH",
+                "Payment does not belong to this healing plan."
+            );
+        }
+        if (payment.getStatus() != PaymentStatus.PENDING) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "PAYMENT_ALREADY_VERIFIED",
+                "Payment is no longer pending."
+            );
+        }
+        OffsetDateTime now = OffsetDateTime.now(IndiaTime.ZONE);
+        payment.setStatus(PaymentStatus.PAID);
+        payment.setPaidAt(now);
+        paymentRepository.save(payment);
+        paymentTransactionRepository.save(new PaymentTransaction(
+            payment,
+            payment.getAmount(),
+            payment.getCurrency(),
+            request.transactionReference().trim(),
+            "VERIFIED",
+            actorId
+        ));
+        plan.setStatus(HealingPlanStatus.ACTIVE);
+        plan.setPaymentVerifiedAt(now);
+        healingPlanRepository.save(plan);
+        return HealingPlanResponse.from(plan);
+    }
+
+    @Transactional
+    public List<HealingPlanSessionResponse> createPendingMonth(
+        UUID planId,
+        HealingPlanMonthRequest request
+    ) {
+        HealingPlan plan = planForUpdate(planId);
+        ensureActive(plan);
+        LocalDate periodMonth = parsePeriodMonth(request.yearMonth());
+        validatePeriodMonth(plan, periodMonth);
+        List<HealingPlanSession> existing = healingPlanSessionRepository
+            .findByPlanIdAndPeriodMonthOrderBySlotIndexAsc(planId, periodMonth);
+        int toCreate = Math.max(0, plan.getMonthlyFrequency() - existing.size());
+        int nextSlot = existing.stream()
+            .mapToInt(HealingPlanSession::getSlotIndex)
+            .max()
+            .orElse(0) + 1;
+        for (int index = 0; index < toCreate; index++) {
+            healingPlanSessionRepository.save(new HealingPlanSession(
+                plan,
+                periodMonth,
+                nextSlot + index
+            ));
+        }
+        return healingPlanSessionRepository
+            .findByPlanIdAndPeriodMonthOrderBySlotIndexAsc(planId, periodMonth)
+            .stream()
+            .map(HealingPlanSessionResponse::from)
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<HealingPlanSessionResponse> sessions(UUID planId) {
+        planForRead(planId);
+        return healingPlanSessionRepository.findAll().stream()
+            .filter(session -> session.getPlan().getId().equals(planId))
+            .sorted((left, right) -> {
+                int monthComparison = left.getPeriodMonth().compareTo(right.getPeriodMonth());
+                return monthComparison != 0
+                    ? monthComparison
+                    : Integer.compare(left.getSlotIndex(), right.getSlotIndex());
+            })
+            .map(HealingPlanSessionResponse::from)
+            .toList();
+    }
+
+    @Transactional
+    public HealingPlanSessionResponse schedule(
+        UUID planId,
+        UUID sessionId,
+        HealingPlanScheduleRequest request
+    ) {
+        HealingPlanSession session = sessionForUpdate(planId, sessionId);
+        ensureActive(session.getPlan());
+        if (session.getStatus() != HealingPlanSessionStatus.PENDING) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "HEALING_SESSION_NOT_PENDING",
+                "Only pending healing sessions can be scheduled."
+            );
+        }
+        OffsetDateTime startAt = normalizeScheduleTime(request.scheduledStartAt());
+        validateSessionMonth(session, startAt);
+        ensureNoDuplicateStart(planId, startAt, null);
+        Appointment appointment = createAppointment(session, startAt);
+        session.setAppointment(appointment);
+        session.setScheduledStartAt(startAt);
+        session.setScheduledEndAt(appointment.getScheduledEndAt());
+        session.setStatus(HealingPlanSessionStatus.SCHEDULED);
+        healingPlanSessionRepository.save(session);
+        return HealingPlanSessionResponse.from(session);
+    }
+
+    @Transactional
+    public HealingPlanSessionResponse updateStatus(
+        UUID planId,
+        UUID sessionId,
+        HealingPlanStatusRequest request
+    ) {
+        HealingPlanSession session = sessionForUpdate(planId, sessionId);
+        Appointment appointment = session.getAppointment();
+        if (appointment == null) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "HEALING_SESSION_NOT_SCHEDULED",
+                "Schedule the healing session before changing its status."
+            );
+        }
+        switch (request.status()) {
+            case COMPLETED -> complete(session, appointment);
+            case CANCELLED -> cancel(session, appointment);
+            case RESCHEDULED -> throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "RESCHEDULE_TIME_REQUIRED",
+                "Use the schedule endpoint with a new start time to reschedule."
+            );
+            case PENDING, SCHEDULED -> throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_HEALING_SESSION_STATUS",
+                "The requested status is not supported by this endpoint."
+            );
+        }
+        return HealingPlanSessionResponse.from(session);
+    }
+
+    @Transactional
+    public HealingPlanSessionResponse reschedule(
+        UUID planId,
+        UUID sessionId,
+        HealingPlanScheduleRequest request
+    ) {
+        HealingPlanSession session = sessionForUpdate(planId, sessionId);
+        ensureActive(session.getPlan());
+        if (session.getStatus() != HealingPlanSessionStatus.SCHEDULED
+            && session.getStatus() != HealingPlanSessionStatus.RESCHEDULED) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "HEALING_SESSION_NOT_RESCHEDULABLE",
+                "Only scheduled or rescheduled healing sessions can be rescheduled."
+            );
+        }
+        Appointment appointment = session.getAppointment();
+        if (appointment == null) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "HEALING_SESSION_NOT_SCHEDULED",
+                "The healing session is not scheduled."
+            );
+        }
+        OffsetDateTime startAt = normalizeScheduleTime(request.scheduledStartAt());
+        validateSessionMonth(session, startAt);
+        ensureNoDuplicateStart(planId, startAt, session.getId());
+        validateSlot(session.getPlan().getHealer().getId(), startAt, session.getPlan().getProgram(), appointment.getId());
+        appointment.setStatus(AppointmentStatus.RESCHEDULED);
+        appointment.setScheduledStartAt(startAt);
+        appointment.setScheduledEndAt(endAt(session.getPlan().getProgram(), startAt));
+        appointmentRepository.save(appointment);
+        therapySessionRepository.findByAppointmentId(appointment.getId())
+            .ifPresent(therapySession -> therapySession.setStatus(TherapySessionStatus.SCHEDULED));
+        session.setScheduledStartAt(startAt);
+        session.setScheduledEndAt(appointment.getScheduledEndAt());
+        session.setStatus(HealingPlanSessionStatus.RESCHEDULED);
+        healingPlanSessionRepository.save(session);
+        return HealingPlanSessionResponse.from(session);
+    }
+
+    @Transactional
+    public List<HealingPlanSessionResponse> scheduleAll(
+        UUID planId,
+        HealingPlanScheduleBatchRequest request
+    ) {
+        HealingPlan plan = planForUpdate(planId);
+        ensureActive(plan);
+        List<HealingPlanSessionResponse> response = new ArrayList<>();
+        Set<UUID> seenSessionIds = new HashSet<>();
+        for (HealingPlanScheduleItem item : request.sessions()) {
+            if (!seenSessionIds.add(item.sessionId())) {
+                throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "DUPLICATE_HEALING_SESSION_ITEM",
+                    "A healing session cannot appear more than once in a batch."
+                );
+            }
+            HealingPlanSession session = sessionForUpdate(planId, item.sessionId());
+            HealingPlanSessionResponse saved = switch (session.getStatus()) {
+                case PENDING -> schedule(
+                    planId,
+                    item.sessionId(),
+                    new HealingPlanScheduleRequest(item.scheduledStartAt())
+                );
+                case SCHEDULED, RESCHEDULED -> reschedule(
+                    planId,
+                    item.sessionId(),
+                    new HealingPlanScheduleRequest(item.scheduledStartAt())
+                );
+                case COMPLETED, CANCELLED -> throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "HEALING_SESSION_NOT_EDITABLE",
+                    "Completed and cancelled sessions cannot be rescheduled."
+                );
+            };
+            response.add(saved);
+        }
+        return response;
+    }
+
+    private void complete(HealingPlanSession session, Appointment appointment) {
+        if (session.getStatus() != HealingPlanSessionStatus.SCHEDULED
+            && session.getStatus() != HealingPlanSessionStatus.RESCHEDULED) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "INVALID_HEALING_SESSION_TRANSITION",
+                "Only scheduled or rescheduled sessions can be completed."
+            );
+        }
+        session.setStatus(HealingPlanSessionStatus.COMPLETED);
+        appointment.setStatus(AppointmentStatus.COMPLETED);
+        appointmentRepository.save(appointment);
+        therapySessionRepository.findByAppointmentId(appointment.getId())
+            .ifPresent(therapySession -> therapySession.setStatus(TherapySessionStatus.COMPLETED));
+        healingPlanSessionRepository.save(session);
+    }
+
+    private void cancel(HealingPlanSession session, Appointment appointment) {
+        if (session.getStatus() != HealingPlanSessionStatus.SCHEDULED
+            && session.getStatus() != HealingPlanSessionStatus.RESCHEDULED) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "INVALID_HEALING_SESSION_TRANSITION",
+                "Only scheduled or rescheduled sessions can be cancelled."
+            );
+        }
+        session.setStatus(HealingPlanSessionStatus.CANCELLED);
+        appointment.setStatus(AppointmentStatus.CANCELLED);
+        appointmentRepository.save(appointment);
+        therapySessionRepository.findByAppointmentId(appointment.getId())
+            .ifPresent(therapySession -> therapySession.setStatus(TherapySessionStatus.CANCELLED));
+        healingPlanSessionRepository.save(session);
+    }
+
+    private Appointment createAppointment(HealingPlanSession session, OffsetDateTime startAt) {
+        HealingPlan plan = session.getPlan();
+        OffsetDateTime endAt = endAt(plan.getProgram(), startAt);
+        validateSlot(plan.getHealer().getId(), startAt, plan.getProgram(), null);
+        Appointment appointment = new Appointment(
+            plan.getCustomer(),
+            plan.getProgram(),
+            startAt,
+            IndiaTime.ZONE_ID,
+            plan.getSessionType(),
+            "ADMIN",
+            "healing-plan-session-" + session.getId(),
+            fingerprint(session.getId(), startAt),
+            BookingType.PAID
+        );
+        appointment.setHealerId(plan.getHealer().getId());
+        appointment.setStatus(AppointmentStatus.CONFIRMED);
+        appointment.setScheduledStartAt(startAt);
+        appointment.setScheduledEndAt(endAt);
+        Appointment saved = appointmentRepository.save(appointment);
+        therapySessionRepository.save(new TherapySession(saved, plan.getProgram().getSessionDurationMinutes()));
+        return saved;
+    }
+
+    private void validateSlot(
+        UUID healerId,
+        OffsetDateTime startAt,
+        Program program,
+        UUID excludedAppointmentId
+    ) {
+        Short duration = program.getSessionDurationMinutes();
+        if (duration == null || duration < 1) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "PROGRAM_DURATION_NOT_CONFIGURED",
+                "Configure a session duration for the program before scheduling it."
+            );
+        }
+        appointmentService.validateScheduleSlot(
+            healerId,
+            startAt,
+            startAt.plusMinutes(duration),
+            excludedAppointmentId
+        );
+        if (!bookingAvailabilityService.validateBookingSlot(
+            healerId,
+            startAt,
+            excludedAppointmentId
+        )) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "SLOT_UNAVAILABLE",
+                "The selected date and time are not available."
+            );
+        }
+    }
+
+    private OffsetDateTime endAt(Program program, OffsetDateTime startAt) {
+        Short duration = program.getSessionDurationMinutes();
+        if (duration == null || duration < 1) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "PROGRAM_DURATION_NOT_CONFIGURED",
+                "Configure a session duration for the program before scheduling it."
+            );
+        }
+        return startAt.plusMinutes(duration);
+    }
+
+    private OffsetDateTime normalizeScheduleTime(OffsetDateTime requestedStartAt) {
+        if (!IndiaTime.OFFSET.equals(requestedStartAt.getOffset())) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "UNSUPPORTED_TIMEZONE",
+                "Healing session timestamps must include the IST offset +05:30."
+            );
+        }
+        OffsetDateTime startAt = IndiaTime.normalize(requestedStartAt);
+        if (!startAt.isAfter(OffsetDateTime.now(IndiaTime.ZONE))) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "SCHEDULE_MUST_BE_FUTURE",
+                "Healing session time must be in the future."
+            );
+        }
+        return startAt;
+    }
+
+    private void validateSessionMonth(HealingPlanSession session, OffsetDateTime startAt) {
+        LocalDate localDate = startAt.atZoneSameInstant(IndiaTime.ZONE).toLocalDate();
+        if (!localDate.withDayOfMonth(1).equals(session.getPeriodMonth())) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "HEALING_SESSION_MONTH_MISMATCH",
+                "The selected date must be within the healing plan month."
+            );
+        }
+    }
+
+    private void ensureNoDuplicateStart(
+        UUID planId,
+        OffsetDateTime startAt,
+        UUID excludedSessionId
+    ) {
+        if (healingPlanSessionRepository.existsByPlanIdAndScheduledStartAt(planId, startAt)) {
+            if (excludedSessionId == null) {
+                throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "HEALING_SESSION_DUPLICATE",
+                    "A healing session already exists at this time."
+                );
+            }
+            HealingPlanSession current = healingPlanSessionRepository.findById(excludedSessionId).orElseThrow();
+            if (!startAt.equals(current.getScheduledStartAt())) {
+                throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "HEALING_SESSION_DUPLICATE",
+                    "A healing session already exists at this time."
+                );
+            }
+        }
+    }
+
+    private HealingPlan planForUpdate(UUID planId) {
+        return healingPlanRepository.findByIdForUpdate(planId)
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "HEALING_PLAN_NOT_FOUND",
+                "Healing plan was not found."
+            ));
+    }
+
+    private HealingPlan planForRead(UUID planId) {
+        return healingPlanRepository.findById(planId)
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "HEALING_PLAN_NOT_FOUND",
+                "Healing plan was not found."
+            ));
+    }
+
+    private HealingPlanSession sessionForUpdate(UUID planId, UUID sessionId) {
+        HealingPlanSession session = healingPlanSessionRepository.findByIdForUpdate(sessionId)
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "HEALING_SESSION_NOT_FOUND",
+                "Healing session was not found."
+            ));
+        if (!session.getPlan().getId().equals(planId)) {
+            throw new ApiException(
+                HttpStatus.NOT_FOUND,
+                "HEALING_SESSION_NOT_FOUND",
+                "Healing session was not found for this plan."
+            );
+        }
+        return session;
+    }
+
+    private Healer activeHealer(UUID healerId) {
+        return healerRepository.findActiveByIdForUpdate(healerId)
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "ACTIVE_HEALER_NOT_FOUND",
+                "Active healer was not found."
+            ));
+    }
+
+    private Program activeProgram(UUID programId) {
+        Program program = programRepository.findById(programId)
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "PROGRAM_NOT_FOUND",
+                "Program was not found."
+            ));
+        if (!program.isActive() || !program.isPublished()) {
+            throw new ApiException(
+                HttpStatus.NOT_FOUND,
+                "PROGRAM_NOT_FOUND",
+                "Published program was not found."
+            );
+        }
+        return program;
+    }
+
+    private void ensureActive(HealingPlan plan) {
+        if (plan.getStatus() != HealingPlanStatus.ACTIVE) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "HEALING_PLAN_NOT_ACTIVE",
+                "Payment verification is required before scheduling."
+            );
+        }
+    }
+
+    private void validateDates(LocalDate startsOn, LocalDate endsOn) {
+        if (endsOn != null && endsOn.isBefore(startsOn)) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_HEALING_PLAN_RANGE",
+                "Healing plan end date cannot be before its start date."
+            );
+        }
+    }
+
+    private LocalDate parsePeriodMonth(String yearMonth) {
+        try {
+            return YearMonth.parse(yearMonth).atDay(1);
+        } catch (RuntimeException exception) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_HEALING_PLAN_MONTH",
+                "Provide a valid year and month in YYYY-MM format."
+            );
+        }
+    }
+
+    private void validatePeriodMonth(HealingPlan plan, LocalDate periodMonth) {
+        LocalDate currentMonth = OffsetDateTime.now(IndiaTime.ZONE)
+            .toLocalDate()
+            .withDayOfMonth(1);
+        if (periodMonth.isBefore(currentMonth)) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "HEALING_PLAN_MONTH_IN_PAST",
+                "Healing plan month must be current or future."
+            );
+        }
+        if (periodMonth.isBefore(plan.getStartsOn().withDayOfMonth(1))) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "HEALING_PLAN_MONTH_BEFORE_START",
+                "Healing plan month is before the plan start date."
+            );
+        }
+        if (plan.getEndsOn() != null
+            && periodMonth.isAfter(plan.getEndsOn().withDayOfMonth(1))) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "HEALING_PLAN_MONTH_AFTER_END",
+                "Healing plan month is after the plan end date."
+            );
+        }
+    }
+
+    private String fingerprint(UUID sessionId, OffsetDateTime startAt) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(
+                (sessionId + "|" + startAt).getBytes(StandardCharsets.UTF_8)
+            );
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable.", exception);
+        }
+    }
+}

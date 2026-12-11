@@ -16,11 +16,13 @@ import {
   dateTimeInputInIndia,
   dateTimeLocalToIndiaIso,
   formatDateTimeInIndia,
+  todayInIndia,
 } from "../../lib/time";
 import {
   adminRequest,
   logout,
   type AdminAppointment,
+  type AdminDailyAvailability,
   type AdminChakra,
   type AdminCondition,
   type AdminContactMessage,
@@ -28,6 +30,9 @@ import {
   type AdminDashboard,
   type AdminFaq,
   type AdminHealer,
+  type AdminHealingPlan,
+  type AdminHealingPlanPayment,
+  type AdminHealingPlanSession,
   type AdminNotification,
   type AdminProgram,
   type AdminSession,
@@ -40,7 +45,9 @@ import "./admin.css";
 const sections = [
   { name: "Overview", icon: LayoutDashboard },
   { name: "Bookings", icon: CalendarDays },
+  { name: "Availability", icon: CalendarDays },
   { name: "Customers", icon: Users },
+  { name: "Healing plans", icon: HeartPulse },
   { name: "Sessions", icon: HeartPulse },
   { name: "Programs", icon: Package },
   { name: "Conditions", icon: Activity },
@@ -80,6 +87,12 @@ const emptyData: WorkspaceData = {
 
 function displayDate(value: string) {
   return value ? formatDateTimeInIndia(value) : "—";
+}
+
+function monthBounds(yearMonth: string) {
+  const [year, month] = yearMonth.split("-").map(Number);
+  const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  return { start: `${yearMonth}-01`, end };
 }
 
 function statusLabel(status: string) {
@@ -437,7 +450,9 @@ export default function AdminPage() {
           {loading && section !== "Theme settings" && <p className="admin-muted">Loading secure workspace…</p>}
           {!loading && !loadError && section === "Overview" && <Overview data={data} go={changeSection}/>}
           {!loading && !loadError && section === "Bookings" && <Bookings data={data} schedule={(item) => { setSelectedAppointment(item); setScheduleHealer(data.healers[0]?.id ?? ""); setScheduleDate(item.requestedStartAt ? dateTimeInputInIndia(item.requestedStartAt) : ""); setScheduleError(""); }} mutate={mutate}/>}
+          {!loading && !loadError && section === "Availability" && <AvailabilityPanel healers={data.healers}/>}
           {!loading && !loadError && section === "Customers" && <Customers items={data.customers}/>}
+          {!loading && !loadError && section === "Healing plans" && <HealingPlansPanel customers={data.customers} healers={data.healers} programs={data.programs}/>}
           {!loading && !loadError && section === "Sessions" && <Sessions items={data.sessions} mutate={mutate}/>}
           {!loading && !loadError && section === "Programs" && <Programs items={data.programs} refresh={refresh} setDraft={setProgramDraft} draft={programDraft} newOpen={newProgramOpen} setNewOpen={setNewProgramOpen} save={saveProgram}/>}
           {!loading && !loadError && section === "Conditions" && <JsonManager title="Conditions" endpoint="/admin/conditions" items={data.conditions} example={'{\n  "slug": "",\n  "category": "health",\n  "name": "",\n  "description": "",\n  "sortOrder": 0,\n  "published": false\n}'} refresh={refresh} describe={(item) => `${item.name} · ${item.category} · ${item.published ? "Published" : "Draft"}`}/>}
@@ -454,6 +469,99 @@ export default function AdminPage() {
 
       {selectedAppointment && <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedAppointment(null); }}><section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="schedule-title"><header><h2 id="schedule-title">Approve and schedule request</h2><button className="admin-icon-btn" onClick={() => setSelectedAppointment(null)} aria-label="Close"><X size={18}/></button></header><form className="admin-form" onSubmit={(event) => void approveAppointment(event)}><p className="admin-muted">Reference {selectedAppointment.bookingReference}. This request remains pending until saved with an active healer and time.</p><label>Active healer<select required value={scheduleHealer} onChange={(event) => setScheduleHealer(event.target.value)}><option value="">Select a healer</option>{data.healers.map((healer) => <option key={healer.id} value={healer.id}>{healer.displayName}</option>)}</select></label><label>Scheduled time ({APP_TIME_ZONE_LABEL})<input type="datetime-local" required value={scheduleDate} onChange={(event) => setScheduleDate(event.target.value)}/></label>{data.healers.length === 0 && <p className="admin-error">No active healer is configured. Add a genuine healer profile and availability before approving bookings.</p>}{scheduleError && <p className="admin-error" role="alert">{scheduleError}</p>}<div className="admin-form-actions"><button className="admin-button secondary" type="button" onClick={() => setSelectedAppointment(null)}>Cancel</button><button className="admin-button primary" type="submit" disabled={!data.healers.length}>Approve and schedule</button></div></form></section></div>}
     </main>
+  );
+}
+
+function AvailabilityPanel({ healers }: { healers: AdminHealer[] }) {
+  const [healerId, setHealerId] = useState(healers[0]?.id ?? "");
+  const [dates, setDates] = useState<AdminDailyAvailability[]>([]);
+  const [date, setDate] = useState("");
+  const [capacity, setCapacity] = useState(1);
+  const [slots, setSlots] = useState("09:00");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const refresh = useCallback(async (selectedHealer: string) => {
+    if (!selectedHealer) return;
+    const fromText = todayInIndia();
+    const to = new Date(`${fromText}T00:00:00Z`);
+    to.setUTCDate(to.getUTCDate() + 90);
+    const toText = to.toISOString().slice(0, 10);
+    const nextDates = await adminRequest<AdminDailyAvailability[]>(
+      `/admin/healers/${selectedHealer}/availability?from=${fromText}&to=${toText}`,
+    );
+    setDates(nextDates);
+  }, []);
+
+  useEffect(() => {
+    if (!healerId) return;
+    const timer = window.setTimeout(() => {
+      void refresh(healerId).catch((refreshError: unknown) => {
+        setError(refreshError instanceof Error ? refreshError.message : "Availability could not be loaded.");
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [healerId, refresh]);
+
+  async function saveDate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    const timeSlots = slots.split(",").map((slot) => slot.trim()).filter(Boolean);
+    try {
+      await adminRequest(`/admin/healers/${healerId}/availability/${date}`, {
+        method: "PUT",
+        body: JSON.stringify({ dailyCapacity: capacity, timeSlots }),
+      });
+      await refresh(healerId);
+      setNotice("Available date and slots saved.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Availability could not be saved.");
+    }
+  }
+
+  async function removeDate(value: string) {
+    setError("");
+    try {
+      await adminRequest(`/admin/healers/${healerId}/availability/${value}`, { method: "DELETE" });
+      await refresh(healerId);
+      setNotice("Available date removed.");
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : "Availability could not be removed.");
+    }
+  }
+
+  return (
+    <Panel title="Calendar availability">
+      {healers.length === 0 && <p className="admin-error">No active healer is configured.</p>}
+      {healers.length > 0 && (
+        <>
+          <label>Active healer
+            <select value={healerId} onChange={(event) => setHealerId(event.target.value)}>
+              {healers.map((healer) => <option key={healer.id} value={healer.id}>{healer.displayName}</option>)}
+            </select>
+          </label>
+          <form className="admin-form" onSubmit={saveDate}>
+            <label>Individual available date<input type="date" min={todayInIndia()} required value={date} onChange={(event) => setDate(event.target.value)}/></label>
+            <label>Daily appointment capacity<input type="number" min={1} max={100} required value={capacity} onChange={(event) => setCapacity(Number(event.target.value))}/></label>
+            <label>Available time slots (24-hour HH:mm, comma separated)<input required value={slots} onChange={(event) => setSlots(event.target.value)}/></label>
+            <button className="admin-button primary" type="submit">Save date</button>
+          </form>
+          <div className="admin-resource-list">
+            {dates.map((item) => (
+              <div className="admin-resource-item" key={item.availableDate}>
+                <strong>{item.availableDate}</strong>
+                <small>{item.remainingCapacity}/{item.dailyCapacity} remaining · {item.timeSlots.join(", ")}</small>
+                <button className="admin-button danger tiny" type="button" onClick={() => void removeDate(item.availableDate)}>Remove</button>
+              </div>
+            ))}
+            {dates.length === 0 && <p className="admin-muted">No individual dates configured for the next 90 days.</p>}
+          </div>
+          {notice && <p className="admin-notice" role="status">{notice}</p>}
+          {error && <p className="admin-error" role="alert">{error}</p>}
+        </>
+      )}
+    </Panel>
   );
 }
 
@@ -497,6 +605,488 @@ function Notifications({ items, mutate }: {
     </table></div>
     {items.length === 0 && <p className="admin-muted">No notification deliveries yet.</p>}
   </Panel>;
+}
+
+function HealingPlansPanel({
+  customers,
+  healers,
+  programs,
+}: {
+  customers: AdminCustomer[];
+  healers: AdminHealer[];
+  programs: AdminProgram[];
+}) {
+  const [plans, setPlans] = useState<AdminHealingPlan[]>([]);
+  const [customerId, setCustomerId] = useState(customers[0]?.id ?? "");
+  const [healerId, setHealerId] = useState(healers[0]?.id ?? "");
+  const [programId, setProgramId] = useState(programs[0]?.id ?? "");
+  const [monthlyFrequency, setMonthlyFrequency] = useState(7);
+  const [sessionType, setSessionType] = useState<"ONLINE" | "DISTANCE" | "IN_PERSON">("ONLINE");
+  const [startsOn, setStartsOn] = useState(todayInIndia());
+  const [endsOn, setEndsOn] = useState("");
+  const [amount, setAmount] = useState(0);
+  const [currency, setCurrency] = useState("INR");
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "BANK_TRANSFER" | "MANUAL" | "OTHER">("MANUAL");
+  const [paymentReference, setPaymentReference] = useState("");
+  const [paymentId, setPaymentId] = useState("");
+  const [transactionReference, setTransactionReference] = useState("");
+  const [yearMonth, setYearMonth] = useState(todayInIndia().slice(0, 7));
+  const [sessions, setSessions] = useState<AdminHealingPlanSession[]>([]);
+  const [scheduleDrafts, setScheduleDrafts] = useState<Record<string, { date: string; time: string }>>({});
+  const [availableDates, setAvailableDates] = useState<AdminDailyAvailability[]>([]);
+  const [savingAll, setSavingAll] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const selectedPlan = plans.find((plan) => plan.customerId === customerId);
+  const monthSessions = useMemo(
+    () => sessions.filter((session) => session.periodMonth.slice(0, 7) === yearMonth),
+    [sessions, yearMonth],
+  );
+  const bounds = useMemo(() => monthBounds(yearMonth), [yearMonth]);
+  const currentMonth = todayInIndia().slice(0, 7);
+  const dateMin = yearMonth === currentMonth ? todayInIndia() : bounds.start;
+
+  const refreshPlans = useCallback(async () => {
+    const nextPlans = await adminRequest<AdminHealingPlan[]>("/admin/healing-plans");
+    setPlans(nextPlans);
+  }, []);
+
+  const refreshSessions = useCallback(async (planId: string) => {
+    const nextSessions = await adminRequest<AdminHealingPlanSession[]>(`/admin/healing-plans/${planId}/sessions`);
+    setSessions(nextSessions);
+  }, []);
+
+  const refreshAvailability = useCallback(async () => {
+    if (!selectedPlan || selectedPlan.status !== "ACTIVE") {
+      setAvailableDates([]);
+      return;
+    }
+    const rows = await adminRequest<AdminDailyAvailability[]>(
+      `/admin/healers/${selectedPlan.healerId}/availability?from=${bounds.start}&to=${bounds.end}`,
+    );
+    setAvailableDates(rows.filter((row) => row.active && row.remainingCapacity > 0));
+  }, [bounds.end, bounds.start, selectedPlan]);
+
+  useEffect(() => {
+    void refreshPlans().catch((refreshError: unknown) => {
+      setError(refreshError instanceof Error ? refreshError.message : "Healing plans could not be loaded.");
+    });
+  }, [refreshPlans]);
+
+  useEffect(() => {
+    if (selectedPlan) {
+      setHealerId(selectedPlan.healerId);
+      setProgramId(selectedPlan.programId);
+      setMonthlyFrequency(selectedPlan.monthlyFrequency);
+      setSessionType(selectedPlan.sessionType);
+      setStartsOn(selectedPlan.startsOn);
+      setEndsOn(selectedPlan.endsOn ?? "");
+      setPaymentId("");
+      setTransactionReference("");
+      void refreshSessions(selectedPlan.id).catch((refreshError: unknown) => {
+        setError(refreshError instanceof Error ? refreshError.message : "Healing sessions could not be loaded.");
+      });
+    } else {
+      setSessions([]);
+    }
+  }, [refreshSessions, selectedPlan]);
+
+  useEffect(() => {
+    setScheduleDrafts((current) => {
+      const next = { ...current };
+      sessions.forEach((session) => {
+        if (next[session.id]) return;
+        if (session.scheduledStartAt) {
+          const [date, time] = dateTimeInputInIndia(session.scheduledStartAt).split("T");
+          next[session.id] = { date, time: time.slice(0, 5) };
+        } else {
+          next[session.id] = { date: "", time: "" };
+        }
+      });
+      return next;
+    });
+  }, [sessions]);
+
+  useEffect(() => {
+    if (!selectedPlan || selectedPlan.status !== "ACTIVE") {
+      setAvailableDates([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void refreshAvailability().catch((refreshError: unknown) => {
+        setError(refreshError instanceof Error ? refreshError.message : "Available dates could not be loaded.");
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [refreshAvailability, selectedPlan]);
+
+  async function savePlan(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    try {
+      const saved = await adminRequest<AdminHealingPlan>(`/admin/healing-plans/customers/${customerId}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          healerId,
+          programId,
+          monthlyFrequency,
+          sessionType,
+          startsOn,
+          endsOn: endsOn || null,
+        }),
+      });
+      setPlans((current) => [saved, ...current.filter((plan) => plan.id !== saved.id)]);
+      if (saved.status === "ACTIVE") {
+        await createMonthForPlan(saved.id, yearMonth);
+      }
+      setNotice("Customer healing plan saved.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Healing plan could not be saved.");
+    }
+  }
+
+  async function updateFrequency() {
+    if (!selectedPlan) return;
+    setError("");
+    setNotice("");
+    try {
+      const saved = await adminRequest<AdminHealingPlan>(`/admin/healing-plans/${selectedPlan.id}/frequency`, {
+        method: "PATCH",
+        body: JSON.stringify({ monthlyFrequency }),
+      });
+      setPlans((current) => current.map((plan) => plan.id === saved.id ? saved : plan));
+      await createMonthForPlan(saved.id, yearMonth);
+      setNotice("Customer frequency updated without changing existing sessions.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Frequency could not be updated.");
+    }
+  }
+
+  async function createPayment() {
+    if (!selectedPlan) return;
+    setError("");
+    setNotice("");
+    try {
+      const saved = await adminRequest<AdminHealingPlanPayment>(`/admin/healing-plans/${selectedPlan.id}/payments`, {
+        method: "POST",
+        body: JSON.stringify({
+          amount,
+          currency,
+          paymentMethod,
+          paymentReference: paymentReference || null,
+        }),
+      });
+      setPaymentId(saved.id);
+      setNotice("Payment record created. Verify it to activate the plan.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Payment could not be recorded.");
+    }
+  }
+
+  async function verifyPayment() {
+    if (!selectedPlan || !paymentId || !transactionReference.trim()) return;
+    setError("");
+    setNotice("");
+    try {
+      const saved = await adminRequest<AdminHealingPlan>(`/admin/healing-plans/${selectedPlan.id}/payments/${paymentId}/verify`, {
+        method: "POST",
+        body: JSON.stringify({ transactionReference: transactionReference.trim() }),
+      });
+      setPlans((current) => current.map((plan) => plan.id === saved.id ? saved : plan));
+      await createMonthForPlan(saved.id, yearMonth);
+      setNotice("Payment verified. Healing plan activated.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Payment could not be verified.");
+    }
+  }
+
+  async function createMonth() {
+    if (!selectedPlan) return;
+    setError("");
+    setNotice("");
+    try {
+      await createMonthForPlan(selectedPlan.id, yearMonth);
+      setNotice("Pending monthly sessions created without duplicates.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Monthly sessions could not be created.");
+    }
+  }
+
+  async function createMonthForPlan(planId: string, month: string) {
+    const nextSessions = await adminRequest<AdminHealingPlanSession[]>(`/admin/healing-plans/${planId}/months`, {
+      method: "POST",
+      body: JSON.stringify({ yearMonth: month }),
+    });
+    setSessions((current) => [
+      ...current.filter((session) => session.periodMonth.slice(0, 7) !== month),
+      ...nextSessions,
+    ]);
+  }
+
+  async function scheduleSession(session: AdminHealingPlanSession, reschedule: boolean) {
+    if (!selectedPlan) return;
+    setError("");
+    setNotice("");
+    try {
+      const draft = scheduleDrafts[session.id];
+      if (!draft?.date || !draft.time) {
+        setError("Choose a date and time for this healing session.");
+        return;
+      }
+      const saved = await adminRequest<AdminHealingPlanSession>(
+        `/admin/healing-plans/${selectedPlan.id}/sessions/${session.id}/${reschedule ? "reschedule" : "schedule"}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            scheduledStartAt: dateTimeLocalToIndiaIso(`${draft.date}T${draft.time}`),
+          }),
+        },
+      );
+      setSessions((current) => current.map((item) => item.id === saved.id ? saved : item));
+      setNotice(reschedule ? "Healing session rescheduled." : "Healing session scheduled.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Healing session could not be scheduled.");
+    }
+  }
+
+  async function saveAllSessions() {
+    if (!selectedPlan) return;
+    const targets = monthSessions.filter((session) =>
+      ["PENDING", "SCHEDULED", "RESCHEDULED"].includes(session.status)
+      && scheduleDrafts[session.id]?.date
+      && scheduleDrafts[session.id]?.time
+    );
+    if (targets.length === 0) {
+      setError("Choose a date and time for at least one unscheduled healing session.");
+      return;
+    }
+    setSavingAll(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await adminRequest<AdminHealingPlanSession[]>(
+        `/admin/healing-plans/${selectedPlan.id}/sessions/schedule-all`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            sessions: targets.map((session) => {
+              const draft = scheduleDrafts[session.id];
+              return {
+                sessionId: session.id,
+                scheduledStartAt: dateTimeLocalToIndiaIso(`${draft.date}T${draft.time}`),
+              };
+            }),
+          }),
+        },
+      );
+      setSessions((current) => {
+        const savedById = new Map(saved.map((session) => [session.id, session]));
+        return current.map((session) => savedById.get(session.id) ?? session);
+      });
+      setNotice(`${saved.length} healing sessions saved independently.`);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Healing sessions could not be saved.");
+    } finally {
+      setSavingAll(false);
+    }
+  }
+
+  function updateScheduleDraft(
+    sessionId: string,
+    field: "date" | "time",
+    value: string,
+  ) {
+    setScheduleDrafts((current) => ({
+      ...current,
+      [sessionId]: {
+        date: current[sessionId]?.date ?? "",
+        time: current[sessionId]?.time ?? "",
+        [field]: value,
+      },
+    }));
+  }
+
+  async function updateSessionStatus(session: AdminHealingPlanSession, status: "COMPLETED" | "CANCELLED") {
+    if (!selectedPlan) return;
+    setError("");
+    setNotice("");
+    try {
+      const saved = await adminRequest<AdminHealingPlanSession>(
+        `/admin/healing-plans/${selectedPlan.id}/sessions/${session.id}/status`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ status }),
+        },
+      );
+      setSessions((current) => current.map((item) => item.id === saved.id ? saved : item));
+      setNotice(status === "COMPLETED" ? "Healing session completed." : "Healing session cancelled.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Session status could not be updated.");
+    }
+  }
+
+  return (
+    <Panel title="Customer-specific healing plans">
+      <label>Customer
+        <select value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
+          {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.fullName} · {customer.phoneE164}</option>)}
+        </select>
+      </label>
+      {customers.length === 0 && <p className="admin-error">No customer records are available.</p>}
+      {customerId && (
+        <>
+          <form className="admin-form" onSubmit={savePlan}>
+            <label>Active healer
+              <select required value={healerId} onChange={(event) => setHealerId(event.target.value)}>
+                {healers.map((healer) => <option key={healer.id} value={healer.id}>{healer.displayName}</option>)}
+              </select>
+            </label>
+            <label>Wellness program
+              <select required value={programId} onChange={(event) => setProgramId(event.target.value)}>
+                {programs.map((program) => <option key={program.id} value={program.id}>{program.slug}</option>)}
+              </select>
+            </label>
+            <label>Monthly healing frequency (positive, customer-specific)
+              <input type="number" min={1} required value={monthlyFrequency} onChange={(event) => setMonthlyFrequency(Number(event.target.value))}/>
+            </label>
+            <label>Session type
+              <select value={sessionType} onChange={(event) => setSessionType(event.target.value as typeof sessionType)}>
+                <option value="ONLINE">Online</option>
+                <option value="DISTANCE">Distance</option>
+                <option value="IN_PERSON">In-person</option>
+              </select>
+            </label>
+            <label>Plan starts
+              <input type="date" required value={startsOn} onChange={(event) => setStartsOn(event.target.value)}/>
+            </label>
+            <label>Plan ends (optional; blank means indefinite)
+              <input type="date" value={endsOn} onChange={(event) => setEndsOn(event.target.value)}/>
+            </label>
+            <button className="admin-button primary" type="submit">Save customer plan</button>
+            {selectedPlan && <button className="admin-button secondary" type="button" onClick={() => void updateFrequency()}>Update only this customer&apos;s frequency</button>}
+          </form>
+
+          {selectedPlan && (
+            <>
+              <p className="admin-muted">Plan status: <span className={`admin-pill ${statusTone(selectedPlan.status)}`}>{selectedPlan.status.replaceAll("_", " ")}</span></p>
+              <form className="admin-form" onSubmit={(event) => { event.preventDefault(); void createPayment(); }}>
+                <label>Payment amount<input type="number" min={0.01} step="0.01" required value={amount} onChange={(event) => setAmount(Number(event.target.value))}/></label>
+                <label>Currency<input type="text" minLength={3} maxLength={3} required value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())}/></label>
+                <label>Payment method
+                  <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as typeof paymentMethod)}>
+                    <option value="MANUAL">Manual</option>
+                    <option value="BANK_TRANSFER">Bank transfer</option>
+                    <option value="CASH">Cash</option>
+                    <option value="OTHER">Other</option>
+                  </select>
+                </label>
+                <label>Payment reference (optional)<input value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)}/></label>
+                <button className="admin-button primary" type="submit">Create pending payment</button>
+              </form>
+              {paymentId && (
+                <form className="admin-form" onSubmit={(event) => { event.preventDefault(); void verifyPayment(); }}>
+                  <label>Verified transaction reference<input required value={transactionReference} onChange={(event) => setTransactionReference(event.target.value)}/></label>
+                  <button className="admin-button primary" type="submit">Verify payment and activate plan</button>
+                </form>
+              )}
+              {selectedPlan.status === "ACTIVE" && (
+                <>
+                  <form className="admin-form" onSubmit={(event) => { event.preventDefault(); void createMonth(); }}>
+                    <label>Schedule month<input type="month" required value={yearMonth} onChange={(event) => setYearMonth(event.target.value)}/></label>
+                    <button className="admin-button primary" type="submit">Create pending monthly sessions</button>
+                  </form>
+                  <p className="admin-muted">
+                    {monthSessions.length} of {selectedPlan.monthlyFrequency} sessions shown for {yearMonth}.
+                    Each session has its own date and time.
+                  </p>
+                  {availableDates.length > 0 && (
+                    <p className="admin-muted">
+                      Available dates: {availableDates.map((item) => item.availableDate).join(", ")}
+                    </p>
+                  )}
+                  <div className="admin-resource-list">
+                    {monthSessions.map((session) => {
+                      const draft = scheduleDrafts[session.id] ?? { date: "", time: "" };
+                      const availableRow = availableDates.find((item) => item.availableDate === draft.date);
+                      const editable = ["PENDING", "SCHEDULED", "RESCHEDULED"].includes(session.status);
+                      return (
+                        <div className="admin-resource-item healing-plan-session" key={session.id}>
+                          <div className="healing-plan-session-heading">
+                            <strong>Session {session.slotIndex}</strong>
+                            <span className={`admin-pill ${statusTone(session.status)}`}>
+                              {session.status === "PENDING" ? "Unscheduled" : session.status.replaceAll("_", " ")}
+                            </span>
+                          </div>
+                          <small>
+                            {session.scheduledStartAt
+                              ? formatDateTimeInIndia(session.scheduledStartAt)
+                              : "Date/time not assigned"}
+                          </small>
+                          {editable && (
+                            <div className="healing-plan-session-fields">
+                              <label>Date
+                                <input
+                                  type="date"
+                                  min={dateMin}
+                                  max={bounds.end}
+                                  value={draft.date}
+                                  onChange={(event) => updateScheduleDraft(session.id, "date", event.target.value)}
+                                />
+                              </label>
+                              <label>Time ({APP_TIME_ZONE_LABEL})
+                                <input
+                                  type="time"
+                                  step={900}
+                                  value={draft.time}
+                                  list={`available-times-${session.id}`}
+                                  onChange={(event) => updateScheduleDraft(session.id, "time", event.target.value)}
+                                />
+                                <datalist id={`available-times-${session.id}`}>
+                                  {(availableRow?.timeSlots ?? []).map((time) => <option key={time} value={time}/>)}
+                                </datalist>
+                              </label>
+                              <button
+                                className="admin-button primary tiny"
+                                type="button"
+                                onClick={() => void scheduleSession(session, session.status !== "PENDING")}
+                              >
+                                {session.status === "PENDING" ? "Schedule session" : "Save changes"}
+                              </button>
+                            </div>
+                          )}
+                          {["SCHEDULED", "RESCHEDULED"].includes(session.status) && (
+                            <div className="admin-resource-actions">
+                              <button className="admin-button primary tiny" type="button" onClick={() => void updateSessionStatus(session, "COMPLETED")}>Complete</button>
+                              <button className="admin-button danger tiny" type="button" onClick={() => void updateSessionStatus(session, "CANCELLED")}>Cancel</button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {monthSessions.length === 0 && <p className="admin-muted">No monthly sessions yet.</p>}
+                  </div>
+                  {monthSessions.some((session) => ["PENDING", "SCHEDULED", "RESCHEDULED"].includes(session.status)) && (
+                    <button
+                      className="admin-button primary"
+                      type="button"
+                      disabled={savingAll}
+                      onClick={() => void saveAllSessions()}
+                    >
+                      {savingAll ? "Saving all sessions…" : `Save all ${monthSessions.length} sessions`}
+                    </button>
+                  )}
+                </>
+              )}
+            </>
+          )}
+          {notice && <p className="admin-notice" role="status">{notice}</p>}
+          {error && <p className="admin-error" role="alert">{error}</p>}
+        </>
+      )}
+    </Panel>
+  );
 }
 
 function Customers({ items }: { items: AdminCustomer[] }) {

@@ -54,4 +54,19 @@ public class AppointmentController {
     ) {
         return appointmentService.listCustomerAppointments(UUID.fromString(jwt.getSubject()), page, size);
     }
+
+    @PostMapping("/mine")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public AppointmentConfirmationResponse requestCustomerAppointment(
+        @Valid @RequestBody GuestAppointmentRequest request,
+        @RequestHeader("Idempotency-Key") String idempotencyKey,
+        @AuthenticationPrincipal Jwt jwt
+    ) {
+        return appointmentService.requestCustomerAppointment(
+            request,
+            idempotencyKey,
+            UUID.fromString(jwt.getSubject())
+        );
+    }
 }

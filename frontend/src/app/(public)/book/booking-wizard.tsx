@@ -1,16 +1,38 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CheckCircle2, Mic, Square } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  Mic,
+  Square,
+  X,
+} from "lucide-react";
 import { useLanguage } from "../../language-provider";
 import {
   extractVoiceBooking,
+  customerSessionActive,
+  getBookingAvailability,
   getPrograms,
   localVoiceAiEnabled,
   submitBooking,
+  submitCustomerBooking,
   transcribeVoiceLocally,
   type ApiProgram,
+  type AvailableDate,
   type BookingRequest,
   type VoiceFollowUpField,
 } from "../../../lib/api";
@@ -72,8 +94,6 @@ function subscribeToFocus(onChange: () => void) {
   return () => window.removeEventListener("focus", onChange);
 }
 
-const times = ["9:00 AM", "10:00 AM", "11:00 AM", "1:00 PM", "2:30 PM", "4:00 PM", "5:00 PM"];
-
 type BookingDetails = {
   program: string;
   name: string;
@@ -90,6 +110,8 @@ type BookingDetails = {
   emailNotificationsConsent: boolean;
   whatsappNotificationsConsent: boolean;
 };
+
+type TimePeriod = "MORNING" | "AFTERNOON" | "EVENING";
 
 const emptyBooking: BookingDetails = {
   program: "",
@@ -123,11 +145,82 @@ const voiceFollowUpDetailKeys: Record<VoiceFollowUpField, keyof BookingDetails> 
 
 const MAX_LOCAL_RECORDING_MS = 90_000;
 
+function dateFromIso(value: string): Date {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+function dateToIso(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+function startOfMonth(value: string): string {
+  const date = dateFromIso(value);
+  return dateToIso(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)));
+}
+
+function addMonths(value: string, amount: number): string {
+  const date = dateFromIso(value);
+  return dateToIso(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + amount, 1)));
+}
+
+function calendarDays(month: string): Date[] {
+  const first = dateFromIso(month);
+  const firstWeekday = first.getUTCDay();
+  const gridStart = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1 - firstWeekday));
+  return Array.from({ length: 42 }, (_, index) =>
+    new Date(Date.UTC(gridStart.getUTCFullYear(), gridStart.getUTCMonth(), gridStart.getUTCDate() + index)));
+}
+
+function bookingCandidateTimes(): string[] {
+  return Array.from({ length: 39 }, (_, index) => {
+    const totalMinutes = (4 * 60) + (index * 30);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+  });
+}
+
+function timePeriodFor(time: string): TimePeriod {
+  const [hours, minutes] = time.split(":").map(Number);
+  const totalMinutes = (hours * 60) + minutes;
+  if (totalMinutes < 12 * 60) return "MORNING";
+  if (totalMinutes < 17 * 60) return "AFTERNOON";
+  return "EVENING";
+}
+
+function formatTime12Hour(time: string): string {
+  const [hours, minutes] = time.split(":").map(Number);
+  const period = hours >= 12 ? "PM" : "AM";
+  const displayHours = hours % 12 || 12;
+  return `${String(displayHours).padStart(2, "0")}:${String(minutes).padStart(2, "0")} ${period}`;
+}
+
+function dateCardParts(value: string) {
+  const date = dateFromIso(value);
+  return {
+    weekday: new Intl.DateTimeFormat("en-IN", {
+      weekday: "short",
+      timeZone: "UTC",
+    }).format(date).toUpperCase(),
+    day: new Intl.DateTimeFormat("en-IN", {
+      day: "2-digit",
+      timeZone: "UTC",
+    }).format(date),
+    month: new Intl.DateTimeFormat("en-IN", {
+      month: "short",
+      timeZone: "UTC",
+    }).format(date).toUpperCase(),
+  };
+}
+
 export default function BookingWizard() {
   const { t, language } = useLanguage();
   const requestedProgram = useSyncExternalStore(subscribeToUrl, getProgramFromUrl, () => "");
   const today = useSyncExternalStore(subscribeToFocus, todayInIndia, () => "");
   const [programs, setPrograms] = useState<ApiProgram[]>([]);
+  const [availability, setAvailability] = useState<AvailableDate[]>([]);
+  const [availabilityLoadError, setAvailabilityLoadError] = useState("");
   const [programLoadError, setProgramLoadError] = useState<{ locale: string; message: string } | null>(null);
   const [programsLocale, setProgramsLocale] = useState<string | null>(null);
   const [step, setStep] = useState(1);
@@ -141,6 +234,11 @@ export default function BookingWizard() {
   const [voiceMessage, setVoiceMessage] = useState("");
   const [voiceFollowUpField, setVoiceFollowUpField] = useState<VoiceFollowUpField | null>(null);
   const [localRecording, setLocalRecording] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState("");
+  const [timePeriod, setTimePeriod] = useState<TimePeriod>("MORNING");
+  const calendarButtonRef = useRef<HTMLButtonElement>(null);
+  const calendarDialogRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const submissionStarted = useRef(false);
   const bookingAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
@@ -161,6 +259,18 @@ export default function BookingWizard() {
     ? details.program
     : availablePrograms.some((program) => program.slug === requestedProgram) ? requestedProgram : "";
   const selectedProgramData = availablePrograms.find((program) => program.slug === selectedProgram);
+  const selectedAvailability = availability.find((item) => item.date === details.date);
+  const availableTimes = selectedAvailability?.slots.map((slot) => slot.time) ?? [];
+  const availableTimeSet = new Set(availableTimes);
+  const candidateTimes = bookingCandidateTimes();
+  const periodTimes = candidateTimes.filter((time) => timePeriodFor(time) === timePeriod);
+  const timePeriodOptions: Array<{ value: TimePeriod; label: string; range: string }> = [
+    { value: "MORNING", label: "Morning", range: "04:00 AM–11:30 AM" },
+    { value: "AFTERNOON", label: "Afternoon", range: "12:00 PM–04:30 PM" },
+    { value: "EVENING", label: "Evening", range: "05:00 PM–11:00 PM" },
+  ];
+  const availableDateSet = new Set(availability.map((item) => item.date));
+  const dateCards = availability.slice(0, 7);
   const selectedProgramName = selectedProgramData?.title ?? "";
   const availableSessionTypes = (selectedProgramData?.sessionTypes ?? [])
     .filter((type): type is BookingRequest["sessionType"] =>
@@ -201,6 +311,25 @@ export default function BookingWizard() {
     return () => { active = false; };
   }, [locale, t.contentUnavailable]);
 
+  useEffect(() => {
+    if (!calendarOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    calendarDialogRef.current?.querySelector<HTMLElement>("[data-calendar-close]")?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [calendarOpen]);
+
+  useEffect(() => {
+    if (!today) return;
+    const to = new Date(`${today}T00:00:00Z`);
+    to.setUTCDate(to.getUTCDate() + 90);
+    getBookingAvailability(today, to.toISOString().slice(0, 10))
+      .then(setAvailability)
+      .catch(() => setAvailabilityLoadError(t.contentUnavailable));
+  }, [today, t.contentUnavailable]);
+
   useEffect(() => () => {
     if (recognitionRef.current) {
       recognitionRef.current.onend = null;
@@ -230,6 +359,64 @@ export default function BookingWizard() {
       format: nextProgram?.sessionTypes.includes(current.format) ? current.format : "",
     }));
     if (voiceFollowUpField === "programSlug") setVoiceFollowUpField(null);
+  }
+
+  function selectDate(date: string) {
+    if (!availableDateSet.has(date)) return;
+    setDetails((current) => ({ ...current, date, time: "" }));
+    setTimePeriod("MORNING");
+    if (calendarOpen) closeCalendar();
+  }
+
+  function openCalendar() {
+    const baseDate = details.date && availableDateSet.has(details.date) ? details.date : today;
+    setCalendarMonth(startOfMonth(baseDate));
+    setCalendarOpen(true);
+  }
+
+  function closeCalendar() {
+    setCalendarOpen(false);
+    window.requestAnimationFrame(() => calendarButtonRef.current?.focus());
+  }
+
+  function handleCalendarKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeCalendar();
+      return;
+    }
+
+    if (event.key !== "Tab") return;
+
+    const focusable = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled])"),
+    );
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function handleTimePeriodKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const currentIndex = timePeriodOptions.findIndex((period) => period.value === timePeriod);
+    const nextIndex = event.key === "Home"
+      ? 0
+      : event.key === "End"
+        ? timePeriodOptions.length - 1
+        : (currentIndex + (event.key === "ArrowRight" ? 1 : -1) + timePeriodOptions.length)
+          % timePeriodOptions.length;
+    setTimePeriod(timePeriodOptions[nextIndex].value);
+    window.requestAnimationFrame(() => {
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus();
+    });
   }
 
   function parseSessionType(value: string): BookingDetails["format"] {
@@ -265,7 +452,9 @@ export default function BookingWizard() {
 
       const matchedProgram = availablePrograms.find((program) => program.slug === extraction.programSlug);
       const requestedFormat = parseSessionType(extraction.sessionType ?? "");
-      const requestedTime = extraction.time && times.includes(extraction.time) ? extraction.time : null;
+      const requestedTime = extraction.time && availableTimes.includes(extraction.time)
+        ? extraction.time
+        : null;
       setVoiceFollowUpField(extraction.followUpField);
       setDetails((current) => {
         const nextProgram = matchedProgram?.slug
@@ -297,6 +486,7 @@ export default function BookingWizard() {
           time: requestedTime ?? current.time,
         };
       });
+      if (requestedTime) setTimePeriod(timePeriodFor(requestedTime));
       setVoiceMessage(extraction.provider === "OLLAMA" ? t.bookingVoiceReview : t.bookingVoiceRulesFallback);
     } catch {
       setVoiceMessage(t.bookingVoiceExtractionError);
@@ -495,7 +685,7 @@ export default function BookingWizard() {
       return;
     }
     if (submissionStarted.current || submitting || !formRef.current?.reportValidity()) return;
-    if (!selectedProgram || !details.format) {
+    if (!selectedProgram || !details.format || !selectedAvailability || !details.time) {
       setSubmissionError(t.bookingNoPrograms);
       return;
     }
@@ -517,13 +707,16 @@ export default function BookingWizard() {
         wellnessDisclaimerAccepted: true,
         emailNotificationsConsentAccepted: details.emailNotificationsConsent,
         whatsappNotificationsConsentAccepted: details.whatsappNotificationsConsent,
+        healerId: selectedAvailability.healerId,
       };
       const fingerprint = JSON.stringify(bookingRequest);
       const idempotencyKey = bookingAttempt.current?.fingerprint === fingerprint
         ? bookingAttempt.current.key
         : crypto.randomUUID();
       bookingAttempt.current = { fingerprint, key: idempotencyKey };
-      const result = await submitBooking(bookingRequest, idempotencyKey);
+      const result = customerSessionActive()
+        ? await submitCustomerBooking(bookingRequest, idempotencyKey)
+        : await submitBooking(bookingRequest, idempotencyKey);
       submissionStarted.current = true;
       bookingAttempt.current = null;
       setReference(result.bookingReference);
@@ -639,11 +832,175 @@ export default function BookingWizard() {
           <fieldset className="booking-step-panel" disabled={step !== 3} hidden={step !== 3}>
             <legend>{t.bookingStepLabels[2]}</legend>
             <p className="booking-step-copy">{t.bookingTimePrompt}</p>
-            <div className="booking-fields-grid">
-              <label>{t.bookingPreferredFormat} <span aria-hidden="true">*</span><select name="format" required value={details.format} onChange={(event) => update("format", parseSessionType(event.target.value))}><option value="">{t.bookingSelectFormat}</option>{sessionFormatOptions.filter((option) => availableSessionTypes.includes(option.value)).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><small>{t.bookingFormatAvailabilityNote}</small></label>
-              <label>{t.date} <span aria-hidden="true">*</span><input type="date" name="date" min={today} required value={details.date} onChange={(event) => update("date", event.target.value)} /><small>{t.bookingDatePast}</small></label>
-              <label>{t.bookingSelectTime} <span aria-hidden="true">*</span><select name="time" required value={details.time} onChange={(event) => update("time", event.target.value)}><option value="">{t.bookingSelectTime}</option>{times.map((time) => <option key={time}>{time}</option>)}</select></label>
-              <div><small>{t.timeZone}</small><strong>{APP_TIME_ZONE} ({APP_TIME_ZONE_LABEL})</strong></div>
+            <div className="booking-fields-grid booking-preferred-time-fields">
+              <label className="booking-format-field">
+                <span className="booking-format-label">{t.bookingPreferredFormat} <span aria-hidden="true">*</span></span>
+                <select name="format" required value={details.format} onChange={(event) => update("format", parseSessionType(event.target.value))}>
+                  <option value="">{t.bookingSelectFormat}</option>
+                  {sessionFormatOptions.filter((option) => availableSessionTypes.includes(option.value)).map((option) =>
+                    <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+                <small>{t.bookingFormatAvailabilityNote}</small>
+              </label>
+              <div className="booking-date-time-layout">
+                <div className="booking-date-column">
+                  <div className="booking-selection-heading">
+                    <div>
+                      <span>Choose your preferred date</span>
+                      <small>Quick dates</small>
+                    </div>
+                    <button
+                      ref={calendarButtonRef}
+                      className="booking-calendar-button"
+                      type="button"
+                      aria-haspopup="dialog"
+                      aria-controls="booking-calendar-dialog"
+                      aria-expanded={calendarOpen}
+                      onClick={openCalendar}
+                    >
+                      <CalendarDays size={16} aria-hidden="true" />
+                      Choose date
+                    </button>
+                  </div>
+                  {dateCards.length > 0 ? (
+                    <div className="booking-date-card-grid">
+                      {dateCards.map((item) => {
+                        const parts = dateCardParts(item.date);
+                        return (
+                          <button
+                            type="button"
+                            className={`booking-date-card ${details.date === item.date ? "selected" : ""}`}
+                            aria-pressed={details.date === item.date}
+                            onClick={() => selectDate(item.date)}
+                            key={item.date}
+                          >
+                            <span>{parts.weekday}</span>
+                            <strong>{parts.day}</strong>
+                            <small>{parts.month}</small>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="booking-no-availability">No available dates are currently listed.</p>
+                  )}
+                  {calendarOpen && (
+                    <div
+                      className="booking-calendar-overlay"
+                      onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) closeCalendar();
+                      }}
+                    >
+                      <div
+                        ref={calendarDialogRef}
+                        id="booking-calendar-dialog"
+                        className="booking-calendar-popup"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="booking-calendar-title"
+                        aria-describedby="booking-calendar-help"
+                        onKeyDown={handleCalendarKeyDown}
+                      >
+                        <div className="booking-calendar-head">
+                          <button type="button" aria-label="Previous month" onClick={() => setCalendarMonth(addMonths(calendarMonth, -1))}>
+                            <ChevronLeft size={18} />
+                          </button>
+                          <strong id="booking-calendar-title">{new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(dateFromIso(calendarMonth))}</strong>
+                          <button type="button" aria-label="Next month" onClick={() => setCalendarMonth(addMonths(calendarMonth, 1))}>
+                            <ChevronRight size={18} />
+                          </button>
+                          <button data-calendar-close type="button" aria-label="Close calendar" onClick={closeCalendar}>
+                            <X size={18} />
+                          </button>
+                        </div>
+                        <div className="booking-calendar-weekdays" aria-hidden="true">
+                          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <span key={day}>{day}</span>)}
+                        </div>
+                        <div className="booking-calendar-grid">
+                          {calendarDays(calendarMonth).map((day) => {
+                            const date = dateToIso(day);
+                            const available = availableDateSet.has(date);
+                            const past = date < today;
+                            const disabled = past || !available;
+                            return (
+                              <button
+                                type="button"
+                                disabled={disabled}
+                                className={details.date === date ? "selected" : ""}
+                                aria-label={available ? `Available date ${date}` : `Unavailable date ${date}`}
+                                onClick={() => selectDate(date)}
+                                key={date}
+                              >
+                                {day.getUTCDate()}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p id="booking-calendar-help" className="booking-calendar-help">Past and unavailable dates are disabled.</p>
+                      </div>
+                    </div>
+                  )}
+                  {availabilityLoadError && <p className="booking-error" role="alert">{availabilityLoadError}</p>}
+                </div>
+                <div className="booking-time-column">
+                  <div className="booking-selection-heading">
+                    <div>
+                      <span>{t.bookingSelectTime}</span>
+                      <small>{details.date ? `Available for ${details.date}` : "Select a date to view times"}</small>
+                    </div>
+                    <span className="booking-timezone"><Clock3 size={15} aria-hidden="true" /> India Standard Time (IST)</span>
+                  </div>
+                  {availableTimes.length > 0 ? (
+                    <>
+                      <div
+                        className="booking-time-tabs"
+                        role="tablist"
+                        aria-label="Appointment time periods"
+                        onKeyDown={handleTimePeriodKeyDown}
+                      >
+                        {timePeriodOptions.map((period) => (
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={timePeriod === period.value}
+                            tabIndex={timePeriod === period.value ? 0 : -1}
+                            className={timePeriod === period.value ? "selected" : ""}
+                            onClick={() => setTimePeriod(period.value)}
+                            key={period.value}
+                          >
+                            <span>{period.label}</span>
+                            <small>{period.range}</small>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="booking-time-grid" role="radiogroup" aria-label={`${timePeriod.toLowerCase()} appointment times`}>
+                        {periodTimes.map((time) => {
+                          const available = availableTimeSet.has(time);
+                          return (
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={details.time === time}
+                              aria-label={`${formatTime12Hour(time)} ${available ? "available" : "unavailable"}`}
+                              disabled={!available}
+                              className={`${details.time === time ? "selected" : ""} ${available ? "available" : "unavailable"}`}
+                              onClick={() => update("time", time)}
+                              key={time}
+                            >
+                              {formatTime12Hour(time)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="booking-no-availability">
+                      {details.date ? "No slots are available for this date." : "Choose an available date to see appointment times."}
+                    </p>
+                  )}
+                  <input type="hidden" name="time" required value={details.time} />
+                </div>
+              </div>
             </div>
           </fieldset>
 

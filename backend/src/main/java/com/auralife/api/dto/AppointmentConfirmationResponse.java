@@ -11,7 +11,8 @@ public record AppointmentConfirmationResponse(
     String status,
     String message,
     String programSlug,
-    OffsetDateTime requestedStartAt
+    OffsetDateTime requestedStartAt,
+    String bookingType
 ) {
     public static AppointmentConfirmationResponse from(Appointment appointment) {
         return new AppointmentConfirmationResponse(
@@ -20,7 +21,8 @@ public record AppointmentConfirmationResponse(
             appointment.getStatus().name(),
             "Request received. It is pending and is not a confirmed appointment.",
             appointment.getProgram().getSlug(),
-            IndiaTime.normalize(appointment.getRequestedStartAt())
+            IndiaTime.normalize(appointment.getRequestedStartAt()),
+            appointment.getBookingType().name()
         );
     }
 }

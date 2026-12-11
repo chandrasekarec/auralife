@@ -2,6 +2,7 @@ package com.auralife.api.repository;
 
 import com.auralife.api.entity.Appointment;
 import com.auralife.api.entity.AppointmentStatus;
+import com.auralife.api.entity.BookingType;
 import jakarta.persistence.LockModeType;
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -50,7 +51,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
         select count(appointment) > 0
         from Appointment appointment
         where appointment.healerId = :healerId
-          and appointment.id <> :appointmentId
+          and (:appointmentId IS NULL OR appointment.id <> :appointmentId)
           and appointment.status in :statuses
           and appointment.scheduledStartAt < :endAt
           and appointment.scheduledEndAt > :startAt
@@ -61,5 +62,54 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
         @Param("statuses") Collection<AppointmentStatus> statuses,
         @Param("startAt") OffsetDateTime startAt,
         @Param("endAt") OffsetDateTime endAt
+    );
+
+    @Query("""
+        select count(appointment)
+        from Appointment appointment
+        where appointment.customer.id = :customerId
+          and appointment.bookingType = :bookingType
+          and appointment.status not in :excludedStatuses
+          and appointment.requestedStartAt >= :from
+          and appointment.requestedStartAt < :to
+        """)
+    long countCustomerBookingsInPeriod(
+        @Param("customerId") UUID customerId,
+        @Param("bookingType") BookingType bookingType,
+        @Param("excludedStatuses") Collection<AppointmentStatus> excludedStatuses,
+        @Param("from") OffsetDateTime from,
+        @Param("to") OffsetDateTime to
+    );
+
+    @Query("""
+        select count(appointment)
+        from Appointment appointment
+        where appointment.healerId = :healerId
+          and appointment.status in :statuses
+          and appointment.scheduledStartAt >= :from
+          and appointment.scheduledStartAt < :to
+        """)
+    long countConfirmedBookingsInPeriod(
+        @Param("healerId") UUID healerId,
+        @Param("statuses") Collection<AppointmentStatus> statuses,
+        @Param("from") OffsetDateTime from,
+        @Param("to") OffsetDateTime to
+    );
+
+    @Query("""
+        select count(appointment)
+        from Appointment appointment
+        where appointment.healerId = :healerId
+          and appointment.status in :statuses
+          and appointment.scheduledStartAt >= :from
+          and appointment.scheduledStartAt < :to
+          and (:excludedAppointmentId IS NULL OR appointment.id <> :excludedAppointmentId)
+        """)
+    long countConfirmedBookingsInPeriodExcluding(
+        @Param("healerId") UUID healerId,
+        @Param("statuses") Collection<AppointmentStatus> statuses,
+        @Param("from") OffsetDateTime from,
+        @Param("to") OffsetDateTime to,
+        @Param("excludedAppointmentId") UUID excludedAppointmentId
     );
 }

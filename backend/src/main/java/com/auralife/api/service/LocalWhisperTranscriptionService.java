@@ -65,7 +65,7 @@ public class LocalWhisperTranscriptionService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VOICE_AUDIO_REQUIRED", "Record audio before transcription.");
         }
         if (audio.getSize() > maxAudioBytes) {
-            throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "VOICE_AUDIO_TOO_LARGE", "The voice recording is too large.");
+            throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "VOICE_AUDIO_TOO_LARGE", "The voice recording is too large.");
         }
         String mediaType = audio.getContentType() == null
             ? ""
@@ -100,10 +100,10 @@ public class LocalWhisperTranscriptionService {
                 .body(form)
                 .retrieve()
                 .body(JsonNode.class);
-            String transcript = result == null ? "" : result.path("text").asText("").trim();
+            String transcript = result == null ? "" : result.path("text").asString("").trim();
             if (transcript.isBlank()) {
                 throw new ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    HttpStatus.UNPROCESSABLE_CONTENT,
                     "VOICE_TRANSCRIPTION_EMPTY",
                     "No speech was recognized. Try again or enter the details manually."
                 );

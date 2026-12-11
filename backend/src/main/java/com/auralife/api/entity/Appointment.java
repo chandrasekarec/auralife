@@ -59,6 +59,10 @@ public class Appointment {
     @Column(name = "request_source", nullable = false, length = 24)
     private String requestSource;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "booking_type", nullable = false, length = 20)
+    private BookingType bookingType = BookingType.PAID;
+
     @Column(name = "idempotency_key", unique = true, length = 80)
     private String idempotencyKey;
 
@@ -86,7 +90,8 @@ public class Appointment {
         SessionType sessionType,
         String requestSource,
         String idempotencyKey,
-        String requestFingerprint
+        String requestFingerprint,
+        BookingType bookingType
     ) {
         this.customer = customer;
         this.program = program;
@@ -96,6 +101,7 @@ public class Appointment {
         this.requestSource = requestSource;
         this.idempotencyKey = idempotencyKey;
         this.requestFingerprint = requestFingerprint;
+        this.bookingType = bookingType;
         this.bookingReference = "AL-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
         this.status = AppointmentStatus.PENDING;
     }
@@ -130,6 +136,10 @@ public class Appointment {
 
     public String getRequestSource() {
         return requestSource;
+    }
+
+    public BookingType getBookingType() {
+        return bookingType;
     }
 
     public String getTimezone() {
