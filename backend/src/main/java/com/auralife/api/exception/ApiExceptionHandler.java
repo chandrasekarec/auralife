@@ -9,6 +9,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -35,6 +36,15 @@ public class ApiExceptionHandler {
         body.put("message", "One or more fields are invalid.");
         body.put("fields", fields);
         return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<Map<String, Object>> handleDataIntegrity(DataIntegrityViolationException exception) {
+        return response(
+            HttpStatus.CONFLICT,
+            "DATA_CONFLICT",
+            "The request conflicts with existing data."
+        );
     }
 
     private ResponseEntity<Map<String, Object>> response(HttpStatus status, String code, String message) {

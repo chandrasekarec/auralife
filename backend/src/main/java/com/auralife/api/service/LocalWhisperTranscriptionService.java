@@ -75,7 +75,15 @@ public class LocalWhisperTranscriptionService {
         }
 
         try {
-            ByteArrayResource resource = new ByteArrayResource(audio.getBytes()) {
+            byte[] data = audio.getBytes();
+            if (!hasSupportedAudioSignature(mediaType, data)) {
+                throw new ApiException(
+                    HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    "VOICE_AUDIO_TYPE_UNSUPPORTED",
+                    "Use a valid supported audio recording."
+                );
+            }
+            ByteArrayResource resource = new ByteArrayResource(data) {
                 @Override
                 public String getFilename() {
                     return switch (mediaType) {
@@ -126,5 +134,19 @@ public class LocalWhisperTranscriptionService {
                 "Local Whisper is unavailable. Use browser speech recognition or enter the details manually."
             );
         }
+    }
+
+    private boolean hasSupportedAudioSignature(String mediaType, byte[] data) {
+        if (data.length < 12) return false;
+        return switch (mediaType) {
+            case "audio/webm" -> data[0] == 0x1A && data[1] == 0x45 && data[2] == (byte) 0xDF && data[3] == (byte) 0xA3;
+            case "audio/ogg" -> data[0] == 'O' && data[1] == 'g' && data[2] == 'g' && data[3] == 'S';
+            case "audio/wav", "audio/x-wav" -> data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F'
+                && data[8] == 'W' && data[9] == 'A' && data[10] == 'V' && data[11] == 'E';
+            case "audio/mp4" -> data[4] == 'f' && data[5] == 't' && data[6] == 'y' && data[7] == 'p';
+            case "audio/mpeg" -> (data[0] == 'I' && data[1] == 'D' && data[2] == '3')
+                || ((data[0] & 0xFF) == 0xFF && (data[1] & 0xE0) == 0xE0);
+            default -> false;
+        };
     }
 }

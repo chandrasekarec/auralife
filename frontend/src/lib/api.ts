@@ -327,12 +327,10 @@ export class ApiError extends Error {
 }
 
 let accessToken: string | null = null;
-let refreshToken: string | null = null;
 let refreshInProgress: Promise<boolean> | null = null;
 let authInitialization: Promise<boolean> | null = null;
 
 const ACCESS_TOKEN_STORAGE_KEY = "auralife-access-token";
-const REFRESH_TOKEN_STORAGE_KEY = "auralife-refresh-token";
 
 function isAccessTokenUsable(token: string | null): boolean {
   if (!token) return false;
@@ -350,21 +348,17 @@ function restoreStoredAuthSession(): void {
   if (typeof window === "undefined") return;
   try {
     accessToken = sessionStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-    refreshToken = localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
     if (!isAccessTokenUsable(accessToken)) accessToken = null;
   } catch {
     accessToken = null;
-    refreshToken = null;
   }
 }
 
 function persistAuthSession(result: AuthResponse): void {
   accessToken = result.accessToken;
-  refreshToken = result.refreshToken;
   if (typeof window === "undefined") return;
   try {
     sessionStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, result.accessToken);
-    localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, result.refreshToken);
   } catch {
     // Authentication still works in memory for the current page session.
   }
@@ -372,11 +366,9 @@ function persistAuthSession(result: AuthResponse): void {
 
 function clearAuthSession(): void {
   accessToken = null;
-  refreshToken = null;
   if (typeof window === "undefined") return;
   try {
     sessionStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
-    localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
   } catch {
     // Storage access can be unavailable in restricted browser contexts.
   }
@@ -590,6 +582,7 @@ export async function login(email: string, password: string): Promise<AuthRespon
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),
+    credentials: "include",
   });
   const result = await decodeResponse<AuthResponse>(response);
   persistAuthSession(result);
@@ -601,12 +594,12 @@ export function customerSessionActive(): boolean {
 }
 
 async function refreshAccessToken(): Promise<boolean> {
-  if (!refreshToken) return false;
   if (!refreshInProgress) {
     refreshInProgress = fetchWithReliability(`${API_BASE_URL}/auth/refresh`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
+      body: JSON.stringify({}),
+      credentials: "include",
     })
       .then(async (response) => {
         const result = await decodeResponse<AuthResponse>(response);
@@ -629,10 +622,6 @@ export async function initializeAuthSession(): Promise<boolean> {
   authInitialization = (async () => {
     restoreStoredAuthSession();
     if (isAccessTokenUsable(accessToken)) return true;
-    if (!refreshToken) {
-      clearAuthSession();
-      return false;
-    }
     return refreshAccessToken();
   })();
   try {
@@ -667,6 +656,7 @@ export async function adminRequest<T>(path: string, init: RequestInit = {}): Pro
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
     cache: "no-store",
+    credentials: "include",
   });
   let response = await send();
   if (response.status === 401 && await refreshAccessToken()) response = await send();
@@ -674,13 +664,12 @@ export async function adminRequest<T>(path: string, init: RequestInit = {}): Pro
 }
 
 export async function logout(): Promise<void> {
-  const currentRefreshToken = refreshToken;
   clearAuthSession();
-  if (!currentRefreshToken) return;
   const response = await fetchWithReliability(`${API_BASE_URL}/auth/logout`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refreshToken: currentRefreshToken }),
+    body: JSON.stringify({}),
+    credentials: "include",
   });
   if (!response.ok && response.status !== 204) {
     throw new ApiError(response.status, "LOGOUT_FAILED", "Could not revoke the current refresh token.");

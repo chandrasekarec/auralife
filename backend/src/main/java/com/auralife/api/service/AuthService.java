@@ -108,14 +108,18 @@ public class AuthService {
         UserAccount account = userAccountRepository.findByEmailNormalized(normalizedEmail)
             .orElseThrow(() -> new IllegalStateException("Authenticated account could not be loaded."));
         account.setLastLoginAt(Instant.now());
-        return createResponse(account);
+        return createResponse(account, null);
     }
 
     @Transactional
     public AuthResponse refresh(String presentedToken) {
         RefreshToken current = refreshTokenRepository.findByTokenHashForUpdate(hashToken(presentedToken))
             .orElseThrow(this::invalidRefreshToken);
-        if (current.getRevokedAt() != null || !current.getExpiresAt().isAfter(Instant.now())) {
+        if (current.getRevokedAt() != null) {
+            revokeReplacementChain(current);
+            throw invalidRefreshToken();
+        }
+        if (!current.getExpiresAt().isAfter(Instant.now())) {
             throw invalidRefreshToken();
         }
         UserAccount account = current.getUser();
@@ -124,7 +128,7 @@ public class AuthService {
             throw invalidRefreshToken();
         }
         current.revoke();
-        return createResponse(account);
+        return createResponse(account, current);
     }
 
     @Transactional
@@ -134,7 +138,7 @@ public class AuthService {
             .ifPresent(token -> token.revoke());
     }
 
-    private AuthResponse createResponse(UserAccount account) {
+    private AuthResponse createResponse(UserAccount account, RefreshToken replacedToken) {
         Instant now = Instant.now();
         Instant accessExpiresAt = now.plus(accessTokenTtl);
         List<String> roles = account.getRoles().stream()
@@ -154,11 +158,15 @@ public class AuthService {
         )).getTokenValue();
 
         String refreshTokenValue = generateRefreshToken();
-        refreshTokenRepository.save(new RefreshToken(
+        RefreshToken replacement = refreshTokenRepository.save(new RefreshToken(
             account,
             hashToken(refreshTokenValue),
             now.plus(refreshTokenTtl)
         ));
+        if (replacedToken != null) {
+            replacedToken.setReplacedBy(replacement);
+            refreshTokenRepository.save(replacedToken);
+        }
         return new AuthResponse(
             accessToken,
             refreshTokenValue,
@@ -174,6 +182,16 @@ public class AuthService {
         byte[] bytes = new byte[32];
         SECURE_RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private void revokeReplacementChain(RefreshToken revokedToken) {
+        RefreshToken replacement = revokedToken.getReplacedBy();
+        while (replacement != null) {
+            if (replacement.getRevokedAt() == null) {
+                replacement.revoke();
+            }
+            replacement = replacement.getReplacedBy();
+        }
     }
 
     private String hashToken(String token) {

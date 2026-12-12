@@ -4,14 +4,17 @@ spring:
   application:
     name: auralife-backend
   datasource:
-    url: jdbc:postgresql://${SUPABASE_DB_HOST:aws-1-ap-south-1.pooler.supabase.com}:${SUPABASE_DB_PORT:5432}/${SUPABASE_DB_NAME:postgres}?sslmode=${SUPABASE_DB_SSLMODE:disable}
+    url: "jdbc:postgresql://${SUPABASE_DB_HOST}:${SUPABASE_DB_PORT:5432}/${SUPABASE_DB_NAME}?sslmode=${SUPABASE_DB_SSLMODE:require}&tcpKeepAlive=true&connectTimeout=10&socketTimeout=60"
     username: ${SUPABASE_DB_USERNAME}
     password: ${SUPABASE_DB_PASSWORD}
     hikari:
       maximum-pool-size: ${DB_POOL_MAX_SIZE:5}
-      minimum-idle: ${DB_POOL_MIN_IDLE:1}
+      minimum-idle: ${DB_POOL_MIN_IDLE:0}
       connection-timeout: 30000
-      max-lifetime: 1700000
+      validation-timeout: 5000
+      keepalive-time: ${DB_POOL_KEEPALIVE_MS:60000}
+      idle-timeout: ${DB_POOL_IDLE_TIMEOUT_MS:240000}
+      max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:300000}
   servlet:
     multipart:
       max-file-size: ${VOICE_MAX_AUDIO_SIZE:8MB}
@@ -118,6 +121,6 @@ app:
       admin-cancellation-template: ${META_TEMPLATE_ADMIN_CANCEL:auralife_admin_booking_cancelled}
 springdoc:
   api-docs:
-    enabled: ${OPENAPI_ENABLED:true}
+    enabled: ${OPENAPI_ENABLED:false}
   swagger-ui:
-    enabled: ${OPENAPI_ENABLED:true}
+    enabled: ${OPENAPI_ENABLED:false}
