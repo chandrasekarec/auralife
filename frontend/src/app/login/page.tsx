@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Flower2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { LanguageSwitcher } from "../language-provider";
 import ThemeSelector from "../theme-selector";
-import { login } from "../../lib/api";
+import { getAuthenticatedRoles, initializeAuthSession, login } from "../../lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,6 +14,16 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void initializeAuthSession().then((authenticated) => {
+      if (authenticated && active) {
+        router.replace(getAuthenticatedRoles().includes("ADMIN") ? "/admin" : "/book");
+      }
+    });
+    return () => { active = false; };
+  }, [router]);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

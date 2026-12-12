@@ -70,7 +70,7 @@ export default function ChakrasPage() {
             <div className="chakra-cosmic-map-stage">
               <Image
                 className="chakra-poster-image"
-                src="/images/chakra-cosmic-poster.png"
+                src="/images/chakra-cosmic-poster.jpg"
                 alt={copy.sceneLabel}
                 fill
                 priority

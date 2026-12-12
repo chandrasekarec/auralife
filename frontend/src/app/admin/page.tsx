@@ -20,6 +20,7 @@ import {
 } from "../../lib/time";
 import {
   adminRequest,
+  initializeAuthSession,
   logout,
   type AdminAppointment,
   type AdminDailyAvailability,
@@ -374,13 +375,23 @@ export default function AdminPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.resolve()
-      .then(() => refresh())
-      .then(() => {
-        if (active) {
-          setLoadError("");
-          setLoading(false);
+    initializeAuthSession()
+      .then((authenticated) => {
+        if (!authenticated) {
+          if (active) {
+            setLoading(false);
+            router.replace("/login");
+          }
+          return null;
         }
+        return refresh();
+      })
+      .then(() => {
+        if (!active) return;
+        if (typeof document !== "undefined") {
+          setLoadError("");
+        }
+        setLoading(false);
       })
       .catch((error: unknown) => {
         if (!active) return;

@@ -329,6 +329,60 @@ export class ApiError extends Error {
 let accessToken: string | null = null;
 let refreshToken: string | null = null;
 let refreshInProgress: Promise<boolean> | null = null;
+let authInitialization: Promise<boolean> | null = null;
+
+const ACCESS_TOKEN_STORAGE_KEY = "auralife-access-token";
+const REFRESH_TOKEN_STORAGE_KEY = "auralife-refresh-token";
+
+function isAccessTokenUsable(token: string | null): boolean {
+  if (!token) return false;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return false;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof payload.exp === "number" && payload.exp * 1000 > Date.now() + 5_000;
+  } catch {
+    return false;
+  }
+}
+
+function restoreStoredAuthSession(): void {
+  if (typeof window === "undefined") return;
+  try {
+    accessToken = sessionStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
+    refreshToken = localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
+    if (!isAccessTokenUsable(accessToken)) accessToken = null;
+  } catch {
+    accessToken = null;
+    refreshToken = null;
+  }
+}
+
+function persistAuthSession(result: AuthResponse): void {
+  accessToken = result.accessToken;
+  refreshToken = result.refreshToken;
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, result.accessToken);
+    localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, result.refreshToken);
+  } catch {
+    // Authentication still works in memory for the current page session.
+  }
+}
+
+function clearAuthSession(): void {
+  accessToken = null;
+  refreshToken = null;
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
+    localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+  } catch {
+    // Storage access can be unavailable in restricted browser contexts.
+  }
+}
+
+restoreStoredAuthSession();
 
 async function decodeResponse<T>(response: Response): Promise<T> {
   let body: unknown;
@@ -459,6 +513,7 @@ export async function submitCampBooking(
   request: CampBookingRequest,
   idempotencyKey: string,
 ): Promise<BookingResponse> {
+  await initializeAuthSession();
   if (customerSessionActive()) {
     return adminRequest<BookingResponse>("/appointments/camp", {
       method: "POST",
@@ -537,8 +592,7 @@ export async function login(email: string, password: string): Promise<AuthRespon
     body: JSON.stringify({ email, password }),
   });
   const result = await decodeResponse<AuthResponse>(response);
-  accessToken = result.accessToken;
-  refreshToken = result.refreshToken;
+  persistAuthSession(result);
   return result;
 }
 
@@ -556,13 +610,11 @@ async function refreshAccessToken(): Promise<boolean> {
     })
       .then(async (response) => {
         const result = await decodeResponse<AuthResponse>(response);
-        accessToken = result.accessToken;
-        refreshToken = result.refreshToken;
+        persistAuthSession(result);
         return true;
       })
       .catch(() => {
-        accessToken = null;
-        refreshToken = null;
+        clearAuthSession();
         return false;
       })
       .finally(() => {
@@ -572,7 +624,41 @@ async function refreshAccessToken(): Promise<boolean> {
   return refreshInProgress;
 }
 
+export async function initializeAuthSession(): Promise<boolean> {
+  if (authInitialization) return authInitialization;
+  authInitialization = (async () => {
+    restoreStoredAuthSession();
+    if (isAccessTokenUsable(accessToken)) return true;
+    if (!refreshToken) {
+      clearAuthSession();
+      return false;
+    }
+    return refreshAccessToken();
+  })();
+  try {
+    return await authInitialization;
+  } finally {
+    authInitialization = null;
+  }
+}
+
+export function getAuthenticatedRoles(): string[] {
+  if (!accessToken) return [];
+  try {
+    const parts = accessToken.split(".");
+    if (parts.length !== 3) return [];
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return Array.isArray(payload.roles) ? payload.roles.filter((role: unknown) => typeof role === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function adminRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (!isAccessTokenUsable(accessToken)) {
+    const initialized = await initializeAuthSession();
+    if (!initialized) throw new ApiError(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
+  }
   const send = () => fetchWithReliability(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
@@ -589,8 +675,7 @@ export async function adminRequest<T>(path: string, init: RequestInit = {}): Pro
 
 export async function logout(): Promise<void> {
   const currentRefreshToken = refreshToken;
-  accessToken = null;
-  refreshToken = null;
+  clearAuthSession();
   if (!currentRefreshToken) return;
   const response = await fetchWithReliability(`${API_BASE_URL}/auth/logout`, {
     method: "POST",

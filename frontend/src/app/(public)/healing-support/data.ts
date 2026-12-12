@@ -61,7 +61,7 @@ export const healingSupportCategories: HealingSupportCategory[] = [
     introduction: "Psychological wellbeing includes the emotional patterns that shape how we respond to everyday life. Sessions provide quiet, compassionate support for reflection and relaxation alongside professional care where needed.",
     offering: "The practitioner creates a calm, non-judgmental space, listens to your concerns and offers gentle energy wellness support aligned with your comfort.",
     expectation: "You may feel calmer, lighter or more aware of your emotions. Responses differ, and sessions do not replace counselling or mental health care.",
-    image: "/images/physical-wellbeing.avif",
+    image: "/images/psychological-wellbeing.jpg",
     imageAlt: "Psychological wellbeing support",
     supportTypes: [
       support("Stress & Tension Relief", "A calming session designed to help you pause, soften and release accumulated everyday tension.", ["Work or study pressure", "Feeling constantly on edge", "Difficulty unwinding"]),
@@ -105,7 +105,7 @@ export const healingSupportCategories: HealingSupportCategory[] = [
     introduction: "Relationships shape our sense of belonging and emotional wellbeing. Sessions offer a reflective, compassionate setting to explore patterns and encourage greater understanding without taking sides.",
     offering: "The practitioner listens respectfully, helps you clarify your intentions and offers gentle complementary energy support for connection and emotional steadiness.",
     expectation: "You may leave with a calmer perspective or a clearer intention for communication. Sessions do not provide counselling or replace professional relationship support.",
-    image: "/images/spiritual-wellbeing.avif",
+    image: "/images/relationship-family.jpg",
     imageAlt: "Relationship and family wellbeing support",
     supportTypes: [
       support("Family Harmony", "A supportive session for easing tension and fostering a more peaceful family atmosphere.", ["Family tension", "Unspoken strain", "A desire for more harmony"]),
@@ -127,7 +127,7 @@ export const healingSupportCategories: HealingSupportCategory[] = [
     introduction: "Spiritual wellbeing invites reflection, gratitude and a sense of connection beyond the demands of everyday life. Sessions are inclusive and respect each person’s beliefs, practices and pace.",
     offering: "The practitioner offers quiet, respectful energy wellness support and may incorporate simple breathing or mindfulness guidance when appropriate.",
     expectation: "You may experience calm, stillness or a renewed sense of purpose. Experiences are personal and vary, and no particular spiritual outcome is promised.",
-    image: "/images/relationship-family.avif",
+    image: "/images/spiritual-wellbeing.jpg",
     imageAlt: "Spiritual wellbeing support",
     supportTypes: [
       support("Inner Peace & Harmony", "A quiet session for settling the mind and reconnecting with a sense of inner harmony.", ["Restlessness", "Feeling unsettled", "A desire for calm"]),
