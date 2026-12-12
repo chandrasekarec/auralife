@@ -1,11 +1,11 @@
 .page {
-  --twin-deep: #080b1b;
-  --twin-midnight: #0c1025;
-  --twin-panel: #11162d;
-  --twin-text: #f5f2eb;
-  --twin-muted: #c4c5d3;
-  --twin-line: rgba(232, 224, 199, .16);
-  --twin-gold: #ddc681;
+  --twin-deep: var(--theme-inverse);
+  --twin-midnight: color-mix(in srgb, var(--theme-inverse) 96%, var(--theme-gradient-c));
+  --twin-panel: var(--theme-surface);
+  --twin-text: var(--theme-inverse-text);
+  --twin-muted: var(--theme-inverse-muted);
+  --twin-line: var(--theme-inverse-line);
+  --twin-gold: var(--theme-accent);
   overflow: hidden;
   color: var(--twin-text);
   background: var(--twin-deep);
@@ -16,8 +16,8 @@
   overflow: hidden;
   isolation: isolate;
   background:
-    radial-gradient(ellipse at 70% 42%, rgba(111, 91, 157, .2), transparent 39%),
-    linear-gradient(118deg, #090d20, #11142e 58%, #17162d);
+    radial-gradient(ellipse at 70% 42%, color-mix(in srgb, var(--theme-emphasis) 20%, transparent), transparent 39%),
+    linear-gradient(118deg, var(--theme-gradient-e), var(--theme-gradient-d) 58%, var(--theme-gradient-c));
 }
 
 .hero::before {
@@ -25,10 +25,10 @@
   z-index: -1;
   inset: 0;
   background-image:
-    radial-gradient(1px 1px at 14% 20%, #fff 98%, transparent),
-    radial-gradient(1px 1px at 38% 70%, #e8dcae 98%, transparent),
-    radial-gradient(1px 1px at 77% 18%, #fff 98%, transparent),
-    radial-gradient(1px 1px at 86% 77%, #d4d7ff 98%, transparent);
+    radial-gradient(1px 1px at 14% 20%, var(--theme-inverse-text) 98%, transparent),
+    radial-gradient(1px 1px at 38% 70%, var(--theme-accent) 98%, transparent),
+    radial-gradient(1px 1px at 77% 18%, var(--theme-inverse-text) 98%, transparent),
+    radial-gradient(1px 1px at 86% 77%, var(--theme-emphasis) 98%, transparent);
   background-size: 270px 230px, 360px 330px, 410px 290px, 320px 370px;
   content: "";
   opacity: .46;
@@ -42,7 +42,7 @@
   right: -3%;
   width: min(60vw, 780px);
   aspect-ratio: 1;
-  border: 1px solid rgba(221, 198, 129, .12);
+  border: 1px solid color-mix(in srgb, var(--twin-gold) 12%, transparent);
   border-radius: 50%;
   transform: scaleY(.66) rotate(25deg);
   pointer-events: none;
@@ -52,7 +52,7 @@
 .heroSky::after {
   position: absolute;
   inset: 9%;
-  border: 1px solid rgba(221, 198, 129, .11);
+  border: 1px solid color-mix(in srgb, var(--twin-gold) 11%, transparent);
   border-radius: 50%;
   content: "";
 }
@@ -93,7 +93,7 @@
 
 .hero h1 {
   margin: 0;
-  color: #fbf8f2;
+  color: var(--theme-ink);
   font-size: clamp(48px, 6vw, 76px);
   font-weight: 500;
   letter-spacing: -1.7px;
@@ -104,7 +104,7 @@
 .heroLead {
   max-width: 500px;
   margin: 23px 0 28px;
-  color: #d3d4df;
+  color: var(--theme-text);
   font-size: 15px;
   line-height: 1.85;
 }
@@ -119,10 +119,10 @@
   margin: 0;
   overflow: hidden;
   aspect-ratio: 16 / 9;
-  border: 1px solid rgba(229, 210, 156, .35);
+  border: 1px solid color-mix(in srgb, var(--twin-gold) 35%, transparent);
   border-radius: 24px;
-  background: #10152b;
-  box-shadow: 0 28px 90px rgba(0, 0, 0, .34), 0 0 50px rgba(218, 192, 122, .09);
+  background: var(--twin-panel);
+  box-shadow: 0 28px 90px var(--theme-shadow-strong), 0 0 50px color-mix(in srgb, var(--twin-gold) 9%, transparent);
   isolation: isolate;
 }
 
@@ -142,14 +142,14 @@
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: linear-gradient(90deg, rgba(7, 10, 25, .17), transparent 48%, rgba(11, 12, 31, .12));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--twin-deep) 17%, transparent), transparent 48%, color-mix(in srgb, var(--twin-midnight) 12%, transparent));
   pointer-events: none;
 }
 
 .heroFootnote {
   padding: 14px 20px;
-  border-top: 1px solid rgba(255, 255, 255, .07);
-  color: rgba(221, 221, 232, .72);
+  border-top: 1px solid var(--theme-inverse-line);
+  color: var(--theme-text);
   font-size: 11px;
   line-height: 1.6;
   text-align: center;
@@ -203,7 +203,7 @@
 
 .introduction {
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(73, 78, 140, .15), transparent 55%),
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--theme-emphasis) 15%, transparent), transparent 55%),
     var(--twin-midnight);
 }
 
@@ -211,15 +211,15 @@
   max-width: 760px;
   margin: 26px auto 0;
   padding: 14px 18px;
-  border-left: 2px solid rgba(221, 198, 129, .65);
-  background: rgba(255, 255, 255, .025);
-  color: rgba(211, 212, 225, .82);
+  border-left: 2px solid color-mix(in srgb, var(--twin-gold) 65%, transparent);
+  background: var(--theme-inverse-soft-bg);
+  color: var(--twin-muted);
   font-size: 12px;
   line-height: 1.75;
 }
 
 .energySection {
-  background: #090d20;
+  background: var(--twin-deep);
 }
 
 .energyFeature {
@@ -236,10 +236,10 @@
   margin: 0;
   overflow: hidden;
   aspect-ratio: 16 / 9;
-  border: 1px solid rgba(232, 224, 199, .2);
+  border: 1px solid var(--twin-line);
   border-radius: 20px;
   background: var(--twin-panel);
-  box-shadow: 0 24px 70px rgba(0, 0, 0, .22);
+  box-shadow: 0 24px 70px var(--theme-shadow);
 }
 
 .energyFigure img {
@@ -252,8 +252,8 @@
   bottom: 0;
   left: 0;
   padding: 27px 16px 13px;
-  background: linear-gradient(transparent, rgba(5, 8, 21, .86));
-  color: rgba(247, 244, 236, .86);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--twin-deep) 86%, transparent));
+  color: var(--twin-text);
   font-size: 10px;
   line-height: 1.5;
 }
@@ -284,7 +284,7 @@
   height: 24px;
   border: 1px solid var(--twin-gold);
   border-radius: 50%;
-  box-shadow: 0 0 16px rgba(221, 198, 129, .14);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--twin-gold) 14%, transparent);
 }
 
 .energyMark i:first-child {
@@ -297,8 +297,8 @@
 
 .centersSection {
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(88, 78, 153, .19), transparent 55%),
-    #0d1127;
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--theme-emphasis) 19%, transparent), transparent 55%),
+    var(--twin-midnight);
 }
 
 .centerExplorer {
@@ -309,21 +309,21 @@
 }
 
 .chakraScene {
-  --chakra-page-text: #f5f3ff;
-  --chakra-page-muted: #cbd3e8;
-  --chakra-page-accent: #ead29a;
+  --chakra-page-text: var(--theme-inverse-text);
+  --chakra-page-muted: var(--theme-inverse-muted);
+  --chakra-page-accent: var(--theme-accent);
   position: relative;
   width: 100%;
   max-width: 560px;
   justify-self: center;
   overflow: hidden;
   aspect-ratio: 640 / 760;
-  border: 1px solid rgba(233, 220, 178, .18);
+  border: 1px solid var(--twin-line);
   border-radius: 24px;
   background:
-    radial-gradient(ellipse at 50% 43%, rgba(79, 87, 155, .32), transparent 59%),
-    linear-gradient(145deg, #10152f, #090d20);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, .24), inset 0 0 55px rgba(255, 255, 255, .025);
+    radial-gradient(ellipse at 50% 43%, color-mix(in srgb, var(--theme-emphasis) 32%, transparent), transparent 59%),
+    linear-gradient(145deg, var(--theme-gradient-d), var(--twin-deep));
+  box-shadow: 0 24px 80px var(--theme-shadow), inset 0 0 55px var(--theme-inverse-soft-bg);
 }
 
 .chakraScene :global(.chakra-live-visualization) {
@@ -339,7 +339,7 @@
   padding: clamp(24px, 3.2vw, 36px);
   border: 1px solid var(--twin-line);
   border-radius: 21px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .018));
+  background: linear-gradient(145deg, var(--theme-inverse-soft-bg), color-mix(in srgb, var(--theme-inverse-text) 2%, transparent));
 }
 
 .centerKicker {
@@ -370,7 +370,7 @@
 
 .sanskrit {
   margin: 7px 0 22px;
-  color: #c3bfd5;
+  color: var(--twin-muted);
   font-size: 12px;
 }
 
@@ -395,7 +395,7 @@
 
 .centerDetails dd {
   margin: 0;
-  color: #d5d4df;
+  color: var(--twin-muted);
   font-size: 12px;
   line-height: 1.7;
 }
@@ -403,8 +403,8 @@
 .modelNote {
   margin: 18px 0 0;
   padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, .09);
-  color: rgba(206, 207, 220, .72);
+  border-top: 1px solid var(--theme-inverse-line);
+  color: var(--twin-muted);
   font-size: 11px;
   line-height: 1.7;
 }
@@ -436,8 +436,8 @@
 
 .preparationSection {
   background:
-    radial-gradient(ellipse at 10% 50%, rgba(84, 80, 142, .15), transparent 42%),
-    #090d20;
+    radial-gradient(ellipse at 10% 50%, color-mix(in srgb, var(--theme-emphasis) 15%, transparent), transparent 42%),
+    var(--twin-deep);
 }
 
 .preparationGrid {
@@ -471,7 +471,7 @@
   gap: 12px;
   margin: 21px 0 0;
   padding: 18px 0 0;
-  border-top: 1px solid rgba(255, 255, 255, .09);
+  border-top: 1px solid var(--theme-inverse-line);
   list-style: none;
 }
 
@@ -480,7 +480,7 @@
   grid-template-columns: 9px minmax(0, 1fr);
   gap: 11px;
   align-items: start;
-  color: #d4d4e0;
+  color: var(--twin-muted);
   font-size: 12px;
   line-height: 1.7;
 }
@@ -491,7 +491,7 @@
   margin-top: 6px;
   border-radius: 50%;
   background: var(--twin-gold);
-  box-shadow: 0 0 10px rgba(221, 198, 129, .38);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--twin-gold) 38%, transparent);
 }
 
 .practiceSection {
@@ -517,7 +517,7 @@
   width: 38px;
   height: 38px;
   place-items: center;
-  border: 1px solid rgba(221, 198, 129, .4);
+  border: 1px solid color-mix(in srgb, var(--twin-gold) 40%, transparent);
   border-radius: 50%;
   color: var(--twin-gold);
   font-size: 10px;
@@ -528,7 +528,7 @@
   position: relative;
   width: 1px;
   min-height: 100%;
-  background: linear-gradient(var(--twin-gold), rgba(221, 198, 129, .08));
+  background: linear-gradient(var(--twin-gold), color-mix(in srgb, var(--twin-gold) 8%, transparent));
   opacity: .5;
 }
 
@@ -550,8 +550,8 @@
 .earthSection {
   padding: clamp(58px, 7vw, 86px) 0;
   background:
-    radial-gradient(ellipse at 76% 50%, rgba(80, 73, 137, .2), transparent 43%),
-    #0a0e22;
+    radial-gradient(ellipse at 76% 50%, color-mix(in srgb, var(--theme-emphasis) 20%, transparent), transparent 43%),
+    var(--twin-deep);
 }
 
 .earthGrid {
@@ -574,7 +574,7 @@
 
 .earthFigure {
   aspect-ratio: 16 / 9;
-  border-color: rgba(228, 213, 171, .26);
+  border-color: color-mix(in srgb, var(--twin-gold) 26%, transparent);
 }
 
 .earthFigure img {
@@ -583,8 +583,8 @@
 
 .closingPractice {
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(72, 79, 143, .16), transparent 55%),
-    #0d1127;
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--theme-emphasis) 16%, transparent), transparent 55%),
+    var(--twin-midnight);
 }
 
 .closingGrid {
@@ -597,7 +597,7 @@
   padding: clamp(24px, 3.5vw, 38px);
   border: 1px solid var(--twin-line);
   border-radius: 19px;
-  background: rgba(255, 255, 255, .025);
+  background: var(--theme-inverse-soft-bg);
 }
 
 .closingNumber {
@@ -620,7 +620,7 @@
 }
 
 .faqSection {
-  background: #090d20;
+  background: var(--twin-deep);
 }
 
 .faqList {
@@ -638,7 +638,7 @@
   justify-content: space-between;
   gap: 18px;
   padding: 16px 4px;
-  color: #f2eff0;
+  color: var(--twin-text);
   cursor: pointer;
   font-size: 13px;
   font-weight: 650;
@@ -692,8 +692,8 @@
 
 .disclaimerSection {
   padding: 34px 0;
-  border-block: 1px solid rgba(232, 224, 199, .14);
-  background: linear-gradient(105deg, rgba(221, 198, 129, .065), rgba(255, 255, 255, .018));
+  border-block: 1px solid var(--twin-line);
+  background: linear-gradient(105deg, color-mix(in srgb, var(--twin-gold) 6.5%, transparent), var(--theme-inverse-soft-bg));
 }
 
 .disclaimerInner {
@@ -709,7 +709,7 @@
   width: 34px;
   height: 34px;
   place-items: center;
-  border: 1px solid rgba(221, 198, 129, .55);
+  border: 1px solid color-mix(in srgb, var(--twin-gold) 55%, transparent);
   border-radius: 50%;
   color: var(--twin-gold);
   font-family: Georgia, serif;
@@ -735,8 +735,8 @@
   padding: 68px 0 74px;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 50% 50%, rgba(99, 81, 149, .2), transparent 42%),
-    linear-gradient(120deg, #10132b, #17162e 55%, #0c1025);
+    radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--theme-emphasis) 20%, transparent), transparent 42%),
+    linear-gradient(120deg, var(--theme-inverse), var(--twin-midnight) 55%, var(--theme-inverse));
   text-align: center;
   isolation: isolate;
 }
@@ -773,7 +773,7 @@
 .closingGeometry span {
   position: absolute;
   inset: 8%;
-  border: 1px solid rgba(221, 198, 129, .12);
+  border: 1px solid color-mix(in srgb, var(--twin-gold) 12%, transparent);
   border-radius: 50%;
 }
 

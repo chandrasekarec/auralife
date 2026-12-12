@@ -1,12 +1,12 @@
 .page {
-  --cosmic-deep: #080b1b;
-  --cosmic-midnight: #0c1025;
-  --cosmic-panel: #11162d;
-  --cosmic-panel-soft: rgba(255, 255, 255, .035);
-  --cosmic-text: #f5f2eb;
-  --cosmic-muted: #c1c3d2;
-  --cosmic-line: rgba(232, 224, 199, .16);
-  --cosmic-gold: #ddc681;
+  --cosmic-deep: var(--theme-inverse);
+  --cosmic-midnight: var(--theme-gradient-e);
+  --cosmic-panel: var(--theme-surface);
+  --cosmic-panel-soft: var(--theme-inverse-soft-bg);
+  --cosmic-text: var(--theme-inverse-text);
+  --cosmic-muted: var(--theme-inverse-muted);
+  --cosmic-line: var(--theme-inverse-line);
+  --cosmic-gold: var(--theme-accent);
   overflow: hidden;
   color: var(--cosmic-text);
   background: var(--cosmic-deep);
@@ -20,7 +20,7 @@
   background:
     radial-gradient(ellipse at 76% 44%, rgba(86, 79, 159, .25), transparent 34%),
     radial-gradient(ellipse at 16% 12%, rgba(52, 70, 127, .22), transparent 39%),
-    linear-gradient(118deg, #090d20 0%, #11132e 57%, #17152d 100%);
+    linear-gradient(118deg, var(--theme-gradient-e) 0%, var(--theme-gradient-d) 57%, var(--theme-gradient-c) 100%);
 }
 
 .hero::before,

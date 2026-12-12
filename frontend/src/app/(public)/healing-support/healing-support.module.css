@@ -1,12 +1,12 @@
 .page {
-  --hs-ivory: #f8f5ee;
-  --hs-lavender: #eee8f4;
-  --hs-lavender-deep: #8d789c;
-  --hs-champagne: #c3a86b;
-  --hs-ink: #30283b;
-  --hs-muted: #665f70;
-  --hs-line: rgba(48, 40, 59, .13);
-  --hs-soft: rgba(255, 255, 255, .72);
+  --hs-ivory: var(--theme-bg);
+  --hs-lavender: var(--theme-accent-bg);
+  --hs-lavender-deep: var(--theme-brand);
+  --hs-champagne: var(--theme-accent);
+  --hs-ink: var(--theme-ink);
+  --hs-muted: var(--theme-muted);
+  --hs-line: var(--theme-line);
+  --hs-soft: var(--theme-surface);
   color: var(--hs-ink);
   background: var(--hs-ivory);
 }
@@ -16,8 +16,8 @@
   min-height: 610px;
   overflow: hidden;
   background:
-    radial-gradient(circle at 76% 42%, rgba(195, 168, 107, .24), transparent 26%),
-    linear-gradient(116deg, #f9f6ef 0%, #f4eff6 58%, #eee8f4 100%);
+    radial-gradient(circle at 76% 42%, color-mix(in srgb, var(--theme-accent) 24%, transparent), transparent 26%),
+    linear-gradient(116deg, var(--theme-gradient-e) 0%, var(--theme-gradient-d) 58%, var(--theme-gradient-a) 100%);
 }
 
 .hero::before {
@@ -49,7 +49,7 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 16px;
-  color: #77628a;
+  color: var(--hs-lavender-deep);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 2px;
