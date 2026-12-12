@@ -91,9 +91,63 @@ export type AdminAppointment = {
   scheduledEndAt: string | null;
   timezone: "Asia/Kolkata";
   healerId: string | null;
+  bookingType: "FREE_SAMPLE" | "PAID" | "THURSDAY_CAMP";
+  campDate: string | null;
 };
 
 export type AdminHealer = { id: string; displayName: string; timezone: "Asia/Kolkata" };
+export type AdminBookingSettings = {
+  healerId: string;
+  monthlyBookingFrequency: number;
+};
+export type AdminHealingPlan = {
+  id: string;
+  customerId: string;
+  customerName: string;
+  healerId: string;
+  healerName: string;
+  programId: string;
+  programSlug: string;
+  monthlyFrequency: number;
+  sessionType: "ONLINE" | "DISTANCE" | "IN_PERSON";
+  status: "PENDING_PAYMENT" | "ACTIVE" | "PAUSED" | "CANCELLED";
+  startsOn: string;
+  endsOn: string | null;
+  paymentVerifiedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+export type AdminHealingPlanSession = {
+  id: string;
+  planId: string;
+  appointmentId: string | null;
+  periodMonth: string;
+  slotIndex: number;
+  scheduledStartAt: string | null;
+  scheduledEndAt: string | null;
+  status: "PENDING" | "SCHEDULED" | "COMPLETED" | "CANCELLED" | "RESCHEDULED";
+  createdAt: string;
+  updatedAt: string;
+};
+export type AdminHealingPlanPayment = {
+  id: string;
+  planId: string;
+  amount: number;
+  currency: string;
+  paymentMethod: "CASH" | "BANK_TRANSFER" | "MANUAL" | "OTHER";
+  status: "PENDING" | "PAID" | "FAILED" | "REFUNDED" | "CANCELLED";
+  paymentReference: string;
+  paidAt: string | null;
+  createdAt: string;
+};
+export type AdminDailyAvailability = {
+  healerId: string;
+  availableDate: string;
+  dailyCapacity: number;
+  remainingCapacity: number;
+  timeSlots: string[];
+  active: boolean;
+};
 export type AdminCustomer = { id: string; fullName: string; phoneE164: string; email: string | null; createdAt: string; appointmentCount: number };
 export type AdminSession = { id: string; appointmentId: string; status: string; actualStartAt: string | null; actualEndAt: string | null; durationMinutes: number | null; customerName: string; programSlug: string };
 export type AdminContactMessage = { id: string; senderName: string; senderEmail: string | null; message: string; status: string; createdAt: string };
@@ -146,6 +200,7 @@ export type BookingRequest = {
   wellnessDisclaimerAccepted: true;
   emailNotificationsConsentAccepted: boolean;
   whatsappNotificationsConsentAccepted: boolean;
+  healerId?: string;
 };
 
 export type BookingResponse = {
@@ -155,6 +210,52 @@ export type BookingResponse = {
   message: string;
   programSlug: string;
   requestedStartAt: string;
+  bookingType?: "FREE_SAMPLE" | "PAID" | "THURSDAY_CAMP";
+};
+
+export type CampDateAvailability = {
+  date: string;
+  remainingCapacity: number;
+};
+
+export type HealingCampSettings = {
+  enabled: boolean;
+  bookingAvailable: boolean;
+  startTime: string;
+  endTime: string;
+  timings: string;
+  address: string;
+  mapsDestinationUrl: string;
+  latitude: number;
+  longitude: number;
+  maxParticipants: number;
+  upcomingDates: CampDateAvailability[];
+};
+
+export type CampBookingRequest = {
+  fullName: string;
+  phoneE164: string;
+  email?: string;
+  city?: string;
+  country?: string;
+  campDate: string;
+  privacyConsentAccepted: true;
+  wellnessDisclaimerAccepted: true;
+  emailNotificationsConsentAccepted: boolean;
+  whatsappNotificationsConsentAccepted: boolean;
+};
+
+export type AvailableSlot = {
+  time: string;
+  remainingCapacity: number;
+};
+
+export type AvailableDate = {
+  healerId: string;
+  date: string;
+  capacity: number;
+  remainingCapacity: number;
+  slots: AvailableSlot[];
 };
 
 export type VoiceBookingExtraction = {
@@ -354,6 +455,48 @@ export async function submitBooking(request: BookingRequest, idempotencyKey: str
   return decodeResponse<BookingResponse>(response);
 }
 
+export async function submitCampBooking(
+  request: CampBookingRequest,
+  idempotencyKey: string,
+): Promise<BookingResponse> {
+  if (customerSessionActive()) {
+    return adminRequest<BookingResponse>("/appointments/camp", {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify(request),
+    });
+  }
+  const response = await fetchWithReliability(`${API_BASE_URL}/appointments/camp`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": idempotencyKey,
+    },
+    body: JSON.stringify(request),
+  });
+  return decodeResponse<BookingResponse>(response);
+}
+
+export async function submitCustomerBooking(
+  request: BookingRequest,
+  idempotencyKey: string,
+): Promise<BookingResponse> {
+  return adminRequest<BookingResponse>("/appointments/mine", {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify(request),
+  });
+}
+
+export async function getBookingAvailability(from: string, to: string): Promise<AvailableDate[]> {
+  const query = new URLSearchParams({ from, to });
+  return getJson<AvailableDate[]>(`${API_BASE_URL}/appointments/availability?${query}`);
+}
+
+export async function getHealingCampSettings(): Promise<HealingCampSettings> {
+  return getJson<HealingCampSettings>(`${API_BASE_URL}/public/healing-camp`);
+}
+
 export async function extractVoiceBooking(
   transcript: string,
   locale: "en" | "ta" | "tanglish",
@@ -394,12 +537,13 @@ export async function login(email: string, password: string): Promise<AuthRespon
     body: JSON.stringify({ email, password }),
   });
   const result = await decodeResponse<AuthResponse>(response);
-  if (!result.roles.includes("ADMIN")) {
-    throw new ApiError(403, "ADMIN_ROLE_REQUIRED", "This account does not have administrator access.");
-  }
   accessToken = result.accessToken;
   refreshToken = result.refreshToken;
   return result;
+}
+
+export function customerSessionActive(): boolean {
+  return accessToken !== null;
 }
 
 async function refreshAccessToken(): Promise<boolean> {

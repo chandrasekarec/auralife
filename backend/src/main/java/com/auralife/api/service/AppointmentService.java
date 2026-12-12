@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -28,18 +29,21 @@ import com.auralife.api.dto.AppointmentConfirmationResponse;
 import com.auralife.api.dto.AppointmentStatusUpdateRequest;
 import com.auralife.api.dto.BookingStatusRequest;
 import com.auralife.api.dto.BookingStatusResponse;
+import com.auralife.api.dto.CampBookingRequest;
 import com.auralife.api.dto.GuestAppointmentRequest;
 import com.auralife.api.dto.PageResponse;
 import com.auralife.api.entity.Appointment;
 import com.auralife.api.entity.AppointmentConsent;
 import com.auralife.api.entity.AppointmentStatus;
 import com.auralife.api.entity.AppointmentStatusHistory;
+import com.auralife.api.entity.BookingType;
 import com.auralife.api.entity.Customer;
 import com.auralife.api.entity.CustomerAddress;
 import com.auralife.api.entity.Healer;
 import com.auralife.api.entity.HealerAvailability;
 import com.auralife.api.entity.HealerAvailabilityException;
 import com.auralife.api.entity.Program;
+import com.auralife.api.entity.SessionType;
 import com.auralife.api.entity.TherapySession;
 import com.auralife.api.entity.TherapySessionStatus;
 import com.auralife.api.entity.UserAccount;
@@ -82,6 +86,7 @@ public class AppointmentService {
     private final UserAccountRepository userAccountRepository;
     private final ObjectMapper objectMapper;
     private final NotificationService notificationService;
+    private final BookingAvailabilityService availabilityService;
     private final String privacyPolicyVersion;
     private final String wellnessPolicyVersion;
 
@@ -99,6 +104,7 @@ public class AppointmentService {
         UserAccountRepository userAccountRepository,
         ObjectMapper objectMapper,
         NotificationService notificationService,
+        BookingAvailabilityService availabilityService,
         @Value("${app.policies.privacy-version:}") String privacyPolicyVersion,
         @Value("${app.policies.wellness-version:}") String wellnessPolicyVersion
     ) {
@@ -115,6 +121,7 @@ public class AppointmentService {
         this.userAccountRepository = userAccountRepository;
         this.objectMapper = objectMapper;
         this.notificationService = notificationService;
+        this.availabilityService = availabilityService;
         this.privacyPolicyVersion = privacyPolicyVersion;
         this.wellnessPolicyVersion = wellnessPolicyVersion;
     }
@@ -123,6 +130,63 @@ public class AppointmentService {
     public AppointmentConfirmationResponse requestGuestAppointment(
         GuestAppointmentRequest request,
         String idempotencyKey
+    ) {
+        return requestAppointment(request, idempotencyKey, null, false, null, null);
+    }
+
+    @Transactional
+    public AppointmentConfirmationResponse requestCustomerAppointment(
+        GuestAppointmentRequest request,
+        String idempotencyKey,
+        UUID userId
+    ) {
+        return requestAppointment(request, idempotencyKey, userId, true, null, null);
+    }
+
+    @Transactional
+    public AppointmentConfirmationResponse requestCampAppointment(
+        CampBookingRequest request,
+        String idempotencyKey,
+        UUID userId,
+        LocalTime startTime
+    ) {
+        OffsetDateTime requestedStartAt = request.campDate()
+            .atTime(startTime)
+            .atZone(IndiaTime.ZONE)
+            .toOffsetDateTime();
+        GuestAppointmentRequest appointmentRequest = new GuestAppointmentRequest(
+            request.fullName(),
+            request.phoneE164(),
+            request.email(),
+            request.city(),
+            request.country(),
+            "free-sample",
+            requestedStartAt,
+            IndiaTime.ZONE_ID,
+            SessionType.IN_PERSON,
+            request.privacyConsentAccepted(),
+            request.wellnessDisclaimerAccepted(),
+            request.emailNotificationsConsentAccepted(),
+            request.whatsappNotificationsConsentAccepted(),
+            null
+        );
+        return requestAppointment(
+            appointmentRequest,
+            idempotencyKey,
+            userId,
+            false,
+            BookingType.THURSDAY_CAMP,
+            request.campDate()
+        );
+    }
+
+    private AppointmentConfirmationResponse requestAppointment(
+        GuestAppointmentRequest request,
+        String idempotencyKey,
+        UUID userId,
+        boolean requireAvailability,
+        BookingType forcedBookingType,
+        LocalDate campDate
     ) {
         UUID key;
         try {
@@ -167,12 +231,44 @@ public class AppointmentService {
         }
 
         String email = StringUtils.hasText(request.email()) ? request.email().trim() : null;
-        Customer customer = customerRepository.save(new Customer(
-            null,
-            request.fullName().trim(),
-            request.phoneE164(),
-            email
-        ));
+        Customer customer = userId == null
+            ? customerRepository.findByPhoneE164ForUpdate(request.phoneE164())
+                .orElseGet(() -> customerRepository.save(new Customer(
+                    null,
+                    request.fullName().trim(),
+                    request.phoneE164(),
+                    email
+                )))
+            : customerRepository.findByUserIdForUpdate(userId)
+                .orElseThrow(() -> new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    "CUSTOMER_NOT_FOUND",
+                    "Customer account was not found."
+                ));
+
+        if (campDate != null && appointmentRepository.countCustomerCampBookingsOnDate(
+            customer.getId(),
+            campDate,
+            List.of(AppointmentStatus.REJECTED, AppointmentStatus.CANCELLED)
+        ) > 0) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "CAMP_BOOKING_EXISTS",
+                "A free Thursday Healing Camp booking already exists for this customer and camp date."
+            );
+        }
+
+        OffsetDateTime requestedStartAt = IndiaTime.normalize(request.requestedStartAt());
+        UUID healerId = resolveBookingHealer(request, requestedStartAt, requireAvailability);
+        BookingType bookingType = forcedBookingType != null
+            ? forcedBookingType
+            : customer.getFreeSampleUsedAt() == null
+                ? BookingType.FREE_SAMPLE
+                : BookingType.PAID;
+        if (forcedBookingType == null && bookingType == BookingType.FREE_SAMPLE) {
+            customer.setFreeSampleUsedAt(OffsetDateTime.now(IndiaTime.ZONE));
+            customerRepository.save(customer);
+        }
         if (StringUtils.hasText(request.city()) || StringUtils.hasText(request.country())) {
             addressRepository.save(new CustomerAddress(
                 customer,
@@ -185,12 +281,14 @@ public class AppointmentService {
         Appointment appointment = appointmentRepository.saveAndFlush(new Appointment(
             customer,
             program,
-            IndiaTime.normalize(request.requestedStartAt()),
+            requestedStartAt,
             IndiaTime.ZONE_ID,
             request.sessionType(),
-            "GUEST",
+            userId == null ? "GUEST" : "CUSTOMER_ACCOUNT",
             normalizedKey,
-            fingerprint
+            fingerprint,
+            bookingType,
+            campDate
         ));
         historyRepository.save(new AppointmentStatusHistory(
             appointment,
@@ -214,6 +312,37 @@ public class AppointmentService {
             log.error("Could not queue notifications for booking {}", appointment.getBookingReference(), exception);
         }
         return AppointmentConfirmationResponse.from(appointment);
+    }
+
+    private UUID resolveBookingHealer(
+        GuestAppointmentRequest request,
+        OffsetDateTime requestedStartAt,
+        boolean requireAvailability
+    ) {
+        UUID healerId = request.healerId();
+        if (healerId != null) {
+            if (!availabilityService.validateBookingSlot(healerId, requestedStartAt)) {
+                throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "SLOT_UNAVAILABLE",
+                    "The selected date and time are no longer available."
+                );
+            }
+            return healerId;
+        }
+
+        UUID resolved = availabilityService.resolveHealerForSlot(requestedStartAt);
+        if (resolved != null) return resolved;
+        if (requireAvailability || availabilityService.hasAvailabilityForDate(
+            requestedStartAt.atZoneSameInstant(IndiaTime.ZONE).toLocalDate()
+        )) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "SLOT_UNAVAILABLE",
+                "The selected date and time are no longer available."
+            );
+        }
+        return null;
     }
 
     @Transactional(readOnly = true)
@@ -434,6 +563,7 @@ public class AppointmentService {
             );
             return false;
         }
+
         boolean matchesAvailabilityException = exceptions.stream().anyMatch(exception ->
             exception.isAvailable()
                 && !startAt.isBefore(exception.getStartsAt())
@@ -498,6 +628,41 @@ public class AppointmentService {
             availabilityDetails
         );
         return false;
+    }
+
+    @Transactional
+    public void validateScheduleSlot(
+        UUID healerId,
+        OffsetDateTime startAt,
+        OffsetDateTime endAt,
+        UUID excludedAppointmentId
+    ) {
+        healerRepository.findActiveByIdForUpdate(healerId)
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "ACTIVE_HEALER_NOT_FOUND",
+                "Active healer was not found."
+            ));
+        if (!isWithinAvailability(healerId, startAt, endAt)) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "HEALER_UNAVAILABLE",
+                "The requested time is outside the healer's configured availability."
+            );
+        }
+        if (appointmentRepository.hasScheduleConflict(
+            healerId,
+            excludedAppointmentId,
+            SCHEDULED_STATUSES,
+            startAt,
+            endAt
+        )) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "HEALER_SCHEDULE_CONFLICT",
+                "The healer already has an appointment at that time."
+            );
+        }
     }
 
     private void ensureTherapySession(Appointment appointment) {

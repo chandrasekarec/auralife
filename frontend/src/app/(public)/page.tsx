@@ -3,6 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, HeartPulse, Droplets, Bone, UsersRound, ChartNoAxesCombined, Brain, Sparkles, ShieldCheck } from "lucide-react";
 import { useLanguage } from "../language-provider";
+import EnergyFlow from "../energy-flow";
+import ThursdayHealingCamp from "../thursday-healing-camp";
 import Link from "next/link";
 import {
   getChakras,
@@ -108,7 +110,13 @@ export default function Home() {
 
   return (
     <main>
-      <section className="hero" id="about">
+      <section className="hero energy-flow-host" id="about">
+        <EnergyFlow variant="hero" />
+        <figure
+          className="hero-sanctuary"
+          role="img"
+          aria-label="Serene tropical wellness sanctuary with lush greenery, stones and soft morning sunlight"
+        />
         <div className="container hero-inner">
           <div>
             <div className="eyebrow">{t.rooted}</div>
@@ -119,14 +127,14 @@ export default function Home() {
               <a className="btn btn-outline" href="#packages">{t.explorePrograms}</a>
             </div>
           </div>
-          <div className="chakra-art" aria-label={t.chakraPageCopy}>
-            <div className="chakra-ring"/><div className="chakra-ring"/><div className="chakra-ring"/><div className="chakra-core"><Sparkles size={38}/></div>
-            <span className="floating-dot" style={{top:"14%",right:"19%"}}/><span className="floating-dot" style={{bottom:"18%",left:"17%"}}/>
-          </div>
+          <div className="hero-photo-spacer" aria-hidden="true" />
         </div>
       </section>
 
-      <section className="section" id="packages">
+      <ThursdayHealingCamp />
+
+      <section className="section energy-flow-host" id="packages">
+        <EnergyFlow />
         <div className="container">
           <div className="section-head center">
             <div className="eyebrow">{t.healingPrograms}</div>
@@ -157,7 +165,8 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section conditions" id="conditions">
+      <section className="section conditions energy-flow-host" id="conditions">
+        <EnergyFlow variant="chakra" />
         <div className="container condition-layout">
           <div>
             <div className="eyebrow" style={{color:"var(--theme-inverse-muted)"}}>{t.wholePerson}</div>
@@ -186,7 +195,8 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section home-about-healer" id="healer">
+      <section className="section home-about-healer energy-flow-host" id="healer">
+        <EnergyFlow variant="quiet" />
         <div className="container home-copy-block">
           <div className="eyebrow">{t.about}</div>
           <h2 className="serif">{healers.length ? healers.map((healer) => healer.displayName).join(", ") : t.healerSectionTitle}</h2>
@@ -199,14 +209,16 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section home-process" id="how-it-works">
+      <section className="section home-process energy-flow-host" id="how-it-works">
+        <EnergyFlow variant="quiet" />
         <div className="container">
           <div className="section-head center"><div className="eyebrow">{t.practice}</div><h2 className="serif">{t.howHealingTitle}</h2><p className="muted">{t.howHealingIntro}</p></div>
           <div className="home-step-grid">{t.howHealingSteps.map(([title, copy], index) => <article className="home-step-card" key={title}><span>{index + 1}</span><h3>{title}</h3><p>{copy}</p></article>)}</div>
         </div>
       </section>
 
-      <section className="section home-distance">
+      <section className="section home-distance energy-flow-host">
+        <EnergyFlow variant="distance" />
         <div className="container home-copy-block">
           <div className="eyebrow">{t.onlineSupport}</div>
           <h2 className="serif">{t.distanceTitle}</h2>

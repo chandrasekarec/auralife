@@ -3,6 +3,7 @@ package com.auralife.api.dto;
 import com.auralife.api.entity.Appointment;
 import com.auralife.api.time.IndiaTime;
 import java.time.OffsetDateTime;
+import java.time.LocalDate;
 import java.util.UUID;
 
 public record AdminAppointmentResponse(
@@ -19,7 +20,9 @@ public record AdminAppointmentResponse(
     OffsetDateTime scheduledStartAt,
     OffsetDateTime scheduledEndAt,
     String timezone,
-    UUID healerId
+    UUID healerId,
+    String bookingType,
+    LocalDate campDate
 ) {
     public static AdminAppointmentResponse from(Appointment appointment) {
         return new AdminAppointmentResponse(
@@ -36,7 +39,9 @@ public record AdminAppointmentResponse(
             appointment.getScheduledStartAt() == null ? null : IndiaTime.normalize(appointment.getScheduledStartAt()),
             appointment.getScheduledEndAt() == null ? null : IndiaTime.normalize(appointment.getScheduledEndAt()),
             IndiaTime.ZONE_ID,
-            appointment.getHealerId()
+            appointment.getHealerId(),
+            appointment.getBookingType().name(),
+            appointment.getCampDate()
         );
     }
 }

@@ -1,0 +1,930 @@
+.page {
+  --twin-deep: var(--theme-inverse);
+  --twin-midnight: color-mix(in srgb, var(--theme-inverse) 96%, var(--theme-gradient-c));
+  --twin-panel: var(--theme-surface);
+  --twin-text: var(--theme-inverse-text);
+  --twin-muted: var(--theme-inverse-muted);
+  --twin-line: var(--theme-inverse-line);
+  --twin-gold: var(--theme-accent);
+  overflow: hidden;
+  color: var(--twin-text);
+  background: var(--twin-deep);
+}
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 70% 42%, color-mix(in srgb, var(--theme-emphasis) 20%, transparent), transparent 39%),
+    linear-gradient(118deg, var(--theme-gradient-e), var(--theme-gradient-d) 58%, var(--theme-gradient-c));
+}
+
+.hero::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image:
+    radial-gradient(1px 1px at 14% 20%, var(--theme-inverse-text) 98%, transparent),
+    radial-gradient(1px 1px at 38% 70%, var(--theme-accent) 98%, transparent),
+    radial-gradient(1px 1px at 77% 18%, var(--theme-inverse-text) 98%, transparent),
+    radial-gradient(1px 1px at 86% 77%, var(--theme-emphasis) 98%, transparent);
+  background-size: 270px 230px, 360px 330px, 410px 290px, 320px 370px;
+  content: "";
+  opacity: .46;
+  pointer-events: none;
+}
+
+.heroSky {
+  position: absolute;
+  z-index: -1;
+  top: -25%;
+  right: -3%;
+  width: min(60vw, 780px);
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--twin-gold) 12%, transparent);
+  border-radius: 50%;
+  transform: scaleY(.66) rotate(25deg);
+  pointer-events: none;
+}
+
+.heroSky::before,
+.heroSky::after {
+  position: absolute;
+  inset: 9%;
+  border: 1px solid color-mix(in srgb, var(--twin-gold) 11%, transparent);
+  border-radius: 50%;
+  content: "";
+}
+
+.heroSky::after {
+  inset: 21%;
+  transform: scaleY(1.34) rotate(60deg);
+}
+
+.heroInner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, .88fr) minmax(420px, 1.12fr);
+  gap: clamp(32px, 5vw, 72px);
+  align-items: center;
+  min-height: 640px;
+  padding-block: 54px;
+}
+
+.heroCopy {
+  position: relative;
+  z-index: 1;
+  max-width: 550px;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 16px;
+  color: var(--twin-gold);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.8px;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+.hero h1 {
+  margin: 0;
+  color: var(--theme-ink);
+  font-size: clamp(48px, 6vw, 76px);
+  font-weight: 500;
+  letter-spacing: -1.7px;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+.heroLead {
+  max-width: 500px;
+  margin: 23px 0 28px;
+  color: var(--theme-text);
+  font-size: 15px;
+  line-height: 1.85;
+}
+
+.heroCopy :global(.btn) {
+  min-height: 48px;
+}
+
+.heroFigure {
+  position: relative;
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border: 1px solid color-mix(in srgb, var(--twin-gold) 35%, transparent);
+  border-radius: 24px;
+  background: var(--twin-panel);
+  box-shadow: 0 28px 90px var(--theme-shadow-strong), 0 0 50px color-mix(in srgb, var(--twin-gold) 9%, transparent);
+  isolation: isolate;
+}
+
+.heroImage,
+.energyFigure img,
+.preparationFigure img,
+.earthFigure img {
+  object-fit: cover;
+}
+
+.heroImage {
+  z-index: 0;
+  object-position: center;
+}
+
+.heroImageGlow {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--twin-deep) 17%, transparent), transparent 48%, color-mix(in srgb, var(--twin-midnight) 12%, transparent));
+  pointer-events: none;
+}
+
+.heroFootnote {
+  padding: 14px 20px;
+  border-top: 1px solid var(--theme-inverse-line);
+  color: var(--theme-text);
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.section {
+  padding: clamp(68px, 8vw, 108px) 0;
+}
+
+.narrowContainer {
+  width: min(850px, calc(100% - 40px));
+  margin-inline: auto;
+}
+
+.sectionHeading {
+  max-width: 780px;
+  margin: 0 auto 38px;
+  text-align: center;
+}
+
+.sectionHeading .eyebrow {
+  justify-content: center;
+}
+
+.sectionHeading h2,
+.preparationCopy h2,
+.earthCopy h2,
+.closingPractice h2 {
+  margin: 0 0 14px;
+  color: var(--twin-text);
+  font-size: clamp(32px, 4vw, 46px);
+  font-weight: 500;
+  letter-spacing: -.8px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.sectionHeading > p:last-child {
+  max-width: 740px;
+  margin: 0 auto;
+  color: var(--twin-muted);
+  font-size: 14px;
+  line-height: 1.85;
+}
+
+.introduction,
+.practiceSection,
+.faqSection {
+  scroll-margin-top: 120px;
+}
+
+.introduction {
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--theme-emphasis) 15%, transparent), transparent 55%),
+    var(--twin-midnight);
+}
+
+.traditionNote {
+  max-width: 760px;
+  margin: 26px auto 0;
+  padding: 14px 18px;
+  border-left: 2px solid color-mix(in srgb, var(--twin-gold) 65%, transparent);
+  background: var(--theme-inverse-soft-bg);
+  color: var(--twin-muted);
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+.energySection {
+  background: var(--twin-deep);
+}
+
+.energyFeature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, .75fr);
+  gap: clamp(22px, 4vw, 54px);
+  align-items: center;
+}
+
+.energyFigure,
+.preparationFigure,
+.earthFigure {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--twin-line);
+  border-radius: 20px;
+  background: var(--twin-panel);
+  box-shadow: 0 24px 70px var(--theme-shadow);
+}
+
+.energyFigure img {
+  object-position: center;
+}
+
+.energyFigure figcaption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 27px 16px 13px;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--twin-deep) 86%, transparent));
+  color: var(--twin-text);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.energyCopy {
+  padding: 15px 0;
+}
+
+.energyCopy > p {
+  margin: 20px 0 0;
+  color: var(--twin-muted);
+  font-size: 15px;
+  line-height: 1.9;
+}
+
+.energyMark {
+  position: relative;
+  display: inline-flex;
+  width: 50px;
+  height: 50px;
+  align-items: center;
+  justify-content: center;
+}
+
+.energyMark i {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--twin-gold);
+  border-radius: 50%;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--twin-gold) 14%, transparent);
+}
+
+.energyMark i:first-child {
+  transform: translateX(-8px);
+}
+
+.energyMark i:last-child {
+  transform: translateX(8px);
+}
+
+.centersSection {
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--theme-emphasis) 19%, transparent), transparent 55%),
+    var(--twin-midnight);
+}
+
+.centerExplorer {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(270px, .9fr);
+  gap: clamp(20px, 4vw, 52px);
+  align-items: center;
+}
+
+.chakraScene {
+  --chakra-page-text: var(--theme-inverse-text);
+  --chakra-page-muted: var(--theme-inverse-muted);
+  --chakra-page-accent: var(--theme-accent);
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  justify-self: center;
+  overflow: hidden;
+  aspect-ratio: 640 / 760;
+  border: 1px solid var(--twin-line);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 50% 43%, color-mix(in srgb, var(--theme-emphasis) 32%, transparent), transparent 59%),
+    linear-gradient(145deg, var(--theme-gradient-d), var(--twin-deep));
+  box-shadow: 0 24px 80px var(--theme-shadow), inset 0 0 55px var(--theme-inverse-soft-bg);
+}
+
+.chakraScene :global(.chakra-live-visualization) {
+  position: absolute;
+  inset: 0;
+}
+
+.chakraScene :global(.chakra-view-switch) {
+  z-index: 2;
+}
+
+.centerDetails {
+  padding: clamp(24px, 3.2vw, 36px);
+  border: 1px solid var(--twin-line);
+  border-radius: 21px;
+  background: linear-gradient(145deg, var(--theme-inverse-soft-bg), color-mix(in srgb, var(--theme-inverse-text) 2%, transparent));
+}
+
+.centerKicker {
+  margin: 0 0 16px;
+  color: var(--twin-gold);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1.7px;
+  text-transform: uppercase;
+}
+
+.centerGlow {
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin-bottom: 12px;
+  border-radius: 50%;
+  box-shadow: 0 0 18px 4px currentColor;
+}
+
+.centerDetails h3 {
+  margin: 0;
+  color: var(--twin-text);
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.sanskrit {
+  margin: 7px 0 22px;
+  color: var(--twin-muted);
+  font-size: 12px;
+}
+
+.centerDetails dl {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.centerDetails dl div {
+  display: grid;
+  gap: 5px;
+}
+
+.centerDetails dt {
+  color: var(--twin-gold);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.centerDetails dd {
+  margin: 0;
+  color: var(--twin-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.modelNote {
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--theme-inverse-line);
+  color: var(--twin-muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.chakraLinkWrap {
+  margin: 23px 0 0;
+  text-align: center;
+}
+
+.chakraLinkWrap a,
+.disclaimerInner a,
+.closingLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--twin-gold);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-decoration: none;
+}
+
+.chakraLinkWrap a:hover,
+.disclaimerInner a:hover,
+.closingLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.preparationSection {
+  background:
+    radial-gradient(ellipse at 10% 50%, color-mix(in srgb, var(--theme-emphasis) 15%, transparent), transparent 42%),
+    var(--twin-deep);
+}
+
+.preparationGrid {
+  display: grid;
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
+  gap: clamp(26px, 5vw, 68px);
+  align-items: center;
+}
+
+.preparationFigure {
+  aspect-ratio: 16 / 9;
+}
+
+.preparationFigure img {
+  object-position: center;
+}
+
+.preparationCopy h2 {
+  font-size: clamp(30px, 3.7vw, 42px);
+}
+
+.preparationCopy > p:not(.eyebrow) {
+  margin: 0;
+  color: var(--twin-muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.preparationCopy ul {
+  display: grid;
+  gap: 12px;
+  margin: 21px 0 0;
+  padding: 18px 0 0;
+  border-top: 1px solid var(--theme-inverse-line);
+  list-style: none;
+}
+
+.preparationCopy li {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr);
+  gap: 11px;
+  align-items: start;
+  color: var(--twin-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.preparationCopy li span {
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--twin-gold);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--twin-gold) 38%, transparent);
+}
+
+.practiceSection {
+  background: var(--twin-midnight);
+}
+
+.stepList {
+  max-width: 880px;
+  margin-inline: auto;
+  border-top: 1px solid var(--twin-line);
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 48px 1px minmax(0, 1fr);
+  gap: 20px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--twin-line);
+}
+
+.stepNumber {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--twin-gold) 40%, transparent);
+  border-radius: 50%;
+  color: var(--twin-gold);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.stepConnector {
+  position: relative;
+  width: 1px;
+  min-height: 100%;
+  background: linear-gradient(var(--twin-gold), color-mix(in srgb, var(--twin-gold) 8%, transparent));
+  opacity: .5;
+}
+
+.step h3 {
+  margin: 2px 0 8px;
+  color: var(--twin-text);
+  font-size: 21px;
+  font-weight: 500;
+}
+
+.step p {
+  max-width: 730px;
+  margin: 0;
+  color: var(--twin-muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.earthSection {
+  padding: clamp(58px, 7vw, 86px) 0;
+  background:
+    radial-gradient(ellipse at 76% 50%, color-mix(in srgb, var(--theme-emphasis) 20%, transparent), transparent 43%),
+    var(--twin-deep);
+}
+
+.earthGrid {
+  display: grid;
+  grid-template-columns: minmax(250px, .72fr) minmax(0, 1.28fr);
+  gap: clamp(25px, 5vw, 70px);
+  align-items: center;
+}
+
+.earthCopy h2 {
+  font-size: clamp(30px, 3.7vw, 43px);
+}
+
+.earthCopy > p:last-child {
+  margin: 0;
+  color: var(--twin-muted);
+  font-size: 13px;
+  line-height: 1.85;
+}
+
+.earthFigure {
+  aspect-ratio: 16 / 9;
+  border-color: color-mix(in srgb, var(--twin-gold) 26%, transparent);
+}
+
+.earthFigure img {
+  object-position: center;
+}
+
+.closingPractice {
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--theme-emphasis) 16%, transparent), transparent 55%),
+    var(--twin-midnight);
+}
+
+.closingGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.closingGrid article {
+  padding: clamp(24px, 3.5vw, 38px);
+  border: 1px solid var(--twin-line);
+  border-radius: 19px;
+  background: var(--theme-inverse-soft-bg);
+}
+
+.closingNumber {
+  color: var(--twin-gold);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.3px;
+}
+
+.closingPractice h2 {
+  margin: 18px 0 10px;
+  font-size: 24px;
+}
+
+.closingPractice p {
+  margin: 0;
+  color: var(--twin-muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.faqSection {
+  background: var(--twin-deep);
+}
+
+.faqList {
+  border-top: 1px solid var(--twin-line);
+}
+
+.faqList details {
+  border-bottom: 1px solid var(--twin-line);
+}
+
+.faqList summary {
+  display: flex;
+  min-height: 66px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 4px;
+  color: var(--twin-text);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.6;
+  list-style: none;
+}
+
+.faqList summary::-webkit-details-marker {
+  display: none;
+}
+
+.faqList summary span {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
+.faqList summary span::before,
+.faqList summary span::after {
+  position: absolute;
+  top: 8px;
+  left: 3px;
+  width: 12px;
+  height: 1px;
+  background: var(--twin-gold);
+  content: "";
+  transition: transform .2s ease;
+}
+
+.faqList summary span::after {
+  transform: rotate(90deg);
+}
+
+.faqList details[open] summary span::after {
+  transform: rotate(0);
+}
+
+.faqList details p {
+  max-width: 760px;
+  margin: -2px 36px 21px 4px;
+  color: var(--twin-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.faqList summary:focus-visible {
+  outline: 3px solid var(--twin-gold);
+  outline-offset: 3px;
+}
+
+.disclaimerSection {
+  padding: 34px 0;
+  border-block: 1px solid var(--twin-line);
+  background: linear-gradient(105deg, color-mix(in srgb, var(--twin-gold) 6.5%, transparent), var(--theme-inverse-soft-bg));
+}
+
+.disclaimerInner {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 17px;
+  align-items: start;
+  max-width: 980px;
+}
+
+.disclaimerMark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--twin-gold) 55%, transparent);
+  border-radius: 50%;
+  color: var(--twin-gold);
+  font-family: Georgia, serif;
+  font-size: 17px;
+}
+
+.disclaimerInner h2 {
+  margin: 0 0 8px;
+  color: var(--twin-text);
+  font-size: 21px;
+  font-weight: 500;
+}
+
+.disclaimerInner p {
+  margin: 0 0 11px;
+  color: var(--twin-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.closingSection {
+  position: relative;
+  padding: 68px 0 74px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--theme-emphasis) 20%, transparent), transparent 42%),
+    linear-gradient(120deg, var(--theme-inverse), var(--twin-midnight) 55%, var(--theme-inverse));
+  text-align: center;
+  isolation: isolate;
+}
+
+.closingContent {
+  position: relative;
+  z-index: 1;
+  max-width: 720px;
+}
+
+.closingContent .eyebrow {
+  justify-content: center;
+}
+
+.closingContent > p:not(.eyebrow) {
+  max-width: 590px;
+  margin: 0 auto 21px;
+  color: var(--twin-muted);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.closingGeometry {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: min(70vw, 600px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.closingGeometry span {
+  position: absolute;
+  inset: 8%;
+  border: 1px solid color-mix(in srgb, var(--twin-gold) 12%, transparent);
+  border-radius: 50%;
+}
+
+.closingGeometry span:nth-child(2) {
+  inset: 18%;
+  transform: rotate(60deg) scaleY(.64);
+}
+
+.closingGeometry span:nth-child(3) {
+  inset: 18%;
+  transform: rotate(-60deg) scaleY(.64);
+}
+
+@media (max-width: 920px) {
+  .heroInner {
+    grid-template-columns: minmax(0, .9fr) minmax(330px, 1.1fr);
+    gap: 28px;
+    min-height: 0;
+    padding-block: 56px;
+  }
+
+  .hero h1 {
+    font-size: clamp(42px, 5.5vw, 57px);
+  }
+
+  .centerExplorer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chakraScene {
+    width: min(100%, 500px);
+  }
+
+  .centerDetails {
+    width: min(100%, 700px);
+    justify-self: center;
+  }
+}
+
+@media (max-width: 700px) {
+  .chakraScene :global(.chakra-view-switch) {
+    top: 8px;
+    left: 8px;
+  }
+
+  .chakraScene :global(.chakra-view-switch button) {
+    min-height: 44px;
+    min-width: 44px;
+    padding-inline: 11px;
+  }
+
+  .heroInner {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    padding-block: 44px 30px;
+  }
+
+  .heroCopy {
+    max-width: 650px;
+  }
+
+  .hero h1 {
+    font-size: clamp(40px, 10vw, 54px);
+    letter-spacing: -1px;
+  }
+
+  .heroLead {
+    margin-block: 18px 22px;
+    font-size: 14px;
+  }
+
+  .heroFigure {
+    border-radius: 16px;
+  }
+
+  .heroSky {
+    top: 35%;
+    right: -18%;
+    width: 100vw;
+  }
+
+  .sectionHeading {
+    margin-bottom: 29px;
+  }
+
+  .sectionHeading > p:last-child {
+    font-size: 13px;
+  }
+
+  .energyFeature,
+  .preparationGrid,
+  .earthGrid,
+  .closingGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .energyCopy {
+    padding-top: 0;
+  }
+
+  .earthFigure {
+    grid-row: 1;
+  }
+
+  .step {
+    grid-template-columns: 38px 1px minmax(0, 1fr);
+    gap: 13px;
+    padding-block: 20px;
+  }
+
+  .stepNumber {
+    width: 32px;
+    height: 32px;
+  }
+
+  .step h3 {
+    font-size: 19px;
+  }
+
+  .step p,
+  .closingPractice p {
+    font-size: 12px;
+  }
+
+  .centerDetails {
+    padding: 23px;
+  }
+
+  .faqList summary {
+    min-height: 60px;
+    font-size: 12px;
+  }
+
+  .disclaimerInner {
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 13px;
+  }
+
+  .disclaimerMark {
+    width: 29px;
+    height: 29px;
+  }
+
+  .disclaimerInner h2 {
+    font-size: 19px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faqList summary span::before,
+  .faqList summary span::after {
+    transition: none;
+  }
+}

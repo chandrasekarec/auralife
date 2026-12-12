@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { useLanguage } from "../../../language-provider";
 import { ApiError, getProgram, type ApiProgram } from "../../../../lib/api";
+import EnergyFlow from "../../../energy-flow";
 
 export default function ProgramDetailContent({ slug }: { slug: string }) {
   const { t, language } = useLanguage();
@@ -49,7 +50,8 @@ export default function ProgramDetailContent({ slug }: { slug: string }) {
 
   return (
     <main className="program-page">
-      <header className="program-hero">
+      <header className="program-hero energy-flow-host">
+        <EnergyFlow variant="ambient" />
         <div className="container">
           <Link className="program-back-link" href="/#packages"><ArrowLeft size={15}/>{t.programs}</Link>
           <div className="eyebrow">{t.healingPrograms}</div>

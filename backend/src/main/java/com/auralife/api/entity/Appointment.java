@@ -1,6 +1,7 @@
 package com.auralife.api.entity;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -59,6 +60,13 @@ public class Appointment {
     @Column(name = "request_source", nullable = false, length = 24)
     private String requestSource;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "booking_type", nullable = false, length = 20)
+    private BookingType bookingType = BookingType.PAID;
+
+    @Column(name = "camp_date")
+    private LocalDate campDate;
+
     @Column(name = "idempotency_key", unique = true, length = 80)
     private String idempotencyKey;
 
@@ -86,7 +94,8 @@ public class Appointment {
         SessionType sessionType,
         String requestSource,
         String idempotencyKey,
-        String requestFingerprint
+        String requestFingerprint,
+        BookingType bookingType
     ) {
         this.customer = customer;
         this.program = program;
@@ -96,8 +105,35 @@ public class Appointment {
         this.requestSource = requestSource;
         this.idempotencyKey = idempotencyKey;
         this.requestFingerprint = requestFingerprint;
+        this.bookingType = bookingType;
         this.bookingReference = "AL-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
         this.status = AppointmentStatus.PENDING;
+    }
+
+    public Appointment(
+        Customer customer,
+        Program program,
+        OffsetDateTime requestedStartAt,
+        String timezone,
+        SessionType sessionType,
+        String requestSource,
+        String idempotencyKey,
+        String requestFingerprint,
+        BookingType bookingType,
+        LocalDate campDate
+    ) {
+        this(
+            customer,
+            program,
+            requestedStartAt,
+            timezone,
+            sessionType,
+            requestSource,
+            idempotencyKey,
+            requestFingerprint,
+            bookingType
+        );
+        this.campDate = campDate;
     }
 
     @PrePersist
@@ -130,6 +166,14 @@ public class Appointment {
 
     public String getRequestSource() {
         return requestSource;
+    }
+
+    public BookingType getBookingType() {
+        return bookingType;
+    }
+
+    public LocalDate getCampDate() {
+        return campDate;
     }
 
     public String getTimezone() {

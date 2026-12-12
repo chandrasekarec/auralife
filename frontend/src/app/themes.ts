@@ -21,7 +21,7 @@ export const ALL_THEMES: Theme[] = [
 
 export const NIGHT_THEMES: Theme[] = ["night"];
 
-export const DEFAULT_THEME: Theme = "sage";
+export const DEFAULT_THEME: Theme = "modern-luxury";
 
 export interface ThemeTokens {
   bg: string;
@@ -180,7 +180,7 @@ export const THEMES: ThemeDefinition[] = [
   {
     id: "sage",
     label: "AuraLife Sage",
-    description: "Calming green and cream — the default AuraLife palette",
+    description: "Calming green and cream for a grounded wellness experience",
     dark: false,
     tokens: tokens({}),
   },

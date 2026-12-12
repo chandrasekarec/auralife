@@ -17,19 +17,25 @@ export default function PublicHeader() {
     ? "about"
     : pathname === "/conditions"
       ? "conditions"
-      : pathname === "/chakras"
-        ? "chakras"
-        : pathname.startsWith("/programs/")
-          ? "programs"
-          : pathname === "/book"
-            ? "book"
-            : "";
+      : pathname === "/healing-support" || pathname.startsWith("/healing-support/")
+        ? "healing-support"
+        : pathname === "/chakras"
+          ? "chakras"
+          : pathname === "/meditation-on-twin-hearts"
+            ? "meditation-on-twin-hearts"
+            : pathname.startsWith("/programs/")
+              ? "programs"
+              : pathname === "/book"
+                ? "book"
+                : "";
 
   const links = [
     { key: "about", href: "/about", label: t.navAbout, accessibleName: t.about },
     { key: "programs", href: "/#packages", label: t.navPrograms, accessibleName: t.programs },
     { key: "conditions", href: "/conditions", label: t.navConditions, accessibleName: t.conditions },
+    { key: "healing-support", href: "/healing-support", label: t.navHealingSupport, accessibleName: t.navHealingSupport },
     { key: "chakras", href: "/chakras", label: t.chakras, accessibleName: t.chakras },
+    { key: "meditation-on-twin-hearts", href: "/meditation-on-twin-hearts", label: t.navMeditationTwinHearts, accessibleName: t.navMeditationTwinHearts },
     { key: "faq", href: "/#faq", label: t.navFaq, accessibleName: t.faqTitle },
   ];
 

@@ -52,6 +52,14 @@ export function dateTimeLocalToIndiaIso(value: string): string {
 
 export function bookingTimeToIndiaIso(date: string, time: string): string {
   const match = /^(\d{1,2}):(\d{2}) (AM|PM)$/.exec(time);
+  const twentyFourHour = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+  if (twentyFourHour) {
+    const hour = Number(twentyFourHour[1]);
+    const minute = Number(twentyFourHour[2]);
+    return dateTimeLocalToIndiaIso(
+      `${date}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
+    );
+  }
   if (!match) throw new Error("Choose a valid appointment time.");
   const hour12 = Number(match[1]);
   const minute = Number(match[2]);

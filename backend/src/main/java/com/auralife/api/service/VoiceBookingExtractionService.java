@@ -332,7 +332,7 @@ public class VoiceBookingExtractionService {
                         .anyMatch(normalizedTranscript::contains);
             })
             .max(Comparator.comparingInt(program -> normalizeForMatch(program.title()).length()))
-            .map(PublicProgramResponse::slug)
+            .map(program -> program.slug())
             .orElse(null);
     }
 

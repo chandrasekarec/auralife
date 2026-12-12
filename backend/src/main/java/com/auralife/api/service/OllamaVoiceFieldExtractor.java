@@ -1,7 +1,6 @@
 package com.auralife.api.service;
 
 import com.auralife.api.dto.PublicProgramResponse;
-import com.auralife.api.service.LocalVoiceFieldExtractor.Candidate;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -109,7 +108,7 @@ public class OllamaVoiceFieldExtractor implements LocalVoiceFieldExtractor {
                 .body(request)
                 .retrieve()
                 .body(JsonNode.class);
-            String content = response == null ? "" : response.path("message").path("content").asText("");
+            String content = response == null ? "" : response.path("message").path("content").asString("");
             if (content.isBlank()) {
                 LOGGER.warn("Local Ollama returned no structured voice extraction; using deterministic extraction.");
                 return Optional.empty();
@@ -137,7 +136,7 @@ public class OllamaVoiceFieldExtractor implements LocalVoiceFieldExtractor {
     private static Map<String, Object> schema(List<PublicProgramResponse> programs) {
         List<String> programSlugs = new ArrayList<>();
         programSlugs.add("");
-        programs.stream().map(PublicProgramResponse::slug).forEach(programSlugs::add);
+        programs.stream().map(program -> program.slug()).forEach(programSlugs::add);
         return Map.of(
             "type", "object",
             "properties", Map.ofEntries(

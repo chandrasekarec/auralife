@@ -22,9 +22,9 @@ spring:
       ddl-auto: validate
     properties:
       hibernate:
-        default_schema: auralife
+        "[default_schema]": auralife
         jdbc:
-          time_zone: Asia/Kolkata
+          "[time_zone]": Asia/Kolkata
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -52,13 +52,17 @@ spring:
             enable: ${MAIL_STARTTLS_ENABLE:true}
             required: ${MAIL_STARTTLS_REQUIRED:true}
     from: ${MAIL_FROM:chandrasekarec@gmail.com}
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
 server:
   address: ${SERVER_ADDRESS:0.0.0.0}
   port: ${PORT:${SERVER_PORT:8087}}
-  forward-headers-strategy: framework
-  error:
-    include-message: never
-    include-stacktrace: never
+  request:
+    header:
+      forwarded:
+        strategy: framework
 management:
   endpoints:
     web:

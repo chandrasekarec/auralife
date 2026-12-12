@@ -11,6 +11,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Entity
@@ -32,6 +33,9 @@ public class Customer {
 
     @Column(name = "guest_email", length = 254)
     private String guestEmail;
+
+    @Column(name = "free_sample_used_at")
+    private OffsetDateTime freeSampleUsedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -81,6 +85,10 @@ public class Customer {
         return guestEmail;
     }
 
+    public OffsetDateTime getFreeSampleUsedAt() {
+        return freeSampleUsedAt;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -99,5 +107,9 @@ public class Customer {
 
     public void setGuestEmail(String guestEmail) {
         this.guestEmail = guestEmail;
+    }
+
+    public void setFreeSampleUsedAt(OffsetDateTime freeSampleUsedAt) {
+        this.freeSampleUsedAt = freeSampleUsedAt;
     }
 }

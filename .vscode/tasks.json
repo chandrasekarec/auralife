@@ -1,0 +1,58 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "AuraLife Spring Boot",
+			"type": "shell",
+			"command": "backend\\mvnw.cmd",
+			"args": [
+				"-f",
+				"backend\\pom.xml",
+				"spring-boot:run",
+				"-Dspring-boot.run.profiles=test"
+			],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "AuraLife Spring Boot (test profile)",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"set SPRING_PROFILES_ACTIVE=test&& backend\\mvnw.cmd -f backend\\pom.xml spring-boot:run"
+			],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "AuraLife Spring Boot (local profile)",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"cd /d backend && set SPRING_PROFILES_ACTIVE=local&& set PORT=8088&& mvnw.cmd spring-boot:run"
+			],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "AuraLife Spring Boot (local profile 8087)",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"cd /d backend && set SPRING_PROFILES_ACTIVE=local&& set PORT=8087&& mvnw.cmd spring-boot:run"
+			],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		}
+	]
+}

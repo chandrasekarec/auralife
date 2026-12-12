@@ -37,6 +37,7 @@ export default function GlobalFooter() {
             <Link href="/">{t.footerHome}</Link>
             <Link href="/about">{t.about}</Link>
             <Link href="/conditions">{t.conditions}</Link>
+            <Link href="/healing-support">{t.navHealingSupport}</Link>
             <Link href="/chakras">{t.chakras}</Link>
             <Link href="/book">{t.bookHealing}</Link>
           </nav>
@@ -68,7 +69,12 @@ export default function GlobalFooter() {
               {contact.phone && <p>{t.footerPhone}: <a href={`tel:${contact.phone.replace(/\s/g, "")}`}>{contact.phone}</a></p>}
               {contact.email && <p>{t.footerEmail}: <a href={`mailto:${contact.email}`}>{contact.email}</a></p>}
               {contact.address && <p>{t.footerAddress}: {contact.address}</p>}
-              {contact.whatsappUrl && <a href={contact.whatsappUrl} target="_blank" rel="noreferrer">{t.footerWhatsApp}</a>}
+              {contact.whatsappUrl && contact.phone && (
+                <p>
+                  {t.footerWhatsApp}:{" "}
+                  <a href={contact.whatsappUrl} target="_blank" rel="noreferrer">{contact.phone}</a>
+                </p>
+              )}
               {hasSocialLinks && <>
                 <h3>{t.footerSocial}</h3>
                 {socialLinks.map((item) => <a key={item.label} href={item.url} target="_blank" rel="noreferrer">{item.label}</a>)}

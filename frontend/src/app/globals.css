@@ -1,71 +1,71 @@
 @import "tailwindcss";
 
 /* AuraLife multi-theme design tokens.
-   Default theme = "sage" (AuraLife Sage), which preserves the existing design exactly.
+   Default theme = "modern-luxury" (Modern Luxury).
    The early bootstrap and ThemeProvider apply the selected TypeScript token set. */
 :root {
-  --theme-bg:#fbfaf6;
+  --theme-bg:#f4f7f9;
   --theme-surface:#ffffff;
-  --theme-surface-2:#f3f5ef;
-  --theme-ink:#17352f;
-  --theme-text:#3d5149;
-  --theme-muted:#63736b;
-  --theme-muted-2:#63736a;
-  --theme-line:#dde5df;
-  --theme-line-2:#e6ebe7;
-  --theme-brand:#315f50;
-  --theme-brand-hover:#285245;
+  --theme-surface-2:#e8eef1;
+  --theme-ink:#0f2b46;
+  --theme-text:#24415c;
+  --theme-muted:#566e7f;
+  --theme-muted-2:#576e7e;
+  --theme-line:#d3dde5;
+  --theme-line-2:#e3e9ec;
+  --theme-brand:#0e5a73;
+  --theme-brand-hover:#0b4960;
   --theme-brand-text:#ffffff;
-  --theme-brand-sub:#63746b;
-  --theme-brand-shadow:rgba(49,95,80,.16);
+  --theme-brand-sub:#2b6979;
+  --theme-brand-shadow:rgba(14,90,115,.16);
   --theme-accent:#c4a45c;
-  --theme-accent-text:#3e2f0b;
-  --theme-accent-bg:#f4f0e3;
-  --theme-eyebrow:#587568;
-  --theme-emphasis:#698d76;
-  --theme-mark-bg:#dce7df;
-  --theme-mark-color:#4d6956;
-  --theme-inverse:#17352f;
-  --theme-inverse-text:#ffffff;
-  --theme-inverse-muted:#c1d0c7;
+  --theme-accent-text:#4d3a0b;
+  --theme-accent-bg:#f4ead6;
+  --theme-eyebrow:#215b6d;
+  --theme-emphasis:#39758b;
+  --theme-mark-bg:#d8e6f0;
+  --theme-mark-color:#28627b;
+  --theme-inverse:#12334d;
+  --theme-inverse-text:#e8f2f8;
+  --theme-inverse-muted:#a9c2d0;
   --theme-inverse-soft-bg:rgba(255,255,255,.06);
-  --theme-inverse-line:rgba(255,255,255,.16);
-  --theme-shadow:rgba(23,53,47,.12);
-  --theme-shadow-soft:rgba(23,53,47,.04);
-  --theme-shadow-strong:rgba(23,53,47,.18);
-  --theme-focus:#c4a45c;
-  --theme-focus-border:#73917e;
-  --theme-focus-ring:#edf3ef;
-  --theme-nav-bg:rgba(251,250,246,.96);
-  --theme-nav-border:rgba(23,53,47,.08);
-  --theme-footer-bg:#10271f;
-  --theme-footer-text:#dce7e1;
-  --theme-footer-muted:#91a69b;
+  --theme-inverse-line:rgba(255,255,255,.14);
+  --theme-shadow:rgba(15,43,70,.12);
+  --theme-shadow-soft:rgba(15,43,70,.04);
+  --theme-shadow-strong:rgba(15,43,70,.18);
+  --theme-focus:#2aa7c2;
+  --theme-focus-border:#4d8aa6;
+  --theme-focus-ring:#e3e9ec;
+  --theme-nav-bg:rgba(244,247,249,.94);
+  --theme-nav-border:rgba(15,43,70,.08);
+  --theme-footer-bg:#12233a;
+  --theme-footer-text:#d8e6f0;
+  --theme-footer-muted:#7fa3b4;
   --theme-input-bg:#ffffff;
-  --theme-input-border:#dfe6e1;
-  --theme-input-text:#344d40;
-  --theme-input-placeholder:#687a70;
-  --theme-chip-bg:#edf3ef;
-  --theme-chip-text:#4d6c58;
-  --theme-soft-bg:#edf3ef;
-  --theme-soft-text:#4d7658;
-  --theme-link:#54735f;
-  --theme-ok-bg:#f1f5ef;
-  --theme-ok-text:#4e7058;
-  --theme-warn-bg:#f7f4e9;
+  --theme-input-border:#d3dde5;
+  --theme-input-text:#1e3a55;
+  --theme-input-placeholder:#5f788a;
+  --theme-chip-bg:#e3e9ec;
+  --theme-chip-text:#42627c;
+  --theme-soft-bg:#e8eef1;
+  --theme-soft-text:#2a6f82;
+  --theme-link:#0e5a73;
+  --theme-ok-bg:#e3f0f7;
+  --theme-ok-text:#17657a;
+  --theme-warn-bg:#f4eede;
   --theme-warn-text:#755b28;
   --theme-error-text:#a54343;
-  --theme-gradient-a:#f7f5ed;
-  --theme-gradient-b:#e8eee7;
-  --theme-gradient-c:#dce7df;
-  --theme-gradient-d:#edf2eb;
-  --theme-gradient-e:#f8f6ee;
-  --theme-core-from:#9fb5a5;
-  --theme-core-to:#e0d0a5;
-  --theme-preview-1:#315f50;
+  --theme-gradient-a:#e8f2f8;
+  --theme-gradient-b:#dceaf1;
+  --theme-gradient-c:#d3dde5;
+  --theme-gradient-d:#e8eef1;
+  --theme-gradient-e:#f4f7f9;
+  --theme-core-from:#4d8aa6;
+  --theme-core-to:#d8e6f0;
+  --theme-preview-1:#0e5a73;
   --theme-preview-2:#c4a45c;
-  --theme-preview-3:#587568;
-  --theme-preview-4:#17352f;
+  --theme-preview-3:#0f2b46;
+  --theme-preview-4:#d3dde5;
 }
 * { box-sizing:border-box; }
 html { scroll-behavior:smooth; }
@@ -118,8 +118,11 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .btn { border:0; border-radius:999px; padding:13px 20px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
 .btn-primary { background:var(--theme-brand); color:var(--theme-brand-text); box-shadow:0 8px 24px var(--theme-brand-shadow); }
 .btn-outline { background:var(--theme-surface); color:var(--theme-brand); border:1px solid var(--theme-line); }
-.hero { min-height:650px; display:flex; align-items:center; position:relative; overflow:hidden; background:linear-gradient(90deg,var(--theme-gradient-a) 0%,var(--theme-gradient-a) 58%,var(--theme-gradient-b) 58%,var(--theme-gradient-c) 100%); }
-.hero-inner { display:grid; grid-template-columns:56% 44%; align-items:center; }
+.hero { min-height:650px; display:flex; align-items:center; position:relative; overflow:hidden; background:var(--theme-gradient-a); }
+.hero-inner { display:grid; grid-template-columns:56% 44%; align-items:center; position:relative; z-index:2; }
+.hero-sanctuary { position:absolute !important; inset:0 0 0 auto; width:52%; margin:0; overflow:hidden; background-image:url("/images/home-sanctuary.avif"); background-position:center; background-size:cover; background-repeat:no-repeat; }
+.hero-sanctuary::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,var(--theme-gradient-a) 0%,color-mix(in srgb,var(--theme-gradient-a) 72%,transparent) 16%,transparent 46%); }
+.hero-photo-spacer { min-height:510px; }
 .eyebrow { color:var(--theme-eyebrow); font-size:12px; font-weight:800; letter-spacing:2.3px; text-transform:uppercase; }
 .hero h1 { max-width:680px; margin:18px 0 20px; font-size:68px; line-height:1.02; letter-spacing:-3px; }
 .hero h1 em { color:var(--theme-emphasis); font-style:italic; }
@@ -136,6 +139,29 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .section-head.center { text-align:center;margin-inline:auto; }
 .section h2 { margin:12px 0 14px;font-size:43px;line-height:1.12;letter-spacing:-1.5px;color:var(--theme-ink); }
 .muted { color:var(--theme-muted);line-height:1.75; }
+.healing-camp-section { padding:68px 0; background:var(--theme-surface-2); }
+.healing-camp-card { display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:42px; align-items:center; padding:34px; border:1px solid var(--theme-line); border-radius:24px; background:var(--theme-surface); box-shadow:0 18px 55px var(--theme-shadow-soft); }
+.healing-camp-copy h2 { margin:10px 0 12px; font-size:42px; }
+.healing-camp-copy > p { max-width:720px; margin:0; color:var(--theme-muted); line-height:1.75; }
+.healing-camp-eyebrow { display:flex; align-items:center; gap:7px; color:var(--theme-eyebrow); font-size:12px; font-weight:800; letter-spacing:1.8px; text-transform:uppercase; }
+.healing-camp-facts { display:flex; flex-wrap:wrap; gap:10px; margin:22px 0; }
+.healing-camp-facts span { display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:999px; background:var(--theme-chip-bg); color:var(--theme-chip-text); font-size:12px; }
+.healing-camp-facts .healing-camp-free { background:var(--theme-accent); color:var(--theme-inverse-text); }
+.healing-camp-address { display:flex; gap:11px; align-items:flex-start; padding-top:17px; border-top:1px solid var(--theme-line-2); color:var(--theme-brand); }
+.healing-camp-address div { display:grid; gap:4px; }
+.healing-camp-address small,.healing-camp-location small { color:var(--theme-muted-2); font-size:11px; }
+.healing-camp-address a { color:var(--theme-ink); font-weight:700; line-height:1.55; text-decoration:none; }
+.healing-camp-address a:hover { text-decoration:underline; }
+.healing-camp-location { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-top:18px; padding:15px; border-radius:14px; background:var(--theme-bg); }
+.healing-camp-location div { display:grid; gap:4px; }
+.healing-camp-location strong { color:var(--theme-ink); font-size:17px; }
+.healing-camp-location-button { display:flex; align-items:center; gap:7px; border:1px solid var(--theme-line); border-radius:999px; padding:9px 12px; background:var(--theme-surface); color:var(--theme-brand); font-weight:700; cursor:pointer; }
+.healing-camp-location-button:disabled { opacity:.65; cursor:wait; }
+.healing-camp-location-note { margin:10px 0 0; color:var(--theme-muted); font-size:12px; }
+.healing-camp-actions { display:grid; gap:14px; padding:26px; border-radius:18px; background:var(--theme-inverse); color:var(--theme-inverse-text); }
+.healing-camp-actions p { margin:0; color:var(--theme-inverse-muted); line-height:1.65; font-size:13px; }
+.healing-camp-free-badge { width:max-content; padding:7px 12px; border-radius:999px; background:var(--theme-accent); color:var(--theme-inverse-text); font-size:12px; font-weight:900; letter-spacing:1.2px; }
+.healing-camp-actions .btn { width:100%; justify-content:center; }
 .package-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:16px; }
 .package-card { background:var(--theme-surface);border:1px solid var(--theme-line);border-radius:18px;padding:24px;min-height:250px;display:flex;flex-direction:column;box-shadow:0 12px 40px var(--theme-shadow-soft);transition:.25s; }
 .package-card:hover { transform:translateY(-5px);box-shadow:0 20px 45px var(--theme-shadow); }
@@ -160,10 +186,10 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .quote p { line-height:1.7;color:var(--theme-muted); }
 .quote-meta { font-size:12px;color:var(--theme-muted-2); }
 @media(max-width:900px) {
-  .nav-links a:not(.btn){display:none}.hero{background:linear-gradient(160deg,var(--theme-gradient-a) 0%,var(--theme-gradient-a) 70%,var(--theme-gradient-c) 70%)}.hero-inner{grid-template-columns:1fr;padding:50px 0 20px}.hero h1{font-size:48px}.chakra-art{height:360px}.chakra-ring{width:280px;height:280px}.chakra-ring:nth-child(2){width:220px;height:220px}.package-grid{grid-template-columns:1fr 1fr}.condition-layout{grid-template-columns:1fr}.testimonial-strip{grid-template-columns:1fr}
+  .nav-links a:not(.btn){display:none}.hero{background:var(--theme-gradient-a)}.hero-inner{grid-template-columns:1fr;padding:50px 0 20px}.hero h1{font-size:48px}.hero-sanctuary{width:100%;height:360px;top:auto;bottom:0}.hero-sanctuary::after{background:linear-gradient(180deg,var(--theme-gradient-a) 0%,color-mix(in srgb,var(--theme-gradient-a) 78%,transparent) 25%,transparent 60%)}.hero-photo-spacer{min-height:360px}.package-grid{grid-template-columns:1fr 1fr}.condition-layout{grid-template-columns:1fr}.testimonial-strip{grid-template-columns:1fr}.healing-camp-card{grid-template-columns:1fr}
 }
 @media(max-width:600px) {
-  .container{width:min(100% - 28px,1180px)}.topbar-inner{justify-content:center}.topbar .private-note{display:none}.nav{height:68px}.nav-links .nav-admin{display:none}.brand-name{font-size:17px}.hero h1{font-size:39px;letter-spacing:-2px}.hero-copy{font-size:15px}.hero-actions{flex-direction:column}.hero-actions .btn{width:100%}.section{padding:64px 0}.section h2{font-size:34px}.package-grid{grid-template-columns:1fr}.chakra-map{grid-template-columns:repeat(2,1fr)}
+  .container{width:min(100% - 28px,1180px)}.topbar-inner{justify-content:center}.topbar .private-note{display:none}.nav{height:68px}.nav-links .nav-admin{display:none}.brand-name{font-size:17px}.hero h1{font-size:39px;letter-spacing:-2px}.hero-copy{font-size:15px}.hero-actions{flex-direction:column}.hero-actions .btn{width:100%}.hero-sanctuary{height:228px}.hero-photo-spacer{min-height:228px}.section{padding:64px 0}.section h2{font-size:34px}.package-grid{grid-template-columns:1fr}.chakra-map{grid-template-columns:repeat(2,1fr)}.healing-camp-card{padding:22px;gap:24px}.healing-camp-copy h2{font-size:34px}.healing-camp-location{align-items:flex-start;flex-direction:column}.healing-camp-actions{padding:20px}
 }
 
 .portal{min-height:100vh;background:var(--theme-bg)}.portal-nav{height:76px;padding:0 5%;display:flex;align-items:center;justify-content:space-between;background:var(--theme-bg);border-bottom:1px solid var(--theme-line-2)}.back-link{display:flex;align-items:center;gap:7px;color:var(--theme-muted);text-decoration:none;font-size:13px}.booking-layout{display:grid;grid-template-columns:30% 70%;max-width:1180px;margin:32px auto 70px}.booking-aside{background:var(--theme-inverse);color:var(--theme-inverse-text);padding:48px 42px;border-radius:18px 0 0 18px}.booking-aside h1{font-size:42px;line-height:1.1;margin:16px 0}.booking-aside p{color:var(--theme-inverse-muted);line-height:1.75;font-size:14px}.aside-step{display:flex;align-items:center;gap:12px;margin-top:18px;color:var(--theme-inverse-muted);font-size:13px}.aside-step b{width:28px;height:28px;border-radius:50%;background:var(--theme-inverse-soft-bg);display:grid;place-items:center}.booking-form{background:var(--theme-surface);padding:38px 48px;border-radius:0 18px 18px 0}.form-heading{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--theme-line-2);padding-bottom:24px}.form-heading h2{margin:7px 0 0;text-transform:capitalize}.sample-toggle{display:flex;flex-direction:column;font-size:11px;color:var(--theme-muted)}.sample-toggle select{margin-top:6px;border:1px solid var(--theme-line-2);border-radius:8px;padding:9px;background:var(--theme-surface)}.form-section{border-bottom:1px solid var(--theme-line-2);padding:25px 0}.form-section h3{margin:0 0 16px;font-size:15px}.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field-grid label{display:flex;flex-direction:column;gap:7px;font-size:12px;color:var(--theme-text)}.field-grid input,.field-grid select,.booking-form textarea{width:100%;border:1px solid var(--theme-input-border);border-radius:9px;padding:12px;background:var(--theme-input-bg);color:var(--theme-input-text);outline:none}.field-grid input:focus,.field-grid select:focus,.booking-form textarea:focus{border-color:var(--theme-focus-border);box-shadow:0 0 0 3px var(--theme-focus-ring)}.booking-form textarea{resize:vertical}.condition-picks{display:flex;flex-wrap:wrap;gap:8px}.condition-picks button{border:1px solid var(--theme-line);background:var(--theme-surface);color:var(--theme-muted);border-radius:999px;padding:9px 12px;font-size:12px;cursor:pointer}.condition-picks button.selected{background:var(--theme-surface-2);border-color:var(--theme-focus-border);color:var(--theme-brand)}.form-copy{font-size:12px;color:var(--theme-muted);margin:-8px 0 12px}.voice-row{display:flex;align-items:center;gap:10px;margin:15px 0 9px;font-size:11px;color:var(--theme-muted-2)}.mic{border:0;border-radius:999px;padding:9px 12px;background:var(--theme-chip-bg);color:var(--theme-brand);display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12px}.mic.listening{background:var(--theme-line-2)}.upload-box{margin:22px 0;min-height:92px;border:1px dashed var(--theme-line-2);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--theme-muted);cursor:pointer}.upload-box strong{color:var(--theme-text);margin:5px 0 2px}.upload-box span{font-size:11px}.upload-box input{display:none}.submit-btn{width:100%}.portal-success{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px}.portal-success h1{font-size:44px;margin:18px 0 8px}.portal-success p{color:var(--theme-muted);margin-bottom:24px}
@@ -185,6 +211,10 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .booking-progress li small { font-size:10px; line-height:1.3; }
 .booking-progress li.current small { color:var(--theme-brand); font-weight:750; }
 .booking-wizard-form { padding:clamp(20px,4vw,36px); border:1px solid var(--theme-line-2); border-radius:16px; background:var(--theme-surface); box-shadow:0 10px 32px var(--theme-shadow-soft); }
+.camp-booking-form { display:grid; gap:28px; }
+.camp-booking-details { display:flex; flex-wrap:wrap; gap:10px; padding-bottom:22px; border-bottom:1px solid var(--theme-line-2); }
+.camp-booking-details span,.camp-booking-details a { display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:999px; background:var(--theme-chip-bg); color:var(--theme-chip-text); font-size:12px; text-decoration:none; }
+.camp-booking-details a { background:var(--theme-surface-2); color:var(--theme-brand); }
 .booking-step-panel { min-width:0; margin:0; padding:0; border:0; }
 .booking-step-panel[hidden] { display:none !important; }
 .booking-step-panel legend { width:100%; margin-bottom:12px; color:var(--theme-ink); font-family:var(--font-playfair),Georgia,serif; font-size:24px; font-weight:700; }
@@ -201,10 +231,172 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .booking-program-option strong { color:var(--theme-text); font-size:12px; }
 .booking-program-option small,.booking-fields-grid label small,.booking-step-panel label small { color:var(--theme-muted-2); font-size:10px; font-weight:400; }
 .booking-fields-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:19px; }
+.booking-preferred-time-fields { display:block; }
+.booking-format-field { max-width:420px; }
+.booking-format-label { display:block; }
 .booking-fields-grid label,.booking-step-panel > label { display:flex; flex-direction:column; gap:7px; color:var(--theme-text); font-size:12px; font-weight:650; }
 .booking-fields-grid input,.booking-fields-grid select,.booking-step-panel textarea,.booking-upload input { width:100%; min-height:41px; padding:10px 11px; border:1px solid var(--theme-input-border); border-radius:8px; background:var(--theme-input-bg); color:var(--theme-input-text); outline:none; }
 .booking-fields-grid input:focus,.booking-fields-grid select:focus,.booking-step-panel textarea:focus,.booking-upload input:focus { border-color:var(--theme-focus-border); box-shadow:0 0 0 3px var(--theme-focus-ring); }
 .booking-fields-grid input:invalid:not(:placeholder-shown) { border-color:var(--theme-error-text); }
+.booking-date-time-layout {
+  --booking-ivory:var(--theme-bg);
+  --booking-lavender:var(--theme-accent-bg);
+  --booking-lavender-deep:var(--theme-brand);
+  --booking-champagne:var(--theme-accent);
+  position:relative;
+  display:grid;
+  grid-template-columns:1fr;
+  gap:14px;
+  margin-top:20px;
+  padding:24px;
+  border:1px solid var(--theme-line);
+  border-radius:18px;
+  background:var(--theme-surface-2);
+  box-shadow:0 14px 34px var(--theme-shadow-soft);
+}
+.booking-date-time-layout::before {
+  content:"";
+  position:absolute;
+  top:0;
+  left:28px;
+  right:28px;
+  height:3px;
+  border-radius:0 0 999px 999px;
+  background:var(--booking-champagne);
+}
+.booking-date-column,.booking-time-column {
+  min-width:0;
+  padding:16px;
+  border:1px solid var(--theme-line-2);
+  border-radius:14px;
+  background:var(--theme-surface);
+  box-shadow:0 5px 16px var(--theme-shadow-soft);
+}
+.booking-date-column { position:relative; }
+.booking-selection-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.booking-selection-heading > div { display:flex; flex-direction:column; gap:4px; }
+.booking-selection-heading > div > span { color:var(--theme-ink); font-size:13px; font-weight:750; }
+.booking-selection-heading small { color:var(--theme-muted); font-size:11px; line-height:1.4; }
+.booking-calendar-button {
+  min-height:38px;
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:0 12px;
+  border:1px solid var(--theme-accent);
+  border-radius:999px;
+  background:var(--theme-accent-bg);
+  color:var(--theme-accent-text);
+  cursor:pointer;
+  font-size:11px;
+  font-weight:750;
+}
+.booking-date-card-grid {
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:8px;
+  padding:2px;
+}
+.booking-date-card {
+  min-width:0;
+  min-height:91px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  padding:9px 5px;
+  border:1px solid var(--theme-line);
+  border-radius:14px;
+  background:var(--theme-surface);
+  color:var(--theme-text);
+  cursor:pointer;
+  box-shadow:0 3px 10px var(--theme-shadow-soft);
+}
+.booking-date-card:hover { border-color:var(--theme-focus-border); background:var(--theme-soft-bg); }
+.booking-date-card.selected { border-color:var(--booking-lavender-deep); background:var(--booking-lavender); color:var(--theme-ink); box-shadow:0 5px 14px var(--theme-shadow); }
+.booking-date-card span { font-size:9px; font-weight:750; letter-spacing:.8px; }
+.booking-date-card strong { font-family:var(--font-playfair),Georgia,serif; font-size:25px; line-height:1; }
+.booking-date-card small { font-size:9px; font-weight:700; letter-spacing:.5px; }
+.booking-calendar-overlay {
+  position:fixed;
+  inset:0;
+  z-index:1000;
+  display:grid;
+  place-items:center;
+  padding:16px;
+  background:color-mix(in srgb,var(--theme-ink) 48%,transparent);
+}
+.booking-calendar-popup {
+  position:relative;
+  width:min(360px,100%);
+  max-height:calc(100vh - 32px);
+  overflow-y:auto;
+  padding:16px;
+  border:1px solid var(--theme-line);
+  border-radius:16px;
+  background:var(--theme-surface);
+  box-shadow:0 16px 40px var(--theme-shadow);
+}
+.booking-calendar-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; }
+.booking-calendar-head strong { color:var(--theme-ink); font-family:var(--font-playfair),Georgia,serif; font-size:16px; }
+.booking-calendar-head button { width:34px; height:34px; display:grid; place-items:center; border:1px solid var(--theme-line-2); border-radius:50%; background:var(--theme-bg); color:var(--theme-text); cursor:pointer; }
+.booking-calendar-head button:last-child { margin-left:4px; }
+.booking-calendar-weekdays,.booking-calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+.booking-calendar-weekdays { margin-bottom:6px; }
+.booking-calendar-weekdays span { text-align:center; color:var(--theme-muted); font-size:9px; font-weight:750; }
+.booking-calendar-grid button {
+  aspect-ratio:1;
+  min-width:0;
+  border:1px solid transparent;
+  border-radius:9px;
+  background:var(--theme-bg);
+  color:var(--theme-ink);
+  cursor:pointer;
+  font-size:11px;
+  font-weight:650;
+}
+.booking-calendar-grid button:hover:not(:disabled) { border-color:var(--theme-focus-border); background:var(--theme-soft-bg); }
+.booking-calendar-grid button.selected { border-color:var(--booking-lavender-deep); background:var(--booking-lavender-deep); color:var(--theme-brand-text); }
+.booking-calendar-grid button:disabled { background:var(--theme-surface-2); color:var(--theme-muted); cursor:not-allowed; }
+.booking-calendar-help { margin:14px 0 0; color:var(--theme-muted); font-size:10px; line-height:1.5; text-align:center; }
+.booking-timezone { display:inline-flex; align-items:center; gap:5px; color:var(--theme-text); font-size:10px; font-weight:700; white-space:nowrap; }
+.booking-time-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-bottom:12px; }
+.booking-time-tabs button {
+  min-width:0;
+  min-height:52px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  padding:7px 5px;
+  border:1px solid var(--theme-line);
+  border-radius:11px;
+  background:var(--theme-bg);
+  color:var(--theme-text);
+  cursor:pointer;
+  font-size:11px;
+  font-weight:750;
+}
+.booking-time-tabs button small { color:var(--theme-muted); font-size:8px; font-weight:600; line-height:1.2; white-space:nowrap; }
+.booking-time-tabs button.selected { border-color:var(--booking-lavender-deep); background:var(--booking-lavender); color:var(--theme-ink); box-shadow:0 3px 10px var(--theme-shadow-soft); }
+.booking-time-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+.booking-time-grid button {
+  min-height:43px;
+  border:1px solid var(--theme-line);
+  border-radius:11px;
+  background:var(--theme-surface);
+  color:var(--theme-ink);
+  cursor:pointer;
+  font-size:12px;
+  font-weight:750;
+  box-shadow:0 3px 9px var(--theme-shadow-soft);
+}
+.booking-time-grid button:hover { border-color:var(--theme-focus-border); background:var(--theme-soft-bg); }
+.booking-time-grid button.selected { border-color:var(--booking-lavender-deep); background:var(--booking-lavender-deep); color:var(--theme-brand-text); box-shadow:0 5px 14px var(--theme-shadow); }
+.booking-time-grid button.unavailable { border-color:var(--theme-line-2); background:var(--theme-surface-2); color:var(--theme-muted); cursor:not-allowed; box-shadow:none; }
+.booking-no-availability { margin:0; padding:16px; border:1px dashed var(--theme-accent); border-radius:12px; background:var(--theme-accent-bg); color:var(--theme-accent-text); font-size:12px; line-height:1.6; }
 .wide-field { grid-column:1 / -1; }
 .booking-field-label { display:block; margin-bottom:10px; color:var(--theme-text); font-size:12px; font-weight:650; }
 .booking-field-label small { color:var(--theme-muted-2); font-weight:400; }
@@ -241,10 +433,28 @@ button,a { -webkit-tap-highlight-color:transparent; }
   .booking-progress li { align-items:center; flex-direction:column; text-align:center; gap:5px; }
   .booking-progress li small { font-size:8px; }
   .booking-program-grid,.booking-fields-grid,.booking-review-grid { grid-template-columns:1fr; }
+  .booking-date-time-layout { grid-template-columns:1fr; gap:14px; padding:18px 12px 12px; }
+  .booking-date-column,.booking-time-column { padding:14px; }
+  .booking-date-card-grid { grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; }
+  .booking-date-card { min-height:72px; padding-inline:1px; }
+  .booking-date-card strong { font-size:21px; }
+  .booking-date-card span,.booking-date-card small { font-size:8px; }
+  .booking-time-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .booking-time-tabs { gap:5px; }
+  .booking-time-tabs button { min-height:50px; padding-inline:3px; }
+  .booking-time-tabs button small { font-size:7px; }
+  .booking-calendar-overlay { padding:12px; }
+  .booking-calendar-popup { width:100%; max-height:calc(100vh - 24px); }
+  .booking-selection-heading { align-items:center; }
+  .booking-timezone { white-space:normal; }
   .wide-field { grid-column:auto; }
   .booking-wizard-form { padding:20px 16px; }
   .booking-step-panel legend { font-size:21px; }
   .booking-wizard-actions .btn { padding-inline:15px; font-size:12px; }
+}
+
+@media(min-width:701px) and (max-width:900px) {
+  .booking-time-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
 @media (max-width: 360px) {
   .practitioner-profile-page .info-page-hero h1 { font-size:28px; }
@@ -389,6 +599,7 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .info-disclaimer { padding:14px 16px; border:1px solid var(--theme-line); border-radius:10px; background:var(--theme-soft-bg); color:var(--theme-soft-text); font-size:12px; line-height:1.7; }
 .info-program-link { justify-self:start; }
 .chakra-explorer { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr); gap:22px; align-items:start; }
+.chakra-explorer-visual { display:grid; grid-template-columns:minmax(0,1fr) minmax(160px,.46fr); gap:12px; align-items:center; }
 .chakra-explorer-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
 .chakra-choice { display:flex; min-width:0; min-height:50px; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--theme-line); border-radius:10px; background:var(--theme-surface); color:var(--theme-text); text-align:left; cursor:pointer; }
 .chakra-choice:hover,.chakra-choice.selected { border-color:var(--theme-focus-border); background:var(--theme-surface-2); }
@@ -429,6 +640,924 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .hero-actions .btn { flex:0 0 auto; }
 .conditions .eyebrow,.home-contact .eyebrow { color:var(--theme-inverse-muted); }
 
+.energy-flow-host { position:relative; isolation:isolate; }
+.energy-flow-host > :not(.energy-flow) { position:relative; z-index:1; }
+.energy-flow {
+  position:absolute;
+  z-index:0;
+  inset:0;
+  overflow:hidden;
+  pointer-events:none;
+  color:var(--theme-accent);
+  contain:paint;
+}
+.energy-flow::before {
+  position:absolute;
+  inset:-20%;
+  background:
+    radial-gradient(ellipse at 18% 35%,color-mix(in srgb,var(--theme-accent) 15%,transparent),transparent 42%),
+    radial-gradient(ellipse at 76% 34%,color-mix(in srgb,var(--theme-emphasis) 13%,transparent),transparent 44%),
+    radial-gradient(ellipse at 55% 88%,color-mix(in srgb,var(--theme-core-from) 16%,transparent),transparent 44%);
+  content:"";
+  animation:energy-breathe 6s ease-in-out infinite alternate;
+}
+.energy-flow-pathways { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.energy-flow-pathways path {
+  fill:none;
+  stroke:var(--theme-core-from);
+  stroke-width:1.15;
+  stroke-dasharray:10 18;
+  stroke-linecap:round;
+  opacity:.22;
+  animation:energy-path-drift 8s linear infinite;
+}
+.energy-flow-pathways path:nth-child(2) {
+  stroke:var(--theme-accent);
+  stroke-dasharray:4 22;
+  opacity:.18;
+  animation-duration:9s;
+  animation-direction:reverse;
+}
+.energy-flow-pathways path:nth-child(3) {
+  stroke:var(--theme-emphasis);
+  stroke-dasharray:2 24;
+  opacity:.15;
+  animation-duration:10s;
+}
+.energy-flow-wave {
+  position:absolute;
+  top:50%;
+  left:50%;
+  width:min(42vw,420px);
+  aspect-ratio:1;
+  border:1px solid color-mix(in srgb,var(--theme-accent) 20%,transparent);
+  border-radius:50%;
+  opacity:0;
+  transform:translate(-50%,-50%) scale(.6);
+  animation:energy-wave-expand 14s ease-out infinite;
+}
+.energy-flow-wave--two { animation-delay:7s; }
+.energy-flow-particle {
+  position:absolute;
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:var(--theme-accent);
+  box-shadow:0 0 12px 2px color-mix(in srgb,var(--theme-accent) 42%,transparent);
+  opacity:.52;
+  animation:energy-particle-drift 9s ease-in-out infinite alternate;
+}
+.energy-flow-particle--one { top:24%; left:18%; }
+.energy-flow-particle--two {
+  top:68%;
+  left:71%;
+  width:4px;
+  height:4px;
+  background:var(--theme-emphasis);
+  box-shadow:0 0 12px 2px color-mix(in srgb,var(--theme-emphasis) 40%,transparent);
+  animation-delay:-8s;
+  animation-duration:10s;
+}
+.energy-flow-particle--three {
+  top:34%;
+  left:86%;
+  width:3px;
+  height:3px;
+  background:var(--theme-core-from);
+  box-shadow:0 0 12px 2px color-mix(in srgb,var(--theme-core-from) 40%,transparent);
+  animation-delay:-13s;
+  animation-duration:12s;
+}
+.energy-flow--hero::before { opacity:.9; }
+.energy-flow--hero .energy-flow-wave { width:min(34vw,360px); }
+.energy-flow--chakra .energy-flow-pathways path { opacity:.28; }
+.energy-flow--quiet::before { opacity:.65; }
+.energy-flow--quiet .energy-flow-wave { width:min(34vw,340px); animation:none; }
+.energy-flow::before,
+.energy-flow-pathways path,
+.energy-flow-wave,
+.energy-flow-particle,
+.distance-energy-trail,
+.chakra-art .chakra-ring,
+.chakra-art .chakra-core,
+.chakra-art .floating-dot,
+.chakra-node i,
+.chakra-central-path,
+.chakra-side-path,
+.chakra-point-core,
+.chakra-path-particle,
+.chakra-golden-orbit,
+.chakra-nadi,
+.chakra-flow-particle,
+.chakra-mandala__aura,
+.chakra-mandala__orbit,
+.chakra-mandala__spark,
+.chakra-selected-connection__path,
+.chakra-selected-connection__end {
+  animation-play-state:paused;
+}
+.energy-flow-active .energy-flow::before,
+.energy-flow-active .energy-flow-pathways path,
+.energy-flow-active .energy-flow-wave,
+.energy-flow-active .energy-flow-particle,
+.energy-flow-active .distance-energy-trail,
+.energy-flow-active .chakra-art .chakra-ring,
+.energy-flow-active .chakra-art .chakra-core,
+.energy-flow-active .chakra-art .floating-dot,
+.energy-flow-active .chakra-node i,
+.energy-flow-active .chakra-central-path,
+.energy-flow-active .chakra-side-path,
+.energy-flow-active .chakra-point-core,
+.energy-flow-active .chakra-path-particle,
+.energy-flow-active .chakra-golden-orbit,
+.energy-flow-active .chakra-nadi,
+.energy-flow-active .chakra-flow-particle,
+.energy-flow-active .chakra-mandala__aura,
+.energy-flow-active .chakra-mandala__orbit,
+.energy-flow-active .chakra-mandala__spark,
+.energy-flow-active .chakra-selected-connection__path,
+.energy-flow-active .chakra-selected-connection__end {
+  animation-play-state:running;
+}
+.chakra-art .chakra-ring {
+  z-index:1;
+  animation:chakra-orbit-pulse 4.5s ease-in-out infinite alternate;
+}
+.chakra-art .chakra-ring:nth-child(2) { animation-delay:-1.5s; }
+.chakra-art .chakra-ring:nth-child(3) { animation-delay:-3s; }
+.chakra-art .chakra-core { position:relative; z-index:1; animation:chakra-core-breathe 6s ease-in-out infinite; }
+.chakra-art .floating-dot { z-index:1; animation:energy-particle-drift 12s ease-in-out infinite alternate; }
+.chakra-node i { animation:chakra-node-pulse 4.5s ease-in-out infinite; }
+.chakra-node:nth-child(3n) i { animation-delay:-1.5s; }
+.chakra-node:nth-child(3n + 1) i { animation-delay:-3s; }
+.chakra-energy-map-wrap {
+  position:relative;
+  display:grid;
+  width:min(185px,100%);
+  height:300px;
+  place-items:center;
+  flex:0 0 auto;
+}
+.chakra-energy-map-wrap--hero {
+  position:absolute;
+  z-index:2;
+  top:50%;
+  left:50%;
+  width:178px;
+  height:330px;
+  transform:translate(-50%,-50%);
+}
+.chakra-energy-map { display:block; width:100%; height:100%; overflow:visible; }
+.chakra-silhouette {
+  fill:color-mix(in srgb,var(--theme-core-from) 22%,transparent);
+  stroke:color-mix(in srgb,var(--theme-emphasis) 62%,transparent);
+  stroke-width:1.2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.chakra-silhouette-detail { fill:none; stroke:var(--theme-emphasis); opacity:.52; }
+.chakra-central-path,.chakra-side-path {
+  fill:none;
+  stroke:var(--theme-accent);
+  stroke-width:1.2;
+  stroke-linecap:round;
+  stroke-dasharray:2 7;
+  opacity:.58;
+  animation:energy-path-drift 8s linear infinite;
+}
+.chakra-side-path { stroke:var(--theme-core-from); stroke-dasharray:1 8; opacity:.4; animation-duration:9s; }
+.chakra-point-core { animation:chakra-point-glow 4.5s ease-in-out infinite; }
+.chakra-point-halo { fill:currentColor; opacity:.13; transition:opacity .55s ease, transform .55s ease; }
+.chakra-point-core { fill:currentColor; filter:drop-shadow(0 0 3px currentColor); transition:filter .55s ease, r .55s ease; }
+.chakra-energy-point.is-selected .chakra-point-halo { opacity:.48; transform:scale(1.65); }
+.chakra-energy-point.is-selected .chakra-point-core { filter:drop-shadow(0 0 7px currentColor); }
+.chakra-path-particle {
+  position:absolute;
+  top:9%;
+  left:50%;
+  width:4px;
+  height:4px;
+  border-radius:50%;
+  background:var(--theme-accent);
+  box-shadow:0 0 9px 2px color-mix(in srgb,var(--theme-accent) 48%,transparent);
+  opacity:.32;
+  transform:translate(-50%,0);
+  --chakra-path-travel:252px;
+  animation:chakra-path-travel 8s ease-in-out infinite;
+}
+.chakra-energy-map-panel {
+  display:grid;
+  min-height:340px;
+  place-items:center;
+  border:1px solid var(--theme-line-2);
+  border-radius:14px;
+  background:radial-gradient(ellipse at 50% 45%,var(--theme-gradient-d),var(--theme-surface) 72%);
+}
+.chakra-cosmic-section {
+  --chakra-page-text:var(--theme-inverse-text);
+  --chakra-page-muted:var(--theme-inverse-muted);
+  --chakra-page-accent:var(--theme-accent);
+  position:relative;
+  min-height:calc(100vh - 120px);
+  overflow:hidden;
+  padding:clamp(34px,5vw,62px) 0 30px;
+  background:
+    radial-gradient(ellipse at 50% 43%,color-mix(in srgb,var(--theme-emphasis) 23%,transparent),transparent 42%),
+    radial-gradient(ellipse at 13% 78%,color-mix(in srgb,var(--theme-emphasis) 21%,transparent),transparent 38%),
+    radial-gradient(ellipse at 88% 18%,color-mix(in srgb,var(--theme-accent) 16%,transparent),transparent 34%),
+    linear-gradient(145deg,var(--theme-inverse),color-mix(in srgb,var(--theme-inverse) 82%,var(--theme-emphasis)) 70%,var(--theme-inverse));
+  color:var(--chakra-page-text);
+}
+.chakra-cosmic-section::before {
+  position:absolute;
+  inset:0;
+  background-image:
+    radial-gradient(circle at 12% 17%,color-mix(in srgb,var(--chakra-page-text) 72%,transparent) 0 1px,transparent 1.6px),
+    radial-gradient(circle at 72% 12%,color-mix(in srgb,var(--chakra-page-text) 55%,transparent) 0 1px,transparent 1.7px),
+    radial-gradient(circle at 86% 54%,color-mix(in srgb,var(--chakra-page-text) 58%,transparent) 0 1px,transparent 1.6px),
+    radial-gradient(circle at 31% 68%,color-mix(in srgb,var(--chakra-page-text) 52%,transparent) 0 1px,transparent 1.7px),
+    radial-gradient(circle at 58% 88%,color-mix(in srgb,var(--chakra-page-text) 46%,transparent) 0 1px,transparent 1.5px);
+  content:"";
+  opacity:.48;
+  pointer-events:none;
+}
+.chakra-cosmic-container { z-index:1; }
+.chakra-cosmic-heading { max-width:760px; margin:0 auto 30px; text-align:center; }
+.chakra-cosmic-heading .eyebrow { color:var(--chakra-page-accent); }
+.chakra-cosmic-heading h1 {
+  margin:12px 0 10px;
+  color:var(--chakra-page-text);
+  font-size:clamp(34px,5vw,54px);
+  line-height:1.08;
+}
+.chakra-cosmic-heading p {
+  max-width:680px;
+  margin:0 auto;
+  color:var(--chakra-page-muted);
+  font-size:14px;
+  line-height:1.75;
+}
+.chakra-cosmic-layout {
+  display:grid;
+  grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);
+  grid-template-areas:"map detail" "nav detail";
+  gap:18px clamp(18px,2.5vw,34px);
+  align-items:stretch;
+}
+.chakra-cosmic-map-stage {
+  grid-area:map;
+  position:relative;
+  min-width:0;
+  width:min(100%,570px);
+  aspect-ratio:3 / 4;
+  max-height:760px;
+  overflow:hidden;
+  border:1px solid var(--theme-inverse-line);
+  border-radius:28px;
+  background:
+    radial-gradient(ellipse at 50% 43%,color-mix(in srgb,var(--theme-emphasis) 38%,transparent),transparent 20%),
+    radial-gradient(ellipse at 50% 61%,color-mix(in srgb,var(--theme-accent) 16%,transparent),transparent 27%),
+    radial-gradient(ellipse at 18% 75%,color-mix(in srgb,var(--theme-emphasis) 34%,transparent),transparent 32%),
+    radial-gradient(ellipse at 82% 24%,color-mix(in srgb,var(--theme-accent) 24%,transparent),transparent 31%),
+    radial-gradient(ellipse at 88% 72%,color-mix(in srgb,var(--theme-emphasis) 18%,transparent),transparent 28%),
+    linear-gradient(155deg,color-mix(in srgb,var(--theme-inverse) 72%,var(--theme-emphasis)),var(--theme-inverse) 55%,var(--theme-inverse));
+  box-shadow:0 28px 80px var(--theme-shadow-strong),inset 0 0 70px var(--theme-inverse-soft-bg);
+  isolation:isolate;
+}
+.chakra-poster-image {
+  object-fit:cover;
+}
+.chakra-poster-hotspot {
+  position:absolute;
+  z-index:1;
+  left:50%;
+  width:clamp(34px,6vw,46px);
+  aspect-ratio:1;
+  padding:0;
+  border:2px solid transparent;
+  border-radius:50%;
+  background:transparent;
+  cursor:pointer;
+  transform:translate(-50%,-50%);
+  transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease;
+}
+.chakra-poster-hotspot.is-selected {
+  border-color:currentColor;
+  background:color-mix(in srgb,currentColor 20%,transparent);
+  box-shadow:0 0 16px 5px color-mix(in srgb,currentColor 70%,transparent);
+}
+.chakra-poster-hotspot:focus-visible {
+  outline:2px solid var(--chakra-page-text);
+  outline-offset:3px;
+}
+.chakra-cosmic-map-stage::before {
+  position:absolute;
+  z-index:0;
+  inset:-12%;
+  background:
+    radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--chakra-page-text) 18%,transparent),transparent 34%),
+    radial-gradient(ellipse at 27% 38%,color-mix(in srgb,var(--theme-emphasis) 9%,transparent),transparent 21%),
+    radial-gradient(ellipse at 73% 62%,color-mix(in srgb,var(--theme-accent) 10%,transparent),transparent 22%),
+    conic-gradient(from 205deg at 50% 51%,transparent 0deg,color-mix(in srgb,var(--theme-emphasis) 16%,transparent) 28deg,transparent 72deg,color-mix(in srgb,var(--theme-accent) 13%,transparent) 130deg,transparent 188deg,color-mix(in srgb,var(--theme-emphasis) 16%,transparent) 248deg,transparent 300deg);
+  content:"";
+  filter:blur(14px);
+  pointer-events:none;
+  animation:chakra-sacred-drift 90s linear infinite;
+}
+.chakra-live-visualization {
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+}
+.chakra-live-scene {
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  overflow:visible;
+  filter:contrast(1.06) saturate(1.12);
+}
+.chakra-star {
+  fill:#eaf1ff;
+  opacity:.68;
+}
+.chakra-star--bright {
+  filter:drop-shadow(0 0 6px #cde0ff);
+  opacity:.96;
+}
+.chakra-premium-aura {
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:chakra-core-breathe 7s ease-in-out infinite;
+}
+.chakra-premium-beam {
+  opacity:.72;
+  filter:blur(18px);
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:chakra-core-breathe 6s ease-in-out infinite;
+}
+.chakra-premium-wing {
+  fill:none;
+  stroke:#b8c6ff;
+  stroke-width:34;
+  stroke-linecap:round;
+  opacity:.055;
+  filter:blur(18px);
+}
+.chakra-premium-wing--right {
+  stroke:#87deda;
+}
+.chakra-nebula {
+  fill:none;
+  stroke:#947de8;
+  stroke-linecap:round;
+  stroke-width:58;
+  opacity:.15;
+  filter:blur(13px);
+}
+.chakra-nebula--two { stroke:#50cad8; opacity:.12; }
+.chakra-sacred-geometry {
+  fill:none;
+  stroke:#d4be80;
+  stroke-width:.7;
+  opacity:.12;
+}
+.chakra-golden-orbit {
+  stroke-dasharray:1 10;
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:chakra-sacred-drift 150s linear infinite;
+}
+.chakra-golden-orbit--inner {
+  stroke-dasharray:1 13;
+  animation-duration:112s;
+  animation-direction:reverse;
+}
+.chakra-energy-field {
+  fill:none;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.chakra-nadi {
+  fill:none;
+  stroke:url(#chakra-nadi-rainbow);
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  stroke-dasharray:2 11;
+  animation:chakra-nadi-flow 14s linear infinite;
+}
+.chakra-nadi--sushumna {
+  stroke-width:5;
+  stroke-dasharray:none;
+  opacity:.34;
+  filter:url(#chakra-soft-glow);
+}
+.chakra-nadi--ida,.chakra-nadi--pingala {
+  stroke-width:1.4;
+  opacity:.44;
+  animation-duration:18s;
+}
+.chakra-nadi--pingala { animation-direction:reverse; }
+.chakra-nadi--current {
+  stroke-width:1.4;
+  stroke-dasharray:1 12;
+  opacity:.86;
+  filter:url(#chakra-soft-glow);
+  animation-duration:7s;
+}
+.chakra-flow-particle {
+  fill:#fff4d6;
+  filter:url(#chakra-soft-glow);
+  animation:chakra-particle-rise 8s linear infinite;
+}
+.chakra-flow-particle--two { animation-delay:-2.7s; animation-duration:9s; }
+.chakra-flow-particle--three { animation-delay:-5.2s; animation-duration:7.5s; }
+.chakra-body-silhouette {
+  fill:none;
+  stroke:none;
+}
+.chakra-body-aura {
+  fill:url(#chakra-body-aura);
+  stroke:none;
+}
+.chakra-human-figure {
+  opacity:.98;
+  filter:saturate(.9) brightness(1.04) drop-shadow(0 0 20px rgba(183,187,255,.42));
+}
+.chakra-live-visualization--back .chakra-nadi--current { opacity:.48; }
+.chakra-label-guides {
+  fill:none;
+  stroke-linecap:round;
+  stroke-width:1;
+  opacity:.13;
+}
+.chakra-label-guides path { stroke:currentColor; stroke-dasharray:2 5; }
+.chakra-selected-connection__path {
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.6;
+  stroke-dasharray:2 7;
+  opacity:.82;
+  filter:url(#chakra-soft-glow);
+  animation:chakra-selected-flow 5s linear infinite;
+}
+.chakra-selected-connection__end {
+  fill:currentColor;
+  filter:url(#chakra-soft-glow);
+  animation:chakra-selected-pulse 3.8s ease-in-out infinite;
+}
+.chakra-mandala {
+  cursor:pointer;
+  outline:none;
+  color:var(--chakra-color,var(--theme-accent));
+  transition:filter .45s ease,opacity .45s ease;
+}
+.chakra-mandala__aura {
+  fill:currentColor;
+  opacity:.14;
+  filter:url(#chakra-soft-glow);
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:chakra-mandala-breathe 5.2s ease-in-out infinite;
+}
+.chakra-mandala__orbit {
+  fill:none;
+  stroke:currentColor;
+  stroke-width:.9;
+  opacity:.62;
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:chakra-mandala-orbit 17s linear infinite;
+}
+.chakra-mandala__orbit--outer { stroke-dasharray:2 4; }
+.chakra-mandala__orbit--inner {
+  stroke-dasharray:1 3;
+  opacity:.53;
+  animation-duration:11s;
+  animation-direction:reverse;
+}
+.chakra-mandala__petal {
+  fill:color-mix(in srgb,currentColor 13%,transparent);
+  stroke:currentColor;
+  stroke-width:.65;
+  opacity:.68;
+  transform-box:fill-box;
+  transform-origin:center;
+}
+.chakra-mandala__core {
+  fill:currentColor;
+  stroke:rgba(255,255,255,.82);
+  stroke-width:.8;
+  filter:url(#chakra-soft-glow);
+}
+.chakra-mandala__spark {
+  fill:#fff;
+  filter:url(#chakra-soft-glow);
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:chakra-mandala-orbit 8s linear infinite;
+}
+.chakra-mandala.is-selected {
+  filter:drop-shadow(0 0 11px currentColor);
+}
+.chakra-mandala.is-selected .chakra-mandala__aura { opacity:.36; }
+.chakra-mandala.is-selected .chakra-mandala__orbit { opacity:1; stroke-width:1.65; }
+.chakra-mandala.is-selected .chakra-mandala__petal { fill:color-mix(in srgb,currentColor 29%,transparent); opacity:1; }
+.chakra-mandala.is-selected .chakra-mandala__core { stroke-width:1.5; }
+.chakra-mandala:focus-visible .chakra-mandala__orbit--outer {
+  stroke:#fff;
+  stroke-width:2;
+  stroke-dasharray:1 2;
+}
+.chakra-mandala--earth-star .chakra-mandala__orbit--outer { stroke-dasharray:4 3; animation-duration:28s; }
+.chakra-mandala--earth-star .chakra-mandala__aura { animation-duration:7s; }
+.chakra-mandala--root .chakra-mandala__petal { stroke-width:1.3; }
+.chakra-mandala--root .chakra-mandala__aura { animation-duration:4.2s; }
+.chakra-mandala--sacral .chakra-mandala__orbit--outer { stroke-dasharray:1 6; animation-duration:12s; }
+.chakra-mandala--solar-plexus .chakra-mandala__orbit--inner { stroke-width:2; animation-duration:8s; }
+.chakra-mandala--heart .chakra-mandala__petal { fill:color-mix(in srgb,currentColor 22%,transparent); }
+.chakra-mandala--heart .chakra-mandala__aura { animation-duration:4.6s; }
+.chakra-mandala--throat .chakra-mandala__orbit--outer { stroke-dasharray:5 3 1 3; animation-duration:13s; }
+.chakra-mandala--third-eye .chakra-mandala__orbit--inner { stroke-dasharray:1 2; stroke-width:1.7; animation-duration:9s; }
+.chakra-mandala--crown .chakra-mandala__orbit--outer { stroke-width:2; animation-duration:25s; }
+.chakra-mandala--soul-star .chakra-mandala__orbit--inner { stroke-dasharray:2 5; animation-duration:10s; }
+.chakra-mandala--stellar-gateway .chakra-mandala__orbit--outer { stroke-dasharray:1 2; animation-duration:34s; }
+.chakra-mandala--universal .chakra-mandala__orbit { stroke-width:1.5; animation-duration:40s; }
+.chakra-inside-labels {
+  pointer-events:none;
+}
+.chakra-inside-label__backdrop {
+  display:none;
+}
+.chakra-inside-label {
+  fill:currentColor;
+  font-family:inherit;
+  font-size:13px;
+  font-weight:650;
+  letter-spacing:.1px;
+  opacity:.96;
+  paint-order:stroke fill;
+  stroke:rgba(7,10,28,.96);
+  stroke-width:3px;
+  stroke-linejoin:round;
+  text-shadow:0 0 5px currentColor,0 2px 5px rgba(0,0,0,.92);
+  transition:opacity .35s ease,fill .35s ease,font-size .35s ease,filter .35s ease;
+}
+.chakra-inside-label.is-selected {
+  fill:currentColor;
+  font-size:15.5px;
+  font-weight:800;
+  opacity:1;
+  filter:drop-shadow(0 0 7px currentColor);
+}
+.chakra-view-switch {
+  position:absolute;
+  z-index:4;
+  top:12px;
+  right:12px;
+  display:flex;
+  gap:4px;
+  padding:4px;
+  border:1px solid rgba(255,255,255,.16);
+  border-radius:999px;
+  background:rgba(7,10,27,.82);
+  box-shadow:0 8px 24px rgba(0,0,0,.18);
+  backdrop-filter:blur(12px);
+}
+.chakra-view-switch button {
+  min-height:32px;
+  padding:6px 11px;
+  border:1px solid transparent;
+  border-radius:999px;
+  background:transparent;
+  color:var(--chakra-page-muted);
+  cursor:pointer;
+  font-size:10px;
+  transition:background-color .3s ease,color .3s ease,border-color .3s ease;
+}
+.chakra-view-switch button[aria-pressed="true"] {
+  border-color:color-mix(in srgb,var(--chakra-page-accent) 55%,transparent);
+  background:color-mix(in srgb,var(--theme-emphasis) 22%,transparent);
+  color:var(--chakra-page-text);
+}
+.chakra-view-switch button:focus-visible,
+.chakra-bottom-choice:focus-visible {
+  outline:2px solid var(--chakra-page-accent);
+  outline-offset:2px;
+}
+.chakra-detail-card--cosmic {
+  grid-area:detail;
+  position:relative;
+  align-self:stretch;
+  padding:clamp(22px,3vw,32px);
+  border-color:var(--theme-inverse-line);
+  background:
+    radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--theme-emphasis) 16%,transparent),transparent 42%),
+    color-mix(in srgb,var(--theme-inverse) 92%,transparent);
+  box-shadow:0 18px 50px var(--theme-shadow-strong);
+  color:var(--chakra-page-text);
+  backdrop-filter:blur(18px);
+  animation:chakra-card-arrive .45s ease-out both;
+}
+.chakra-detail-card--cosmic .eyebrow { color:var(--chakra-page-accent); }
+.chakra-detail-card--cosmic h2 {
+  margin:6px 0 22px;
+  color:var(--chakra-page-text);
+  font-size:clamp(27px,3vw,38px);
+}
+.chakra-detail-dot--cosmic {
+  width:14px;
+  height:14px;
+  margin-top:16px;
+  box-shadow:0 0 16px currentColor;
+}
+.chakra-fact-grid {
+  display:grid;
+  gap:14px;
+  margin:0;
+}
+.chakra-fact-grid > div {
+  padding-bottom:12px;
+  border-bottom:1px solid var(--theme-inverse-line);
+}
+.chakra-fact-grid dt {
+  margin-bottom:5px;
+  color:var(--chakra-page-accent);
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+.chakra-fact-grid dd {
+  margin:0;
+  color:var(--chakra-page-text);
+  font-size:13px;
+  line-height:1.65;
+}
+.chakra-fact-grid > div:nth-child(-n+3) dd { font-weight:600; }
+.chakra-color-swatch {
+  display:inline-block;
+  width:10px;
+  height:10px;
+  margin-right:8px;
+  border-radius:50%;
+  box-shadow:0 0 12px currentColor;
+  vertical-align:middle;
+}
+.chakra-detail-card--cosmic .chakra-model-note {
+  margin:16px 0 12px;
+  color:var(--chakra-page-muted);
+  font-size:11px;
+  line-height:1.6;
+}
+.chakra-detail-card--cosmic .info-disclaimer {
+  border-color:var(--theme-inverse-line);
+  background:var(--theme-inverse-soft-bg);
+  color:var(--chakra-page-muted);
+}
+.chakra-bottom-nav {
+  grid-area:nav;
+  display:flex;
+  min-width:0;
+  gap:7px;
+  padding:9px;
+  overflow-x:auto;
+  border:1px solid var(--theme-inverse-line);
+  border-radius:999px;
+  background:var(--theme-inverse-soft-bg);
+  scrollbar-width:thin;
+  scrollbar-color:var(--theme-inverse-muted) transparent;
+}
+.chakra-bottom-choice {
+  display:inline-flex;
+  min-height:38px;
+  flex:0 0 auto;
+  align-items:center;
+  gap:7px;
+  padding:8px 12px;
+  border:1px solid transparent;
+  border-radius:999px;
+  background:transparent;
+  color:var(--chakra-page-muted);
+  cursor:pointer;
+  font-size:11px;
+  white-space:nowrap;
+  transition:background-color .4s ease,border-color .4s ease,color .4s ease,box-shadow .4s ease;
+}
+.chakra-bottom-choice > span {
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  box-shadow:0 0 9px currentColor;
+}
+.chakra-bottom-choice:hover,
+.chakra-bottom-choice.selected {
+  border-color:color-mix(in srgb,var(--chakra-page-accent) 55%,transparent);
+  background:color-mix(in srgb,var(--theme-emphasis) 19%,transparent);
+  color:var(--chakra-page-text);
+  box-shadow:0 0 18px color-mix(in srgb,var(--theme-emphasis) 13%,transparent);
+}
+.chakra-api-archive {
+  margin-top:26px;
+  border:1px solid var(--theme-inverse-line);
+  border-radius:16px;
+  background:var(--theme-inverse-soft-bg);
+  color:var(--chakra-page-text);
+}
+.chakra-api-archive summary {
+  padding:15px 18px;
+  color:var(--chakra-page-text);
+  cursor:pointer;
+  font-size:13px;
+  font-weight:700;
+}
+.chakra-api-archive > p {
+  margin:0;
+  padding:0 18px 15px;
+  color:var(--chakra-page-muted);
+  font-size:12px;
+}
+.chakra-api-archive__records {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:10px;
+  padding:0 12px 12px;
+}
+.chakra-api-archive__records article {
+  padding:14px;
+  border:1px solid var(--theme-inverse-line);
+  border-radius:12px;
+  background:color-mix(in srgb,var(--theme-inverse) 72%,transparent);
+}
+.chakra-api-archive__records h2 {
+  margin:0 0 6px;
+  color:var(--chakra-page-text);
+  font-size:14px;
+}
+.chakra-api-archive__records p {
+  margin:6px 0 0;
+  color:var(--chakra-page-muted);
+  font-size:12px;
+  line-height:1.55;
+}
+.chakra-cosmic-section .info-empty-state {
+  margin:18px 0 0;
+  border:1px solid var(--theme-inverse-line);
+  background:var(--theme-inverse-soft-bg);
+  color:var(--chakra-page-text);
+}
+.distance-energy-link { position:absolute; inset:0; width:100%; height:100%; opacity:.38; }
+.distance-energy-figure { fill:none; stroke:var(--theme-core-from); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; opacity:.55; }
+.distance-energy-trail {
+  fill:none;
+  stroke:var(--theme-accent);
+  stroke-width:1.4;
+  stroke-linecap:round;
+  stroke-dasharray:1 20;
+  opacity:.64;
+  animation:energy-path-drift 8s linear infinite;
+}
+@keyframes energy-breathe {
+  from { transform:scale(.96) translate3d(-1%,0,0); opacity:.72; }
+  to { transform:scale(1.05) translate3d(1%,1%,0); opacity:1; }
+}
+@keyframes energy-path-drift { to { stroke-dashoffset:-240; } }
+@keyframes energy-wave-expand {
+  0% { opacity:0; transform:translate(-50%,-50%) scale(.62); }
+  18% { opacity:.2; }
+  78% { opacity:.1; }
+  100% { opacity:0; transform:translate(-50%,-50%) scale(1.38); }
+}
+@keyframes energy-particle-drift {
+  from { transform:translate3d(-8px,7px,0); }
+  to { transform:translate3d(14px,-12px,0); }
+}
+@keyframes chakra-orbit-pulse {
+  from { transform:scale(.985); opacity:.72; }
+  to { transform:scale(1.025); opacity:1; }
+}
+@keyframes chakra-core-breathe {
+  0%,100% { transform:scale(.97); box-shadow:0 16px 48px var(--theme-shadow-strong); }
+  50% { transform:scale(1.035); box-shadow:0 22px 62px var(--theme-shadow-strong); }
+}
+@keyframes chakra-node-pulse {
+  0%,100% { transform:scale(.96); }
+  50% { transform:scale(1.08); }
+}
+@keyframes chakra-path-travel {
+  0% { transform:translate(-50%,0); opacity:.2; }
+  12%,82% { opacity:.6; }
+  100% { transform:translate(-50%,var(--chakra-path-travel)); opacity:.18; }
+}
+@keyframes chakra-point-glow {
+  0%,100% { opacity:.84; }
+  50% { opacity:1; }
+}
+@keyframes chakra-sacred-drift { to { transform:rotate(1turn); } }
+@keyframes chakra-nadi-flow { to { stroke-dashoffset:-120; } }
+@keyframes chakra-particle-rise {
+  0% { transform:translateY(40px); opacity:0; }
+  18%,82% { opacity:.9; }
+  100% { transform:translateY(-46px); opacity:0; }
+}
+@keyframes chakra-mandala-breathe {
+  0%,100% { transform:scale(.88); opacity:.08; }
+  50% { transform:scale(1.12); opacity:.2; }
+}
+@keyframes chakra-mandala-orbit { to { transform:rotate(1turn); } }
+@keyframes chakra-selected-flow { to { stroke-dashoffset:-54; } }
+@keyframes chakra-selected-pulse {
+  0%,100% { opacity:.48; transform:scale(.72); }
+  50% { opacity:1; transform:scale(1.18); }
+}
+@keyframes chakra-card-arrive {
+  from { opacity:0; transform:translateY(8px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@media(max-width:1000px) {
+  .chakra-cosmic-layout {
+    grid-template-columns:minmax(0,1.05fr) minmax(280px,.95fr);
+    gap:16px;
+  }
+  .chakra-cosmic-map-stage { max-width:510px; max-height:680px; border-radius:23px; }
+  .chakra-detail-card--cosmic { padding:21px; }
+  .chakra-inside-label { font-size:14px; }
+}
+@media(max-width:900px) {
+  .chakra-cosmic-layout {
+    grid-template-columns:1fr;
+    grid-template-areas:"map" "nav" "detail";
+    gap:14px;
+  }
+  .chakra-cosmic-map-stage { width:min(100%,570px); max-width:none; max-height:none; justify-self:center; }
+  .chakra-bottom-nav,
+  .chakra-detail-card--cosmic { width:100%; max-width:640px; justify-self:center; }
+  .chakra-detail-card--cosmic { min-height:0; }
+  .chakra-api-archive__records { grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); }
+}
+@media(max-width:700px) {
+  .energy-flow-wave { width:min(68vw,300px); }
+  .energy-flow--hero .energy-flow-wave { width:min(62vw,280px); }
+  .energy-flow-pathways path { stroke-width:1.5; }
+  .energy-flow-particle { width:4px; height:4px; }
+  .chakra-art .chakra-ring { animation-duration:4.5s; }
+  .chakra-energy-map-wrap--hero { width:116px; height:205px; }
+  .chakra-energy-map-wrap--hero .chakra-path-particle { --chakra-path-travel:158px; }
+  .chakra-explorer-visual { grid-template-columns:1fr; }
+  .chakra-energy-map-panel { min-height:320px; }
+  .distance-energy-link { opacity:.22; }
+  .chakra-cosmic-section { min-height:0; padding:38px 0 24px; }
+  .chakra-cosmic-heading { margin-bottom:22px; }
+  .chakra-cosmic-heading h1 { font-size:clamp(32px,9vw,44px); }
+  .chakra-cosmic-heading p { font-size:13px; }
+  .chakra-cosmic-map-stage { max-height:none; border-radius:19px; }
+  .chakra-live-visualization { inset:0; }
+  .chakra-inside-label { font-size:18px; letter-spacing:0; stroke-width:3px; }
+  .chakra-inside-label.is-selected { font-size:19px; }
+  .chakra-view-switch { top:7px; left:7px; }
+  .chakra-view-switch button { min-height:29px; padding:5px 9px; font-size:9px; }
+  .chakra-detail-card--cosmic { gap:10px; padding:19px; }
+  .chakra-fact-grid { gap:11px; }
+  .chakra-fact-grid dd { font-size:12px; }
+  .chakra-bottom-nav { margin:0; border-radius:18px; }
+  .chakra-bottom-choice { min-height:38px; padding:8px 10px; font-size:10px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .chakra-bottom-choice,
+  .chakra-view-switch button { transition:none; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .energy-flow::before,
+  .energy-flow-pathways path,
+  .energy-flow-wave,
+  .energy-flow-particle,
+  .chakra-art .chakra-ring,
+  .chakra-art .chakra-core,
+  .chakra-art .floating-dot,
+  .chakra-node i,
+  .chakra-central-path,
+  .chakra-side-path,
+  .chakra-point-core,
+  .chakra-path-particle,
+  .distance-energy-trail,
+  .chakra-live-visualization .chakra-golden-orbit,
+  .chakra-live-visualization .chakra-nadi,
+  .chakra-live-visualization .chakra-flow-particle,
+  .chakra-live-visualization .chakra-mandala__aura,
+  .chakra-live-visualization .chakra-mandala__orbit,
+  .chakra-live-visualization .chakra-mandala__spark,
+  .chakra-live-visualization .chakra-selected-connection__path,
+  .chakra-live-visualization .chakra-selected-connection__end,
+  .chakra-detail-card--cosmic {
+    animation:none;
+  }
+  .chakra-point-halo,.chakra-point-core { transition:none; }
+  .chakra-path-particle { top:50%; opacity:.5; animation:none; }
+  .chakra-mandala__aura { opacity:.16; }
+}
+
 @media(max-width:900px) {
   .home-contact-card { align-items:stretch; flex-direction:column; gap:18px; }
   .home-contact-card > div { width:100%; min-width:0; }
@@ -459,7 +1588,7 @@ button,a { -webkit-tap-highlight-color:transparent; }
 }
 
 @media(max-width:700px) {
-  .hero { background:linear-gradient(160deg,var(--theme-gradient-a) 0%,var(--theme-gradient-a) 76%,var(--theme-gradient-c) 76%,var(--theme-gradient-c) 100%); }
+  .hero { background:var(--theme-gradient-a); }
   .hero-inner { grid-template-columns:minmax(0,1fr); gap:8px; padding:36px 0 16px; }
   .hero h1 { max-width:620px; margin:14px 0 16px; font-size:clamp(31px,8.7vw,39px); line-height:1.12; letter-spacing:-1.1px; }
   .hero-copy { max-width:560px; margin:0; font-size:14px; }
@@ -492,7 +1621,7 @@ button,a { -webkit-tap-highlight-color:transparent; }
   .theme-selector-trigger { width:36px; justify-content:center; padding:0; }
 }
 
-@media(min-width:901px) and (max-width:1020px) {
+@media(min-width:901px) and (max-width:1280px) {
   .nav { overflow:visible; }
   .nav-inner { gap:12px; }
   .nav-mobile-actions { display:flex; flex:0 0 auto; align-items:center; gap:8px; }
@@ -503,4 +1632,11 @@ button,a { -webkit-tap-highlight-color:transparent; }
   .nav-links.open a:not(.btn) { display:flex; min-height:42px; align-items:center; padding:9px 12px; border-radius:8px; font-size:15px; line-height:1.45; }
   .nav-links.open a:not(.btn):hover { background:var(--theme-surface-2); }
   .nav-links .nav-primary { display:none; }
+}
+
+@media(min-width:1281px) and (max-width:1450px) {
+  .nav-inner { gap:16px; }
+  .nav-links { flex:1 1 auto; justify-content:flex-end; min-width:0; gap:clamp(7px,.8vw,11px); }
+  .nav-links a { font-size:13px; }
+  .nav-links .nav-primary { flex:0 0 auto; padding:9px 11px; font-size:12px; }
 }

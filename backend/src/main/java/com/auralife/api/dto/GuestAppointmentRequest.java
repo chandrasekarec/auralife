@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 public record GuestAppointmentRequest(
     @NotBlank @Size(min = 2, max = 160) String fullName,
@@ -26,6 +27,7 @@ public record GuestAppointmentRequest(
     @AssertTrue(message = "Privacy consent is required.") boolean privacyConsentAccepted,
     @AssertTrue(message = "Wellness disclaimer consent is required.") boolean wellnessDisclaimerAccepted,
     Boolean emailNotificationsConsentAccepted,
-    Boolean whatsappNotificationsConsentAccepted
+    Boolean whatsappNotificationsConsentAccepted,
+    UUID healerId
 ) {
 }

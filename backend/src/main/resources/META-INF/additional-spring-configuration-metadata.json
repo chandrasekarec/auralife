@@ -1,0 +1,21 @@
+{
+  "groups": [
+    {
+      "name": "app",
+      "type": "java.util.Map",
+      "description": "AuraLife application-specific settings."
+    }
+  ],
+  "properties": [
+    {
+      "name": "app",
+      "type": "java.util.Map",
+      "description": "AuraLife application-specific settings."
+    },
+    {
+      "name": "spring.mail.from",
+      "type": "java.lang.String",
+      "description": "Sender address used by AuraLife email notifications."
+    }
+  ]
+}
