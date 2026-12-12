@@ -40,7 +40,7 @@ export default function MeditationOnTwinHeartsPage() {
           <figure className={styles.heroFigure}>
             <Image
               className={styles.heroImage}
-              src="/images/twin-hearts-hero.avif"
+              src="/images/twin-hearts-hero.jpg"
               alt={copy.heroImageAlt}
               fill
               priority
@@ -72,7 +72,7 @@ export default function MeditationOnTwinHeartsPage() {
           <div className={styles.energyFeature}>
             <figure className={styles.energyFigure}>
               <Image
-                src="/images/twin-hearts-energy-centers.avif"
+                src="/images/twin-hearts-energy-centers.jpg"
                 alt={copy.energyImageAlt}
                 fill
                 sizes="(max-width: 760px) 100vw, 50vw"
@@ -132,7 +132,7 @@ export default function MeditationOnTwinHeartsPage() {
         <div className={`container ${styles.preparationGrid}`}>
           <figure className={styles.preparationFigure}>
             <Image
-              src="/images/twin-hearts-preparation.avif"
+              src="/images/twin-hearts-preparation.jpg"
               alt={copy.preparationImageAlt}
               fill
               sizes="(max-width: 760px) 100vw, 48vw"
@@ -177,7 +177,7 @@ export default function MeditationOnTwinHeartsPage() {
           </div>
           <figure className={styles.earthFigure}>
             <Image
-              src="/images/twin-hearts-earth-blessing.avif"
+              src="/images/twin-hearts-earth-blessing.jpg"
               alt={copy.earthImageAlt}
               fill
               sizes="(max-width: 760px) 100vw, 58vw"
