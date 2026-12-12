@@ -23,6 +23,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.auralife.api.dto.AdminAppointmentResponse;
 import com.auralife.api.dto.AppointmentConfirmationResponse;
@@ -87,6 +88,7 @@ public class AppointmentService {
     private final ObjectMapper objectMapper;
     private final NotificationService notificationService;
     private final BookingAvailabilityService availabilityService;
+    private final JdbcTemplate jdbcTemplate;
     private final String privacyPolicyVersion;
     private final String wellnessPolicyVersion;
 
@@ -105,6 +107,7 @@ public class AppointmentService {
         ObjectMapper objectMapper,
         NotificationService notificationService,
         BookingAvailabilityService availabilityService,
+        JdbcTemplate jdbcTemplate,
         @Value("${app.policies.privacy-version:}") String privacyPolicyVersion,
         @Value("${app.policies.wellness-version:}") String wellnessPolicyVersion
     ) {
@@ -122,6 +125,7 @@ public class AppointmentService {
         this.objectMapper = objectMapper;
         this.notificationService = notificationService;
         this.availabilityService = availabilityService;
+        this.jdbcTemplate = jdbcTemplate;
         this.privacyPolicyVersion = privacyPolicyVersion;
         this.wellnessPolicyVersion = wellnessPolicyVersion;
     }
@@ -188,6 +192,22 @@ public class AppointmentService {
         BookingType forcedBookingType,
         LocalDate campDate
     ) {
+        if (request.sessionType() == SessionType.DISTANCE
+            && !StringUtils.hasText(request.clientPhotoUrl())) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "DISTANCE_PHOTO_REQUIRED",
+                "A client photo is required for Distance Healing."
+            );
+        }
+        if (request.sessionType() == SessionType.DISTANCE
+            && request.clientPhotoUrl().length() > 5 * 1024 * 1024) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "DISTANCE_PHOTO_TOO_LARGE",
+                "The client photo is too large."
+            );
+        }
         UUID key;
         try {
             key = UUID.fromString(idempotencyKey);
@@ -278,7 +298,7 @@ public class AppointmentService {
                 true
             ));
         }
-        Appointment appointment = appointmentRepository.saveAndFlush(new Appointment(
+        Appointment appointment = new Appointment(
             customer,
             program,
             requestedStartAt,
@@ -289,7 +309,13 @@ public class AppointmentService {
             fingerprint,
             bookingType,
             campDate
-        ));
+        );
+        appointment.setDistanceHealingDetails(
+            cleanOptional(request.healingPurpose()),
+            cleanOptional(request.preferredTimeSlot()),
+            cleanOptional(request.clientPhotoUrl())
+        );
+        appointment = appointmentRepository.saveAndFlush(appointment);
         historyRepository.save(new AppointmentStatusHistory(
             appointment,
             null,
@@ -391,6 +417,65 @@ public class AppointmentService {
         BookingStatusResponse response = BookingStatusResponse.from(appointment);
         log.info("Built guest booking status response");
         return response;
+    }
+
+    @Transactional
+    public AdminAppointmentResponse reassignHealer(
+        UUID appointmentId,
+        com.auralife.api.dto.HealerReassignmentRequest request,
+        UUID actorId
+    ) {
+        Appointment appointment = appointmentRepository.findByIdForUpdate(appointmentId)
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "APPOINTMENT_NOT_FOUND",
+                "Appointment was not found."
+            ));
+        Healer healer = healerRepository.findActiveByIdForUpdate(request.healerId())
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "ACTIVE_HEALER_NOT_FOUND",
+                "Active healer was not found."
+            ));
+        if (appointment.getScheduledStartAt() == null || appointment.getScheduledEndAt() == null) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "APPOINTMENT_NOT_SCHEDULED",
+                "Only scheduled appointments can be reassigned."
+            );
+        }
+        if (appointmentRepository.hasScheduleConflict(
+            healer.getId(),
+            appointmentId,
+            SCHEDULED_STATUSES,
+            appointment.getScheduledStartAt(),
+            appointment.getScheduledEndAt()
+        )) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "HEALER_SCHEDULE_CONFLICT",
+                "The selected healer already has an overlapping appointment."
+            );
+        }
+        UUID previousHealerId = appointment.getHealerId();
+        appointment.setHealerId(healer.getId());
+        appointmentRepository.save(appointment);
+        jdbcTemplate.update("""
+            UPDATE auralife.appointments
+            SET reassigned_at = now(), reassigned_by = ?, reassignment_reason = ?
+            WHERE id = ?
+            """, actorId, request.reason().trim(), appointmentId);
+        jdbcTemplate.update("""
+            INSERT INTO auralife.audit_logs
+              (actor_user_id, action, resource_type, resource_id, metadata)
+            VALUES (?, 'APPOINTMENT_HEALER_REASSIGNED', 'APPOINTMENT', ?,
+              jsonb_build_object('previousHealerId', ?, 'newHealerId', ?, 'reason', ?))
+            """, actorId, appointmentId,
+            previousHealerId == null ? null : previousHealerId.toString(),
+            healer.getId().toString(),
+            request.reason().trim()
+        );
+        return AdminAppointmentResponse.from(appointment);
     }
 
     @Transactional

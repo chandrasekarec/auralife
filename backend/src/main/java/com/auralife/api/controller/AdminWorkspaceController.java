@@ -1,6 +1,8 @@
 package com.auralife.api.controller;
 
 import com.auralife.api.dto.AdminContactMessageResponse;
+import com.auralife.api.dto.AdminAnalyticsResponse;
+import com.auralife.api.dto.PracticeSettingsRequest;
 import com.auralife.api.dto.AdminCustomerResponse;
 import com.auralife.api.dto.AdminDashboardResponse;
 import com.auralife.api.dto.AdminHealerResponse;
@@ -9,8 +11,10 @@ import com.auralife.api.dto.ContactMessageStatusUpdateRequest;
 import com.auralife.api.dto.PageResponse;
 import com.auralife.api.dto.SessionStatusUpdateRequest;
 import com.auralife.api.service.AdminWorkspaceService;
+import com.auralife.api.time.IndiaTime;
 import jakarta.validation.Valid;
 import java.util.UUID;
+import java.time.LocalDate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +24,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 
 @RestController
 @RequestMapping("/api/v1/admin")
@@ -33,6 +40,56 @@ public class AdminWorkspaceController {
     @GetMapping("/dashboard")
     public AdminDashboardResponse dashboard() {
         return workspaceService.dashboard();
+    }
+
+    @GetMapping("/practice-settings")
+    public java.util.Map<String, Object> practiceSettings() {
+        return workspaceService.practiceSettings();
+    }
+
+    @PutMapping("/practice-settings")
+    public java.util.Map<String, Object> updatePracticeSettings(
+        @Valid @RequestBody PracticeSettingsRequest request
+    ) {
+        return workspaceService.updatePracticeSettings(request);
+    }
+
+    @PostMapping("/holidays")
+    public void blockHoliday(
+        @RequestParam LocalDate date,
+        @RequestParam(defaultValue = "Clinic holiday") String reason
+    ) {
+        workspaceService.blockHoliday(date, reason);
+    }
+
+    @DeleteMapping("/holidays")
+    public void unblockHoliday(@RequestParam LocalDate date) {
+        workspaceService.unblockHoliday(date);
+    }
+
+    @PostMapping("/customers/{customerId}/new-case")
+    public java.util.Map<String, Object> startNewCaseEpisode(
+        @PathVariable UUID customerId,
+        @RequestParam(required = false) UUID healerId,
+        @RequestParam(required = false) String primaryAilment,
+        @RequestParam(defaultValue = "SIMPLE_PHYSICAL") String complexityTag
+    ) {
+        return workspaceService.startNewCaseEpisode(
+            customerId,
+            healerId,
+            primaryAilment,
+            complexityTag
+        );
+    }
+
+    @GetMapping("/analytics")
+    public AdminAnalyticsResponse analytics(
+        @RequestParam(required = false) LocalDate from,
+        @RequestParam(required = false) LocalDate to
+    ) {
+        LocalDate end = to == null ? LocalDate.now(IndiaTime.ZONE) : to;
+        LocalDate start = from == null ? end.minusDays(30) : from;
+        return workspaceService.analytics(start, end);
     }
 
     @GetMapping("/healers")

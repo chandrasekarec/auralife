@@ -67,6 +67,15 @@ public class Appointment {
     @Column(name = "camp_date")
     private LocalDate campDate;
 
+    @Column(name = "healing_purpose", length = 500)
+    private String healingPurpose;
+
+    @Column(name = "preferred_time_slot", length = 80)
+    private String preferredTimeSlot;
+
+    @Column(name = "client_photo_url")
+    private String clientPhotoUrl;
+
     @Column(name = "idempotency_key", unique = true, length = 80)
     private String idempotencyKey;
 
@@ -174,6 +183,24 @@ public class Appointment {
 
     public LocalDate getCampDate() {
         return campDate;
+    }
+
+    public String getHealingPurpose() {
+        return healingPurpose;
+    }
+
+    public String getPreferredTimeSlot() {
+        return preferredTimeSlot;
+    }
+
+    public String getClientPhotoUrl() {
+        return clientPhotoUrl;
+    }
+
+    public void setDistanceHealingDetails(String healingPurpose, String preferredTimeSlot, String clientPhotoUrl) {
+        this.healingPurpose = healingPurpose;
+        this.preferredTimeSlot = preferredTimeSlot;
+        this.clientPhotoUrl = clientPhotoUrl;
     }
 
     public String getTimezone() {

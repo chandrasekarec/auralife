@@ -19,7 +19,8 @@ export default function LoginPage() {
     let active = true;
     void initializeAuthSession().then((authenticated) => {
       if (authenticated && active) {
-        router.replace(getAuthenticatedRoles().includes("ADMIN") ? "/admin" : "/book");
+        const roles = getAuthenticatedRoles();
+        router.replace(roles.includes("ADMIN") ? "/admin" : roles.includes("HEALER") ? "/healer" : "/book");
       }
     });
     return () => { active = false; };
@@ -32,7 +33,7 @@ export default function LoginPage() {
     try {
       const account = await login(email.trim(), password);
       setPassword("");
-      router.replace(account.roles.includes("ADMIN") ? "/admin" : "/book");
+      router.replace(account.roles.includes("ADMIN") ? "/admin" : account.roles.includes("HEALER") ? "/healer" : "/book");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Sign-in failed. Please try again.");
     } finally {

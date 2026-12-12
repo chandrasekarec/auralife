@@ -25,4 +25,15 @@ public interface HealingPlanSessionRepository extends JpaRepository<HealingPlanS
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select session from HealingPlanSession session where session.id = :id")
     Optional<HealingPlanSession> findByIdForUpdate(@Param("id") UUID id);
+
+    @Query("""
+        select session from HealingPlanSession session
+        where session.plan.id = :planId
+          and session.scheduledStartAt > :missedStart
+        order by session.scheduledStartAt asc
+        """)
+    List<HealingPlanSession> findAllByPlanIdAndScheduledStartAtAfter(
+        @Param("planId") UUID planId,
+        @Param("missedStart") OffsetDateTime missedStart
+    );
 }

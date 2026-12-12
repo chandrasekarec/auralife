@@ -28,6 +28,30 @@ public record GuestAppointmentRequest(
     @AssertTrue(message = "Wellness disclaimer consent is required.") boolean wellnessDisclaimerAccepted,
     Boolean emailNotificationsConsentAccepted,
     Boolean whatsappNotificationsConsentAccepted,
-    UUID healerId
+    UUID healerId,
+    @Size(max = 500) String healingPurpose,
+    @Size(max = 80) String preferredTimeSlot,
+    @Size(max = 2048) String clientPhotoUrl
 ) {
+    public GuestAppointmentRequest(
+        String fullName,
+        String phoneE164,
+        String email,
+        String city,
+        String country,
+        String programSlug,
+        OffsetDateTime requestedStartAt,
+        String timezone,
+        SessionType sessionType,
+        boolean privacyConsentAccepted,
+        boolean wellnessDisclaimerAccepted,
+        Boolean emailNotificationsConsentAccepted,
+        Boolean whatsappNotificationsConsentAccepted,
+        UUID healerId
+    ) {
+        this(fullName, phoneE164, email, city, country, programSlug, requestedStartAt,
+            timezone, sessionType, privacyConsentAccepted, wellnessDisclaimerAccepted,
+            emailNotificationsConsentAccepted, whatsappNotificationsConsentAccepted,
+            healerId, null, null, null);
+    }
 }

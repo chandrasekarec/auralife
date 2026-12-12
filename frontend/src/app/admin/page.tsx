@@ -20,6 +20,7 @@ import {
 } from "../../lib/time";
 import {
   adminRequest,
+  type AdminAnalytics,
   initializeAuthSession,
   logout,
   type AdminAppointment,
@@ -46,8 +47,10 @@ import "./admin.css";
 
 const sections = [
   { name: "Overview", icon: LayoutDashboard },
+  { name: "Analytics", icon: Activity },
   { name: "Bookings", icon: CalendarDays },
   { name: "Availability", icon: CalendarDays },
+  { name: "Practice settings", icon: SlidersHorizontal },
   { name: "Healing camp", icon: CalendarDays },
   { name: "Customers", icon: Users },
   { name: "Healing plans", icon: HeartPulse },
@@ -67,6 +70,7 @@ const sections = [
 type SectionName = (typeof sections)[number]["name"];
 type WorkspaceData = {
   dashboard: AdminDashboard;
+  analytics: AdminAnalytics;
   appointments: AdminAppointment[];
   healers: AdminHealer[];
   customers: AdminCustomer[];
@@ -84,6 +88,12 @@ type WorkspaceData = {
 
 const emptyData: WorkspaceData = {
   dashboard: { customers: 0, pendingAppointments: 0, confirmedAppointments: 0, completedSessions: 0, openContactMessages: 0 },
+  analytics: {
+    revenue: { today: 0, thisWeek: 0, thisMonth: 0, activePackages: 0, maintenancePlans: 0, pendingBalance: 0 },
+    journey: { trialAttendees: 0, activePackageConversions: 0, maintenanceTransitions: 0, newCaseEpisodes: 0 },
+    healerWorkload: [],
+    clinicalOutcomes: { averageReliefPercent: 0, feedbackCount: 0, checkpointTargetPercent: 50 },
+  },
   appointments: [], healers: [], customers: [], sessions: [], programs: [], conditions: [], chakras: [],
   faqs: [], testimonials: [], contacts: [], users: [],
   notifications: [],
@@ -344,12 +354,13 @@ export default function AdminPage() {
 
   const refresh = useCallback(async () => {
     const [
-      dashboard, appointmentPage, healers, customerPage, sessionPage, programs,
+      dashboard, analytics, appointmentPage, healers, customerPage, sessionPage, programs,
       conditions, chakras, faqs, testimonials, contactPage, users,
       notificationPage,
       healingCamp,
     ] = await Promise.all([
       adminRequest<AdminDashboard>("/admin/dashboard"),
+      adminRequest<AdminAnalytics>("/admin/analytics"),
       adminRequest<ApiPage<AdminAppointment>>("/admin/appointments?page=0&size=100"),
       adminRequest<AdminHealer[]>("/admin/healers"),
       adminRequest<ApiPage<AdminCustomer>>("/admin/customers?page=0&size=100"),
@@ -365,7 +376,7 @@ export default function AdminPage() {
       adminRequest<HealingCampSettings>("/admin/healing-camp"),
     ]);
     setData({
-      dashboard, appointments: appointmentPage.content, healers, customers: customerPage.content,
+      dashboard, analytics, appointments: appointmentPage.content, healers, customers: customerPage.content,
       sessions: sessionPage.content, programs, conditions, chakras, faqs, testimonials,
       contacts: contactPage.content, users,
       notifications: notificationPage.content,
@@ -516,8 +527,10 @@ export default function AdminPage() {
           {loadError && section !== "Theme settings" && <p className="admin-error" role="alert">{loadError}</p>}
           {loading && section !== "Theme settings" && <p className="admin-muted">Loading secure workspace…</p>}
           {!loading && !loadError && section === "Overview" && <Overview data={data} go={changeSection}/>}
+          {!loading && !loadError && section === "Analytics" && <AnalyticsPanel data={data.analytics}/>}
           {!loading && !loadError && section === "Bookings" && <Bookings data={data} schedule={(item) => { setSelectedAppointment(item); setScheduleHealer(data.healers[0]?.id ?? ""); setScheduleDate(item.requestedStartAt ? dateTimeInputInIndia(item.requestedStartAt) : ""); setScheduleError(""); }} mutate={mutate}/>}
           {!loading && !loadError && section === "Availability" && <AvailabilityPanel healers={data.healers}/>}
+          {!loading && !loadError && section === "Practice settings" && <PracticeSettingsPanel/>}
           {!loading && !loadError && section === "Healing camp" && <HealingCampSettingsPanel settings={data.healingCamp} mutate={mutate}/>}
           {!loading && !loadError && section === "Customers" && <Customers items={data.customers}/>}
           {!loading && !loadError && section === "Healing plans" && <HealingPlansPanel customers={data.customers} healers={data.healers} programs={data.programs}/>}
@@ -537,6 +550,81 @@ export default function AdminPage() {
 
       {selectedAppointment && <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedAppointment(null); }}><section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="schedule-title"><header><h2 id="schedule-title">Approve and schedule request</h2><button className="admin-icon-btn" onClick={() => setSelectedAppointment(null)} aria-label="Close"><X size={18}/></button></header><form className="admin-form" onSubmit={(event) => void approveAppointment(event)}><p className="admin-muted">Reference {selectedAppointment.bookingReference}. This request remains pending until saved with an active healer and time.</p><label>Active healer<select required value={scheduleHealer} onChange={(event) => setScheduleHealer(event.target.value)}><option value="">Select a healer</option>{data.healers.map((healer) => <option key={healer.id} value={healer.id}>{healer.displayName}</option>)}</select></label><label>Scheduled time ({APP_TIME_ZONE_LABEL})<input type="datetime-local" required value={scheduleDate} onChange={(event) => setScheduleDate(event.target.value)}/></label>{data.healers.length === 0 && <p className="admin-error">No active healer is configured. Add a genuine healer profile and availability before approving bookings.</p>}{scheduleError && <p className="admin-error" role="alert">{scheduleError}</p>}<div className="admin-form-actions"><button className="admin-button secondary" type="button" onClick={() => setSelectedAppointment(null)}>Cancel</button><button className="admin-button primary" type="submit" disabled={!data.healers.length}>Approve and schedule</button></div></form></section></div>}
     </main>
+  );
+}
+
+function PracticeSettingsPanel() {
+  const [activeRate, setActiveRate] = useState(300);
+  const [maintenanceRate, setMaintenanceRate] = useState(250);
+  const [leadCapacity, setLeadCapacity] = useState(10);
+  const [holidayDate, setHolidayDate] = useState("");
+  const [holidayReason, setHolidayReason] = useState("Clinic holiday");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    void adminRequest<Record<string, number>>("/admin/practice-settings")
+      .then((settings) => {
+        setActiveRate(Number(settings.activeSessionRate));
+        setMaintenanceRate(Number(settings.maintenanceSessionRate));
+        setLeadCapacity(Number(settings.leadDailyCapacity));
+      })
+      .catch((cause) => setError(cause instanceof Error ? cause.message : "Practice settings could not be loaded."));
+  }, []);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    try {
+      await adminRequest("/admin/practice-settings", {
+        method: "PUT",
+        body: JSON.stringify({
+          activeSessionRate: activeRate,
+          maintenanceSessionRate: maintenanceRate,
+          leadDailyCapacity: leadCapacity,
+        }),
+      });
+      setNotice("Practice pricing and lead capacity saved.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Practice settings could not be saved.");
+    }
+  }
+
+  async function addHoliday(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    try {
+      await adminRequest(`/admin/holidays?date=${encodeURIComponent(holidayDate)}&reason=${encodeURIComponent(holidayReason)}`, {
+        method: "POST",
+      });
+      setNotice("Clinic holiday added.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Holiday could not be saved.");
+    }
+  }
+
+  return (
+    <Panel title="Practice pricing, capacity and holidays">
+      <form className="admin-form" onSubmit={save}>
+        <div className="admin-form-row">
+          <label>Active ₹ / session<input type="number" min="0" step="1" required value={activeRate} onChange={(event) => setActiveRate(Number(event.target.value))}/></label>
+          <label>Maintenance ₹ / session<input type="number" min="0" step="1" required value={maintenanceRate} onChange={(event) => setMaintenanceRate(Number(event.target.value))}/></label>
+          <label>Lead daily capacity<input type="number" min="10" max="15" required value={leadCapacity} onChange={(event) => setLeadCapacity(Number(event.target.value))}/></label>
+        </div>
+        <button className="admin-button primary" type="submit">Save practice settings</button>
+      </form>
+      <form className="admin-form" onSubmit={addHoliday}>
+        <div className="admin-form-row">
+          <label>Clinic holiday date<input type="date" required value={holidayDate} onChange={(event) => setHolidayDate(event.target.value)}/></label>
+          <label>Reason<input maxLength={160} value={holidayReason} onChange={(event) => setHolidayReason(event.target.value)}/></label>
+        </div>
+        <button className="admin-button secondary" type="submit">Block holiday</button>
+      </form>
+      {notice && <p className="admin-success">{notice}</p>}
+      {error && <p className="admin-error" role="alert">{error}</p>}
+    </Panel>
   );
 }
 
@@ -646,10 +734,55 @@ function Overview({ data, go }: { data: WorkspaceData; go: (section: SectionName
   </>;
 }
 
+function AnalyticsPanel({ data }: { data: AdminAnalytics }) {
+  const rupees = (value: number) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
+  return <>
+    <div className="dashboard-lower-grid">
+      <Panel title="Practice revenue and dues">
+        <div className="admin-stat-grid">
+          <article className="admin-stat-card"><div className="stat-top"><span>Today</span></div><strong className="stat-value">{rupees(data.revenue.today)}</strong></article>
+          <article className="admin-stat-card"><div className="stat-top"><span>This week</span></div><strong className="stat-value">{rupees(data.revenue.thisWeek)}</strong></article>
+          <article className="admin-stat-card"><div className="stat-top"><span>This month</span></div><strong className="stat-value">{rupees(data.revenue.thisMonth)}</strong></article>
+          <article className="admin-stat-card"><div className="stat-top"><span>Pending balance</span></div><strong className="stat-value">{rupees(data.revenue.pendingBalance)}</strong></article>
+        </div>
+        <p className="admin-muted">Active packages: {rupees(data.revenue.activePackages)} · Maintenance plans: {rupees(data.revenue.maintenancePlans)}</p>
+      </Panel>
+      <Panel title="Client journey and retention">
+        <div className="admin-list-row"><span><strong>{data.journey.trialAttendees}</strong><small>Thursday Free Trial attendees</small></span></div>
+        <div className="admin-list-row"><span><strong>{data.journey.activePackageConversions}</strong><small>Active package conversions</small></span></div>
+        <div className="admin-list-row"><span><strong>{data.journey.maintenanceTransitions}</strong><small>Monthly maintenance transitions</small></span></div>
+        <div className="admin-list-row"><span><strong>{data.journey.newCaseEpisodes}</strong><small>New case episodes in range</small></span></div>
+      </Panel>
+    </div>
+    <div className="dashboard-lower-grid">
+      <Panel title="Healer workload and payout">
+        {data.healerWorkload.map((healer) => (
+          <div className="admin-list-row" key={healer.healerName}>
+            <span><strong>{healer.healerName}</strong><small>{healer.completedSessions} in range · {healer.lifetimeSessions} lifetime</small></span>
+          </div>
+        ))}
+        {data.healerWorkload.length === 0 && <p className="admin-muted">No healer workload records.</p>}
+      </Panel>
+      <Panel title="Clinical healing outcomes">
+        <div className="admin-stat-grid">
+          <article className="admin-stat-card"><div className="stat-top"><span>Average score</span></div><strong className="stat-value">{Number(data.clinicalOutcomes.averageReliefPercent || 0).toFixed(1)}</strong><small className="stat-delta">{data.clinicalOutcomes.feedbackCount} feedback entries</small></article>
+          <article className="admin-stat-card"><div className="stat-top"><span>Checkpoint benchmark</span></div><strong className="stat-value">{data.clinicalOutcomes.checkpointTargetPercent}%</strong></article>
+        </div>
+      </Panel>
+    </div>
+  </>;
+}
+
 function Bookings({ data, schedule, mutate }: { data: WorkspaceData; schedule: (appointment: AdminAppointment) => void; mutate: (path: string, method: string, body?: unknown, success?: string) => Promise<boolean> }) {
   return <Panel title="Appointment requests">
     <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>REFERENCE</th><th>CUSTOMER</th><th>PROGRAM</th><th>REQUESTED TIME</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>
-      {data.appointments.map((item) => <tr key={item.id}><td className="mono">{item.bookingReference}</td><td><strong>{item.customerName}</strong><small>{item.customerPhone}{item.customerEmail ? ` · ${item.customerEmail}` : ""}</small></td><td>{item.bookingType === "THURSDAY_CAMP" ? "FREE Thursday Healing Camp" : item.programSlug}<small>{item.bookingType === "THURSDAY_CAMP" ? item.campDate : item.sessionType}</small></td><td>{displayDate(item.requestedStartAt)}<small>{APP_TIME_ZONE_LABEL}</small></td><td><span className={`admin-pill ${statusTone(item.status)}`}>{statusLabel(item.status)}</span></td><td><div className="row-actions">{item.status === "PENDING" && <><button className="admin-button tiny primary" onClick={() => schedule(item)}>Approve</button><button className="admin-button tiny danger" onClick={() => void mutate(`/admin/appointments/${item.id}/status`, "PATCH", { status: "REJECTED" }, "Request rejected.")}>Reject</button></>}{["CONFIRMED", "RESCHEDULED"].includes(item.status) && <button className="admin-button tiny secondary" onClick={() => void mutate(`/admin/appointments/${item.id}/status`, "PATCH", { status: "COMPLETED" }, "Appointment marked complete.")}>Complete</button>}</div></td></tr>)}
+      {data.appointments.map((item) => <tr key={item.id}><td className="mono">{item.bookingReference}</td><td><strong>{item.customerName}</strong><small>{item.customerPhone}{item.customerEmail ? ` · ${item.customerEmail}` : ""}</small></td><td>{item.bookingType === "THURSDAY_CAMP" ? "FREE Thursday Healing Camp" : item.programSlug}<small>{item.bookingType === "THURSDAY_CAMP" ? item.campDate : item.sessionType}</small></td><td>{displayDate(item.requestedStartAt)}<small>{APP_TIME_ZONE_LABEL}</small></td><td><span className={`admin-pill ${statusTone(item.status)}`}>{statusLabel(item.status)}</span></td><td><div className="row-actions">{item.status === "PENDING" && <><button className="admin-button tiny primary" onClick={() => schedule(item)}>Approve</button><button className="admin-button tiny danger" onClick={() => void mutate(`/admin/appointments/${item.id}/status`, "PATCH", { status: "REJECTED" }, "Request rejected.")}>Reject</button></>}{["CONFIRMED", "RESCHEDULED"].includes(item.status) && <><button className="admin-button tiny secondary" onClick={() => void mutate(`/admin/appointments/${item.id}/status`, "PATCH", { status: "COMPLETED" }, "Appointment marked complete.")}>Complete</button>{data.healers.length > 1 && <button className="admin-button tiny secondary" onClick={() => {
+        const selected = window.prompt(`Reassign ${item.bookingReference} to healer ID:\n${data.healers.map((healer) => `${healer.displayName}: ${healer.id}`).join("\n")}`);
+        if (!selected) return;
+        const reason = window.prompt("Reassignment reason")?.trim();
+        if (!reason) return;
+        void mutate(`/admin/appointments/${item.id}/reassign`, "PATCH", { healerId: selected.trim(), reason }, "Appointment reassigned.");
+      }}>Reassign</button>}</>}</div></td></tr>)}
     </tbody></table></div>{data.appointments.length === 0 && <p className="admin-muted">No appointment requests yet.</p>}
   </Panel>;
 }

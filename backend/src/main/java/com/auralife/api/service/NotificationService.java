@@ -199,6 +199,15 @@ public class NotificationService {
                 log.error("Could not enqueue reminder for appointment {}", appointment.getBookingReference(), exception);
             }
         }
+        OffsetDateTime twoHourFrom = now.plusHours(1).plusMinutes(45);
+        OffsetDateTime twoHourTo = now.plusHours(2).plusMinutes(15);
+        for (Appointment appointment : appointmentRepository.findScheduledBetween(statuses, twoHourFrom, twoHourTo)) {
+            try {
+                enqueueAppointmentEvent(appointment, "REMINDER_2_HOURS");
+            } catch (Exception exception) {
+                log.error("Could not enqueue two-hour reminder for appointment {}", appointment.getBookingReference(), exception);
+            }
+        }
     }
 
     private void deliverEmail(NotificationDelivery delivery) throws jakarta.mail.MessagingException {

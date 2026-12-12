@@ -4,6 +4,7 @@ public enum HealingPlanSessionStatus {
     PENDING,
     SCHEDULED,
     COMPLETED,
+    MISSED,
     CANCELLED,
     RESCHEDULED
 }

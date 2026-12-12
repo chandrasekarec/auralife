@@ -118,6 +118,9 @@ type BookingDetails = {
   disclaimerConsent: boolean;
   emailNotificationsConsent: boolean;
   whatsappNotificationsConsent: boolean;
+  healingPurpose: string;
+  preferredTimeSlot: string;
+  clientPhotoUrl: string;
 };
 
 type TimePeriod = "MORNING" | "AFTERNOON" | "EVENING";
@@ -137,6 +140,9 @@ const emptyBooking: BookingDetails = {
   disclaimerConsent: false,
   emailNotificationsConsent: false,
   whatsappNotificationsConsent: false,
+  healingPurpose: "",
+  preferredTimeSlot: "",
+  clientPhotoUrl: "",
 };
 
 const voiceFollowUpDetailKeys: Record<VoiceFollowUpField, keyof BookingDetails> = {
@@ -707,6 +713,14 @@ function BookingWizardContent() {
       setSubmissionError(t.bookingNoPrograms);
       return;
     }
+    if (!details.healingPurpose.trim()) {
+      setSubmissionError("Healing purpose is required.");
+      return;
+    }
+    if (details.format === "DISTANCE" && !details.clientPhotoUrl) {
+      setSubmissionError("A client photo is required for Distance Healing.");
+      return;
+    }
     const digits = details.phone.replace(/\D/g, "");
     setSubmissionError("");
     setSubmitting(true);
@@ -726,6 +740,9 @@ function BookingWizardContent() {
         emailNotificationsConsentAccepted: details.emailNotificationsConsent,
         whatsappNotificationsConsentAccepted: details.whatsappNotificationsConsent,
         healerId: selectedAvailability.healerId,
+        healingPurpose: details.healingPurpose.trim(),
+        preferredTimeSlot: details.preferredTimeSlot.trim() || details.time,
+        ...(details.format === "DISTANCE" ? { clientPhotoUrl: details.clientPhotoUrl } : {}),
       };
       const fingerprint = JSON.stringify(bookingRequest);
       const idempotencyKey = bookingAttempt.current?.fingerprint === fingerprint
@@ -860,6 +877,51 @@ function BookingWizardContent() {
                 </select>
                 <small>{t.bookingFormatAvailabilityNote}</small>
               </label>
+              <label className="booking-format-field">
+                <span className="booking-format-label">Healing purpose <span aria-hidden="true">*</span></span>
+                <input
+                  required
+                  maxLength={500}
+                  value={details.healingPurpose}
+                  onChange={(event) => update("healingPurpose", event.target.value)}
+                  placeholder="Describe the condition or healing need"
+                />
+              </label>
+              <label className="booking-format-field">
+                <span className="booking-format-label">Preferred time slot</span>
+                <input
+                  maxLength={80}
+                  value={details.preferredTimeSlot}
+                  onChange={(event) => update("preferredTimeSlot", event.target.value)}
+                  placeholder="For example, 6:00 PM"
+                />
+              </label>
+              {details.format === "DISTANCE" && (
+                <label className="booking-format-field">
+                  <span className="booking-format-label">Client photo <span aria-hidden="true">*</span></span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    required
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) {
+                        update("clientPhotoUrl", "");
+                        return;
+                      }
+                      if (file.size > 5 * 1024 * 1024) {
+                        setSubmissionError("The client photo must be 5 MB or smaller.");
+                        event.target.value = "";
+                        update("clientPhotoUrl", "");
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = () => update("clientPhotoUrl", typeof reader.result === "string" ? reader.result : "");
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+              )}
               <div className="booking-date-time-layout">
                 <div className="booking-date-column">
                   <div className="booking-selection-heading">

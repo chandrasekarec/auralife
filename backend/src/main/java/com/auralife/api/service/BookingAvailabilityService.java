@@ -23,6 +23,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.dao.DataAccessException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -140,6 +141,7 @@ public class BookingAvailabilityService {
         List<AvailableDateResponse> response = new ArrayList<>();
         for (DailyAvailabilityResponse row : rows) {
             if (!row.active()) continue;
+            if (isHoliday(row.availableDate())) continue;
             int confirmed = confirmedForDate(row.healerId(), row.availableDate());
             int remaining = Math.max(0, row.dailyCapacity() - confirmed);
             if (remaining == 0) continue;
@@ -162,6 +164,7 @@ public class BookingAvailabilityService {
         String time = requestedStartAt.atZoneSameInstant(IndiaTime.ZONE).toLocalTime().toString();
         for (DailyAvailabilityResponse row : allAvailability(date, date)) {
             if (!row.active() || !row.timeSlots().contains(time)) continue;
+            if (isHoliday(date)) continue;
             int remaining = row.dailyCapacity() - confirmedForDate(row.healerId(), date);
             if (remaining > 0) return row.healerId();
         }
@@ -180,6 +183,7 @@ public class BookingAvailabilityService {
         UUID excludedAppointmentId
     ) {
         LocalDate date = requestedStartAt.atZoneSameInstant(IndiaTime.ZONE).toLocalDate();
+        if (isHoliday(date)) return false;
         String time = requestedStartAt.atZoneSameInstant(IndiaTime.ZONE).toLocalTime().toString();
         List<DailyAvailabilityResponse> rows = availability(healerId, date, date);
         if (rows.isEmpty()) return false;
@@ -225,6 +229,19 @@ public class BookingAvailabilityService {
 
     private int confirmedForDate(UUID healerId, LocalDate date) {
         return confirmedForDate(healerId, date, null);
+    }
+
+    private boolean isHoliday(LocalDate date) {
+        try {
+            Integer count = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM auralife.holiday_dates WHERE holiday_date = ?",
+                Integer.class,
+                date
+            );
+            return count != null && count > 0;
+        } catch (DataAccessException exception) {
+            return false;
+        }
     }
 
     private int confirmedForDate(
