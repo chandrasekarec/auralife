@@ -91,6 +91,8 @@ export type AdminAppointment = {
   scheduledEndAt: string | null;
   timezone: "Asia/Kolkata";
   healerId: string | null;
+  bookingType: "FREE_SAMPLE" | "PAID" | "THURSDAY_CAMP";
+  campDate: string | null;
 };
 
 export type AdminHealer = { id: string; displayName: string; timezone: "Asia/Kolkata" };
@@ -208,7 +210,39 @@ export type BookingResponse = {
   message: string;
   programSlug: string;
   requestedStartAt: string;
-  bookingType?: "FREE_SAMPLE" | "PAID";
+  bookingType?: "FREE_SAMPLE" | "PAID" | "THURSDAY_CAMP";
+};
+
+export type CampDateAvailability = {
+  date: string;
+  remainingCapacity: number;
+};
+
+export type HealingCampSettings = {
+  enabled: boolean;
+  bookingAvailable: boolean;
+  startTime: string;
+  endTime: string;
+  timings: string;
+  address: string;
+  mapsDestinationUrl: string;
+  latitude: number;
+  longitude: number;
+  maxParticipants: number;
+  upcomingDates: CampDateAvailability[];
+};
+
+export type CampBookingRequest = {
+  fullName: string;
+  phoneE164: string;
+  email?: string;
+  city?: string;
+  country?: string;
+  campDate: string;
+  privacyConsentAccepted: true;
+  wellnessDisclaimerAccepted: true;
+  emailNotificationsConsentAccepted: boolean;
+  whatsappNotificationsConsentAccepted: boolean;
 };
 
 export type AvailableSlot = {
@@ -421,6 +455,28 @@ export async function submitBooking(request: BookingRequest, idempotencyKey: str
   return decodeResponse<BookingResponse>(response);
 }
 
+export async function submitCampBooking(
+  request: CampBookingRequest,
+  idempotencyKey: string,
+): Promise<BookingResponse> {
+  if (customerSessionActive()) {
+    return adminRequest<BookingResponse>("/appointments/camp", {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify(request),
+    });
+  }
+  const response = await fetchWithReliability(`${API_BASE_URL}/appointments/camp`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": idempotencyKey,
+    },
+    body: JSON.stringify(request),
+  });
+  return decodeResponse<BookingResponse>(response);
+}
+
 export async function submitCustomerBooking(
   request: BookingRequest,
   idempotencyKey: string,
@@ -435,6 +491,10 @@ export async function submitCustomerBooking(
 export async function getBookingAvailability(from: string, to: string): Promise<AvailableDate[]> {
   const query = new URLSearchParams({ from, to });
   return getJson<AvailableDate[]>(`${API_BASE_URL}/appointments/availability?${query}`);
+}
+
+export async function getHealingCampSettings(): Promise<HealingCampSettings> {
+  return getJson<HealingCampSettings>(`${API_BASE_URL}/public/healing-camp`);
 }
 
 export async function extractVoiceBooking(

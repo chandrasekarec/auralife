@@ -2,18 +2,25 @@ package com.auralife.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.auralife.api.dto.CampBookingRequest;
 import com.auralife.api.dto.GuestAppointmentRequest;
 import com.auralife.api.entity.Appointment;
 import com.auralife.api.entity.AppointmentStatus;
 import com.auralife.api.entity.BookingType;
 import com.auralife.api.entity.Program;
 import com.auralife.api.entity.SessionType;
+import com.auralife.api.exception.ApiException;
 import com.auralife.api.repository.AppointmentRepository;
 import com.auralife.api.repository.CustomerRepository;
 import com.auralife.api.repository.ProgramRepository;
 import com.auralife.api.service.AppointmentService;
 import java.time.OffsetDateTime;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.DayOfWeek;
+import java.time.temporal.TemporalAdjusters;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -113,6 +120,66 @@ class BookingRulesTests {
                 OffsetDateTime.parse("2099-01-11T00:00:00+05:30")
             )
         );
+    }
+
+    @Test
+    void campBookingsAreFreeAndDuplicateProtected() {
+        Program program = programRepository.findBySlugAndActiveTrueAndPublishedTrue("free-sample")
+            .orElseGet(() -> {
+                Program campProgram = new Program("free-sample");
+                campProgram.setActive(true);
+                campProgram.setPublished(true);
+                campProgram.getSessionTypes().add(SessionType.IN_PERSON);
+                campProgram.setSessionDurationMinutes((short) 45);
+                return programRepository.saveAndFlush(campProgram);
+            });
+        assertNotNull(program);
+
+        LocalDate campDate = LocalDate.of(2099, 1, 1)
+            .with(TemporalAdjusters.nextOrSame(DayOfWeek.THURSDAY));
+        String phone = "+1415555" + String.format(
+            "%06d",
+            Math.floorMod(UUID.randomUUID().hashCode(), 1_000_000)
+        );
+        CampBookingRequest request = new CampBookingRequest(
+            "Camp Customer",
+            phone,
+            null,
+            null,
+            null,
+            campDate,
+            true,
+            true,
+            false,
+            false
+        );
+
+        var result = appointmentService.requestCampAppointment(
+            request,
+            UUID.randomUUID().toString(),
+            null,
+            LocalTime.of(10, 0)
+        );
+        assertEquals(BookingType.THURSDAY_CAMP.name(), result.bookingType());
+        Appointment appointment = appointmentRepository.findById(result.appointmentId()).orElseThrow();
+        assertEquals(campDate, appointment.getCampDate());
+        assertEquals(
+            1,
+            appointmentRepository.countCampBookingsOnDate(
+                campDate,
+                java.util.List.of(AppointmentStatus.REJECTED, AppointmentStatus.CANCELLED)
+            )
+        );
+
+        ApiException duplicate = assertThrows(ApiException.class, () ->
+            appointmentService.requestCampAppointment(
+                request,
+                UUID.randomUUID().toString(),
+                null,
+                LocalTime.of(10, 0)
+            )
+        );
+        assertEquals("CAMP_BOOKING_EXISTS", duplicate.getCode());
     }
 
     private GuestAppointmentRequest request(String slug, String requestedStartAt) {

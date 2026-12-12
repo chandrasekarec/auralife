@@ -9,6 +9,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import Link from "next/link";
+import CampBookingWizard from "./camp-booking-wizard";
 import {
   ArrowLeft,
   ArrowRight,
@@ -87,6 +88,14 @@ function subscribeToUrl(onChange: () => void) {
 
 function getProgramFromUrl() {
   return new URLSearchParams(window.location.search).get("package") || "";
+}
+
+function getCampModeFromUrl() {
+  return new URLSearchParams(window.location.search).get("camp") || "";
+}
+
+function getCampDateFromUrl() {
+  return new URLSearchParams(window.location.search).get("date") || "";
 }
 
 function subscribeToFocus(onChange: () => void) {
@@ -215,6 +224,15 @@ function dateCardParts(value: string) {
 }
 
 export default function BookingWizard() {
+  const campMode = useSyncExternalStore(subscribeToUrl, getCampModeFromUrl, () => "");
+  const campDate = useSyncExternalStore(subscribeToUrl, getCampDateFromUrl, () => "");
+  if (campMode === "thursday") {
+    return <CampBookingWizard initialDate={campDate} />;
+  }
+  return <BookingWizardContent />;
+}
+
+function BookingWizardContent() {
   const { t, language } = useLanguage();
   const requestedProgram = useSyncExternalStore(subscribeToUrl, getProgramFromUrl, () => "");
   const today = useSyncExternalStore(subscribeToFocus, todayInIndia, () => "");

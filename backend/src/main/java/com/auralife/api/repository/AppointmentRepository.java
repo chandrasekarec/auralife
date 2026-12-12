@@ -5,6 +5,7 @@ import com.auralife.api.entity.AppointmentStatus;
 import com.auralife.api.entity.BookingType;
 import jakarta.persistence.LockModeType;
 import java.time.OffsetDateTime;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -79,6 +80,32 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
         @Param("excludedStatuses") Collection<AppointmentStatus> excludedStatuses,
         @Param("from") OffsetDateTime from,
         @Param("to") OffsetDateTime to
+    );
+
+    @Query("""
+        select count(appointment)
+        from Appointment appointment
+        where appointment.customer.id = :customerId
+          and appointment.bookingType = com.auralife.api.entity.BookingType.THURSDAY_CAMP
+          and appointment.campDate = :campDate
+          and appointment.status not in :excludedStatuses
+        """)
+    long countCustomerCampBookingsOnDate(
+        @Param("customerId") UUID customerId,
+        @Param("campDate") LocalDate campDate,
+        @Param("excludedStatuses") Collection<AppointmentStatus> excludedStatuses
+    );
+
+    @Query("""
+        select count(appointment)
+        from Appointment appointment
+        where appointment.bookingType = com.auralife.api.entity.BookingType.THURSDAY_CAMP
+          and appointment.campDate = :campDate
+          and appointment.status not in :excludedStatuses
+        """)
+    long countCampBookingsOnDate(
+        @Param("campDate") LocalDate campDate,
+        @Param("excludedStatuses") Collection<AppointmentStatus> excludedStatuses
     );
 
     @Query("""

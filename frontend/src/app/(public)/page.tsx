@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, HeartPulse, Droplets, Bone, UsersRound, ChartNoAxesCombined, Brain, Sparkles, ShieldCheck } from "lucide-react";
 import { useLanguage } from "../language-provider";
 import EnergyFlow from "../energy-flow";
-import ChakraEnergyMap from "../chakra-energy-map";
+import ThursdayHealingCamp from "../thursday-healing-camp";
 import Link from "next/link";
 import {
   getChakras,
@@ -112,6 +112,11 @@ export default function Home() {
     <main>
       <section className="hero energy-flow-host" id="about">
         <EnergyFlow variant="hero" />
+        <figure
+          className="hero-sanctuary"
+          role="img"
+          aria-label="Serene tropical wellness sanctuary with lush greenery, stones and soft morning sunlight"
+        />
         <div className="container hero-inner">
           <div>
             <div className="eyebrow">{t.rooted}</div>
@@ -122,13 +127,11 @@ export default function Home() {
               <a className="btn btn-outline" href="#packages">{t.explorePrograms}</a>
             </div>
           </div>
-          <div className="chakra-art" aria-label={t.chakraPageCopy}>
-            <div className="chakra-ring"/><div className="chakra-ring"/><div className="chakra-ring"/><div className="chakra-core"><Sparkles size={38}/></div>
-            <ChakraEnergyMap chakras={chakras} compact />
-            <span className="floating-dot" style={{top:"14%",right:"19%"}}/><span className="floating-dot" style={{bottom:"18%",left:"17%"}}/>
-          </div>
+          <div className="hero-photo-spacer" aria-hidden="true" />
         </div>
       </section>
+
+      <ThursdayHealingCamp />
 
       <section className="section energy-flow-host" id="packages">
         <EnergyFlow />

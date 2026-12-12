@@ -38,6 +38,7 @@ import {
   type AdminSession,
   type AdminTestimonial,
   type AdminUser,
+  type HealingCampSettings,
   type ApiPage,
 } from "../../lib/api";
 import "./admin.css";
@@ -46,6 +47,7 @@ const sections = [
   { name: "Overview", icon: LayoutDashboard },
   { name: "Bookings", icon: CalendarDays },
   { name: "Availability", icon: CalendarDays },
+  { name: "Healing camp", icon: CalendarDays },
   { name: "Customers", icon: Users },
   { name: "Healing plans", icon: HeartPulse },
   { name: "Sessions", icon: HeartPulse },
@@ -76,6 +78,7 @@ type WorkspaceData = {
   contacts: AdminContactMessage[];
   users: AdminUser[];
   notifications: AdminNotification[];
+  healingCamp: HealingCampSettings;
 };
 
 const emptyData: WorkspaceData = {
@@ -83,6 +86,11 @@ const emptyData: WorkspaceData = {
   appointments: [], healers: [], customers: [], sessions: [], programs: [], conditions: [], chakras: [],
   faqs: [], testimonials: [], contacts: [], users: [],
   notifications: [],
+  healingCamp: {
+    enabled: false, bookingAvailable: false, startTime: "10:00", endTime: "13:00",
+    timings: "", address: "", mapsDestinationUrl: "", latitude: 0, longitude: 0,
+    maxParticipants: 20, upcomingDates: [],
+  },
 };
 
 function displayDate(value: string) {
@@ -110,6 +118,51 @@ function statusTone(value: string) {
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return <section className="admin-panel"><div className="admin-panel-head"><h2>{title}</h2></div>{children}</section>;
+}
+
+function HealingCampSettingsPanel({
+  settings,
+  mutate,
+}: {
+  settings: HealingCampSettings;
+  mutate: (path: string, method: string, body?: unknown, success?: string) => Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState(settings);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await mutate("/admin/healing-camp", "PUT", {
+      enabled: draft.enabled,
+      bookingAvailable: draft.bookingAvailable,
+      startTime: draft.startTime,
+      endTime: draft.endTime,
+      address: draft.address,
+      mapsDestinationUrl: draft.mapsDestinationUrl,
+      latitude: draft.latitude,
+      longitude: draft.longitude,
+      maxParticipants: draft.maxParticipants,
+    }, "Thursday Healing Camp settings saved.");
+  }
+
+  return (
+    <Panel title="Thursday Free Healing Camp settings">
+      <form className="admin-form" onSubmit={save}>
+        <p className="admin-muted">These settings control the public camp section and camp booking availability.</p>
+        <label><input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} /> Enable Thursday Free Healing Camp</label>
+        <label><input type="checkbox" checked={draft.bookingAvailable} onChange={(event) => setDraft({ ...draft, bookingAvailable: event.target.checked })} /> Allow camp booking requests</label>
+        <div className="admin-form-row">
+          <label>Camp start time<input type="time" required value={draft.startTime} onChange={(event) => setDraft({ ...draft, startTime: event.target.value })} /></label>
+          <label>Camp end time<input type="time" required value={draft.endTime} onChange={(event) => setDraft({ ...draft, endTime: event.target.value })} /></label>
+          <label>Maximum participants per Thursday<input type="number" min={1} max={100} required value={draft.maxParticipants} onChange={(event) => setDraft({ ...draft, maxParticipants: Number(event.target.value) })} /></label>
+          <label>Healing center latitude<input type="number" min={-90} max={90} step="0.000001" required value={draft.latitude} onChange={(event) => setDraft({ ...draft, latitude: Number(event.target.value) })} /></label>
+          <label>Healing center longitude<input type="number" min={-180} max={180} step="0.000001" required value={draft.longitude} onChange={(event) => setDraft({ ...draft, longitude: Number(event.target.value) })} /></label>
+        </div>
+        <label>Healing center full address<textarea required maxLength={500} rows={3} value={draft.address} onChange={(event) => setDraft({ ...draft, address: event.target.value })} /></label>
+        <label>Google Maps destination URL<input type="url" required maxLength={1000} value={draft.mapsDestinationUrl} onChange={(event) => setDraft({ ...draft, mapsDestinationUrl: event.target.value })} /></label>
+        <div className="admin-form-actions"><button className="admin-button primary" type="submit">Save camp settings</button></div>
+      </form>
+    </Panel>
+  );
 }
 
 function ThemeSettingsPanel() {
@@ -293,6 +346,7 @@ export default function AdminPage() {
       dashboard, appointmentPage, healers, customerPage, sessionPage, programs,
       conditions, chakras, faqs, testimonials, contactPage, users,
       notificationPage,
+      healingCamp,
     ] = await Promise.all([
       adminRequest<AdminDashboard>("/admin/dashboard"),
       adminRequest<ApiPage<AdminAppointment>>("/admin/appointments?page=0&size=100"),
@@ -307,12 +361,14 @@ export default function AdminPage() {
       adminRequest<ApiPage<AdminContactMessage>>("/admin/contact-messages?page=0&size=100"),
       adminRequest<AdminUser[]>("/admin/users"),
       adminRequest<ApiPage<AdminNotification>>("/admin/notifications?page=0&size=100"),
+      adminRequest<HealingCampSettings>("/admin/healing-camp"),
     ]);
     setData({
       dashboard, appointments: appointmentPage.content, healers, customers: customerPage.content,
       sessions: sessionPage.content, programs, conditions, chakras, faqs, testimonials,
       contacts: contactPage.content, users,
       notifications: notificationPage.content,
+      healingCamp,
     });
   }, []);
 
@@ -451,6 +507,7 @@ export default function AdminPage() {
           {!loading && !loadError && section === "Overview" && <Overview data={data} go={changeSection}/>}
           {!loading && !loadError && section === "Bookings" && <Bookings data={data} schedule={(item) => { setSelectedAppointment(item); setScheduleHealer(data.healers[0]?.id ?? ""); setScheduleDate(item.requestedStartAt ? dateTimeInputInIndia(item.requestedStartAt) : ""); setScheduleError(""); }} mutate={mutate}/>}
           {!loading && !loadError && section === "Availability" && <AvailabilityPanel healers={data.healers}/>}
+          {!loading && !loadError && section === "Healing camp" && <HealingCampSettingsPanel settings={data.healingCamp} mutate={mutate}/>}
           {!loading && !loadError && section === "Customers" && <Customers items={data.customers}/>}
           {!loading && !loadError && section === "Healing plans" && <HealingPlansPanel customers={data.customers} healers={data.healers} programs={data.programs}/>}
           {!loading && !loadError && section === "Sessions" && <Sessions items={data.sessions} mutate={mutate}/>}
@@ -581,7 +638,7 @@ function Overview({ data, go }: { data: WorkspaceData; go: (section: SectionName
 function Bookings({ data, schedule, mutate }: { data: WorkspaceData; schedule: (appointment: AdminAppointment) => void; mutate: (path: string, method: string, body?: unknown, success?: string) => Promise<boolean> }) {
   return <Panel title="Appointment requests">
     <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>REFERENCE</th><th>CUSTOMER</th><th>PROGRAM</th><th>REQUESTED TIME</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>
-      {data.appointments.map((item) => <tr key={item.id}><td className="mono">{item.bookingReference}</td><td><strong>{item.customerName}</strong><small>{item.customerPhone}{item.customerEmail ? ` · ${item.customerEmail}` : ""}</small></td><td>{item.programSlug}<small>{item.sessionType}</small></td><td>{displayDate(item.requestedStartAt)}<small>{APP_TIME_ZONE_LABEL}</small></td><td><span className={`admin-pill ${statusTone(item.status)}`}>{statusLabel(item.status)}</span></td><td><div className="row-actions">{item.status === "PENDING" && <><button className="admin-button tiny primary" onClick={() => schedule(item)}>Approve</button><button className="admin-button tiny danger" onClick={() => void mutate(`/admin/appointments/${item.id}/status`, "PATCH", { status: "REJECTED" }, "Request rejected.")}>Reject</button></>}{["CONFIRMED", "RESCHEDULED"].includes(item.status) && <button className="admin-button tiny secondary" onClick={() => void mutate(`/admin/appointments/${item.id}/status`, "PATCH", { status: "COMPLETED" }, "Appointment marked complete.")}>Complete</button>}</div></td></tr>)}
+      {data.appointments.map((item) => <tr key={item.id}><td className="mono">{item.bookingReference}</td><td><strong>{item.customerName}</strong><small>{item.customerPhone}{item.customerEmail ? ` · ${item.customerEmail}` : ""}</small></td><td>{item.bookingType === "THURSDAY_CAMP" ? "FREE Thursday Healing Camp" : item.programSlug}<small>{item.bookingType === "THURSDAY_CAMP" ? item.campDate : item.sessionType}</small></td><td>{displayDate(item.requestedStartAt)}<small>{APP_TIME_ZONE_LABEL}</small></td><td><span className={`admin-pill ${statusTone(item.status)}`}>{statusLabel(item.status)}</span></td><td><div className="row-actions">{item.status === "PENDING" && <><button className="admin-button tiny primary" onClick={() => schedule(item)}>Approve</button><button className="admin-button tiny danger" onClick={() => void mutate(`/admin/appointments/${item.id}/status`, "PATCH", { status: "REJECTED" }, "Request rejected.")}>Reject</button></>}{["CONFIRMED", "RESCHEDULED"].includes(item.status) && <button className="admin-button tiny secondary" onClick={() => void mutate(`/admin/appointments/${item.id}/status`, "PATCH", { status: "COMPLETED" }, "Appointment marked complete.")}>Complete</button>}</div></td></tr>)}
     </tbody></table></div>{data.appointments.length === 0 && <p className="admin-muted">No appointment requests yet.</p>}
   </Panel>;
 }

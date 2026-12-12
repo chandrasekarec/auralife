@@ -1,6 +1,7 @@
 package com.auralife.api.entity;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -63,6 +64,9 @@ public class Appointment {
     @Column(name = "booking_type", nullable = false, length = 20)
     private BookingType bookingType = BookingType.PAID;
 
+    @Column(name = "camp_date")
+    private LocalDate campDate;
+
     @Column(name = "idempotency_key", unique = true, length = 80)
     private String idempotencyKey;
 
@@ -106,6 +110,32 @@ public class Appointment {
         this.status = AppointmentStatus.PENDING;
     }
 
+    public Appointment(
+        Customer customer,
+        Program program,
+        OffsetDateTime requestedStartAt,
+        String timezone,
+        SessionType sessionType,
+        String requestSource,
+        String idempotencyKey,
+        String requestFingerprint,
+        BookingType bookingType,
+        LocalDate campDate
+    ) {
+        this(
+            customer,
+            program,
+            requestedStartAt,
+            timezone,
+            sessionType,
+            requestSource,
+            idempotencyKey,
+            requestFingerprint,
+            bookingType
+        );
+        this.campDate = campDate;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();
@@ -140,6 +170,10 @@ public class Appointment {
 
     public BookingType getBookingType() {
         return bookingType;
+    }
+
+    public LocalDate getCampDate() {
+        return campDate;
     }
 
     public String getTimezone() {

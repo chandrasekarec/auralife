@@ -118,8 +118,11 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .btn { border:0; border-radius:999px; padding:13px 20px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
 .btn-primary { background:var(--theme-brand); color:var(--theme-brand-text); box-shadow:0 8px 24px var(--theme-brand-shadow); }
 .btn-outline { background:var(--theme-surface); color:var(--theme-brand); border:1px solid var(--theme-line); }
-.hero { min-height:650px; display:flex; align-items:center; position:relative; overflow:hidden; background:linear-gradient(90deg,var(--theme-gradient-a) 0%,var(--theme-gradient-a) 58%,var(--theme-gradient-b) 58%,var(--theme-gradient-c) 100%); }
-.hero-inner { display:grid; grid-template-columns:56% 44%; align-items:center; }
+.hero { min-height:650px; display:flex; align-items:center; position:relative; overflow:hidden; background:var(--theme-gradient-a); }
+.hero-inner { display:grid; grid-template-columns:56% 44%; align-items:center; position:relative; z-index:2; }
+.hero-sanctuary { position:absolute !important; inset:0 0 0 auto; width:52%; margin:0; overflow:hidden; background-image:url("/images/home-sanctuary.avif"); background-position:center; background-size:cover; background-repeat:no-repeat; }
+.hero-sanctuary::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,var(--theme-gradient-a) 0%,color-mix(in srgb,var(--theme-gradient-a) 72%,transparent) 16%,transparent 46%); }
+.hero-photo-spacer { min-height:510px; }
 .eyebrow { color:var(--theme-eyebrow); font-size:12px; font-weight:800; letter-spacing:2.3px; text-transform:uppercase; }
 .hero h1 { max-width:680px; margin:18px 0 20px; font-size:68px; line-height:1.02; letter-spacing:-3px; }
 .hero h1 em { color:var(--theme-emphasis); font-style:italic; }
@@ -136,6 +139,29 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .section-head.center { text-align:center;margin-inline:auto; }
 .section h2 { margin:12px 0 14px;font-size:43px;line-height:1.12;letter-spacing:-1.5px;color:var(--theme-ink); }
 .muted { color:var(--theme-muted);line-height:1.75; }
+.healing-camp-section { padding:68px 0; background:var(--theme-surface-2); }
+.healing-camp-card { display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:42px; align-items:center; padding:34px; border:1px solid var(--theme-line); border-radius:24px; background:var(--theme-surface); box-shadow:0 18px 55px var(--theme-shadow-soft); }
+.healing-camp-copy h2 { margin:10px 0 12px; font-size:42px; }
+.healing-camp-copy > p { max-width:720px; margin:0; color:var(--theme-muted); line-height:1.75; }
+.healing-camp-eyebrow { display:flex; align-items:center; gap:7px; color:var(--theme-eyebrow); font-size:12px; font-weight:800; letter-spacing:1.8px; text-transform:uppercase; }
+.healing-camp-facts { display:flex; flex-wrap:wrap; gap:10px; margin:22px 0; }
+.healing-camp-facts span { display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:999px; background:var(--theme-chip-bg); color:var(--theme-chip-text); font-size:12px; }
+.healing-camp-facts .healing-camp-free { background:var(--theme-accent); color:var(--theme-inverse-text); }
+.healing-camp-address { display:flex; gap:11px; align-items:flex-start; padding-top:17px; border-top:1px solid var(--theme-line-2); color:var(--theme-brand); }
+.healing-camp-address div { display:grid; gap:4px; }
+.healing-camp-address small,.healing-camp-location small { color:var(--theme-muted-2); font-size:11px; }
+.healing-camp-address a { color:var(--theme-ink); font-weight:700; line-height:1.55; text-decoration:none; }
+.healing-camp-address a:hover { text-decoration:underline; }
+.healing-camp-location { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-top:18px; padding:15px; border-radius:14px; background:var(--theme-bg); }
+.healing-camp-location div { display:grid; gap:4px; }
+.healing-camp-location strong { color:var(--theme-ink); font-size:17px; }
+.healing-camp-location-button { display:flex; align-items:center; gap:7px; border:1px solid var(--theme-line); border-radius:999px; padding:9px 12px; background:var(--theme-surface); color:var(--theme-brand); font-weight:700; cursor:pointer; }
+.healing-camp-location-button:disabled { opacity:.65; cursor:wait; }
+.healing-camp-location-note { margin:10px 0 0; color:var(--theme-muted); font-size:12px; }
+.healing-camp-actions { display:grid; gap:14px; padding:26px; border-radius:18px; background:var(--theme-inverse); color:var(--theme-inverse-text); }
+.healing-camp-actions p { margin:0; color:var(--theme-inverse-muted); line-height:1.65; font-size:13px; }
+.healing-camp-free-badge { width:max-content; padding:7px 12px; border-radius:999px; background:var(--theme-accent); color:var(--theme-inverse-text); font-size:12px; font-weight:900; letter-spacing:1.2px; }
+.healing-camp-actions .btn { width:100%; justify-content:center; }
 .package-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:16px; }
 .package-card { background:var(--theme-surface);border:1px solid var(--theme-line);border-radius:18px;padding:24px;min-height:250px;display:flex;flex-direction:column;box-shadow:0 12px 40px var(--theme-shadow-soft);transition:.25s; }
 .package-card:hover { transform:translateY(-5px);box-shadow:0 20px 45px var(--theme-shadow); }
@@ -160,10 +186,10 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .quote p { line-height:1.7;color:var(--theme-muted); }
 .quote-meta { font-size:12px;color:var(--theme-muted-2); }
 @media(max-width:900px) {
-  .nav-links a:not(.btn){display:none}.hero{background:linear-gradient(160deg,var(--theme-gradient-a) 0%,var(--theme-gradient-a) 70%,var(--theme-gradient-c) 70%)}.hero-inner{grid-template-columns:1fr;padding:50px 0 20px}.hero h1{font-size:48px}.chakra-art{height:360px}.chakra-ring{width:280px;height:280px}.chakra-ring:nth-child(2){width:220px;height:220px}.package-grid{grid-template-columns:1fr 1fr}.condition-layout{grid-template-columns:1fr}.testimonial-strip{grid-template-columns:1fr}
+  .nav-links a:not(.btn){display:none}.hero{background:var(--theme-gradient-a)}.hero-inner{grid-template-columns:1fr;padding:50px 0 20px}.hero h1{font-size:48px}.hero-sanctuary{width:100%;height:360px;top:auto;bottom:0}.hero-sanctuary::after{background:linear-gradient(180deg,var(--theme-gradient-a) 0%,color-mix(in srgb,var(--theme-gradient-a) 78%,transparent) 25%,transparent 60%)}.hero-photo-spacer{min-height:360px}.package-grid{grid-template-columns:1fr 1fr}.condition-layout{grid-template-columns:1fr}.testimonial-strip{grid-template-columns:1fr}.healing-camp-card{grid-template-columns:1fr}
 }
 @media(max-width:600px) {
-  .container{width:min(100% - 28px,1180px)}.topbar-inner{justify-content:center}.topbar .private-note{display:none}.nav{height:68px}.nav-links .nav-admin{display:none}.brand-name{font-size:17px}.hero h1{font-size:39px;letter-spacing:-2px}.hero-copy{font-size:15px}.hero-actions{flex-direction:column}.hero-actions .btn{width:100%}.section{padding:64px 0}.section h2{font-size:34px}.package-grid{grid-template-columns:1fr}.chakra-map{grid-template-columns:repeat(2,1fr)}
+  .container{width:min(100% - 28px,1180px)}.topbar-inner{justify-content:center}.topbar .private-note{display:none}.nav{height:68px}.nav-links .nav-admin{display:none}.brand-name{font-size:17px}.hero h1{font-size:39px;letter-spacing:-2px}.hero-copy{font-size:15px}.hero-actions{flex-direction:column}.hero-actions .btn{width:100%}.hero-sanctuary{height:228px}.hero-photo-spacer{min-height:228px}.section{padding:64px 0}.section h2{font-size:34px}.package-grid{grid-template-columns:1fr}.chakra-map{grid-template-columns:repeat(2,1fr)}.healing-camp-card{padding:22px;gap:24px}.healing-camp-copy h2{font-size:34px}.healing-camp-location{align-items:flex-start;flex-direction:column}.healing-camp-actions{padding:20px}
 }
 
 .portal{min-height:100vh;background:var(--theme-bg)}.portal-nav{height:76px;padding:0 5%;display:flex;align-items:center;justify-content:space-between;background:var(--theme-bg);border-bottom:1px solid var(--theme-line-2)}.back-link{display:flex;align-items:center;gap:7px;color:var(--theme-muted);text-decoration:none;font-size:13px}.booking-layout{display:grid;grid-template-columns:30% 70%;max-width:1180px;margin:32px auto 70px}.booking-aside{background:var(--theme-inverse);color:var(--theme-inverse-text);padding:48px 42px;border-radius:18px 0 0 18px}.booking-aside h1{font-size:42px;line-height:1.1;margin:16px 0}.booking-aside p{color:var(--theme-inverse-muted);line-height:1.75;font-size:14px}.aside-step{display:flex;align-items:center;gap:12px;margin-top:18px;color:var(--theme-inverse-muted);font-size:13px}.aside-step b{width:28px;height:28px;border-radius:50%;background:var(--theme-inverse-soft-bg);display:grid;place-items:center}.booking-form{background:var(--theme-surface);padding:38px 48px;border-radius:0 18px 18px 0}.form-heading{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--theme-line-2);padding-bottom:24px}.form-heading h2{margin:7px 0 0;text-transform:capitalize}.sample-toggle{display:flex;flex-direction:column;font-size:11px;color:var(--theme-muted)}.sample-toggle select{margin-top:6px;border:1px solid var(--theme-line-2);border-radius:8px;padding:9px;background:var(--theme-surface)}.form-section{border-bottom:1px solid var(--theme-line-2);padding:25px 0}.form-section h3{margin:0 0 16px;font-size:15px}.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field-grid label{display:flex;flex-direction:column;gap:7px;font-size:12px;color:var(--theme-text)}.field-grid input,.field-grid select,.booking-form textarea{width:100%;border:1px solid var(--theme-input-border);border-radius:9px;padding:12px;background:var(--theme-input-bg);color:var(--theme-input-text);outline:none}.field-grid input:focus,.field-grid select:focus,.booking-form textarea:focus{border-color:var(--theme-focus-border);box-shadow:0 0 0 3px var(--theme-focus-ring)}.booking-form textarea{resize:vertical}.condition-picks{display:flex;flex-wrap:wrap;gap:8px}.condition-picks button{border:1px solid var(--theme-line);background:var(--theme-surface);color:var(--theme-muted);border-radius:999px;padding:9px 12px;font-size:12px;cursor:pointer}.condition-picks button.selected{background:var(--theme-surface-2);border-color:var(--theme-focus-border);color:var(--theme-brand)}.form-copy{font-size:12px;color:var(--theme-muted);margin:-8px 0 12px}.voice-row{display:flex;align-items:center;gap:10px;margin:15px 0 9px;font-size:11px;color:var(--theme-muted-2)}.mic{border:0;border-radius:999px;padding:9px 12px;background:var(--theme-chip-bg);color:var(--theme-brand);display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12px}.mic.listening{background:var(--theme-line-2)}.upload-box{margin:22px 0;min-height:92px;border:1px dashed var(--theme-line-2);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--theme-muted);cursor:pointer}.upload-box strong{color:var(--theme-text);margin:5px 0 2px}.upload-box span{font-size:11px}.upload-box input{display:none}.submit-btn{width:100%}.portal-success{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px}.portal-success h1{font-size:44px;margin:18px 0 8px}.portal-success p{color:var(--theme-muted);margin-bottom:24px}
@@ -185,6 +211,10 @@ button,a { -webkit-tap-highlight-color:transparent; }
 .booking-progress li small { font-size:10px; line-height:1.3; }
 .booking-progress li.current small { color:var(--theme-brand); font-weight:750; }
 .booking-wizard-form { padding:clamp(20px,4vw,36px); border:1px solid var(--theme-line-2); border-radius:16px; background:var(--theme-surface); box-shadow:0 10px 32px var(--theme-shadow-soft); }
+.camp-booking-form { display:grid; gap:28px; }
+.camp-booking-details { display:flex; flex-wrap:wrap; gap:10px; padding-bottom:22px; border-bottom:1px solid var(--theme-line-2); }
+.camp-booking-details span,.camp-booking-details a { display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:999px; background:var(--theme-chip-bg); color:var(--theme-chip-text); font-size:12px; text-decoration:none; }
+.camp-booking-details a { background:var(--theme-surface-2); color:var(--theme-brand); }
 .booking-step-panel { min-width:0; margin:0; padding:0; border:0; }
 .booking-step-panel[hidden] { display:none !important; }
 .booking-step-panel legend { width:100%; margin-bottom:12px; color:var(--theme-ink); font-family:var(--font-playfair),Georgia,serif; font-size:24px; font-weight:700; }
@@ -1558,7 +1588,7 @@ button,a { -webkit-tap-highlight-color:transparent; }
 }
 
 @media(max-width:700px) {
-  .hero { background:linear-gradient(160deg,var(--theme-gradient-a) 0%,var(--theme-gradient-a) 76%,var(--theme-gradient-c) 76%,var(--theme-gradient-c) 100%); }
+  .hero { background:var(--theme-gradient-a); }
   .hero-inner { grid-template-columns:minmax(0,1fr); gap:8px; padding:36px 0 16px; }
   .hero h1 { max-width:620px; margin:14px 0 16px; font-size:clamp(31px,8.7vw,39px); line-height:1.12; letter-spacing:-1.1px; }
   .hero-copy { max-width:560px; margin:0; font-size:14px; }

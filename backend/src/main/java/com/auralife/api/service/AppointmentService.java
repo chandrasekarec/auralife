@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -28,6 +29,7 @@ import com.auralife.api.dto.AppointmentConfirmationResponse;
 import com.auralife.api.dto.AppointmentStatusUpdateRequest;
 import com.auralife.api.dto.BookingStatusRequest;
 import com.auralife.api.dto.BookingStatusResponse;
+import com.auralife.api.dto.CampBookingRequest;
 import com.auralife.api.dto.GuestAppointmentRequest;
 import com.auralife.api.dto.PageResponse;
 import com.auralife.api.entity.Appointment;
@@ -41,6 +43,7 @@ import com.auralife.api.entity.Healer;
 import com.auralife.api.entity.HealerAvailability;
 import com.auralife.api.entity.HealerAvailabilityException;
 import com.auralife.api.entity.Program;
+import com.auralife.api.entity.SessionType;
 import com.auralife.api.entity.TherapySession;
 import com.auralife.api.entity.TherapySessionStatus;
 import com.auralife.api.entity.UserAccount;
@@ -128,7 +131,7 @@ public class AppointmentService {
         GuestAppointmentRequest request,
         String idempotencyKey
     ) {
-        return requestAppointment(request, idempotencyKey, null, false);
+        return requestAppointment(request, idempotencyKey, null, false, null, null);
     }
 
     @Transactional
@@ -137,14 +140,53 @@ public class AppointmentService {
         String idempotencyKey,
         UUID userId
     ) {
-        return requestAppointment(request, idempotencyKey, userId, true);
+        return requestAppointment(request, idempotencyKey, userId, true, null, null);
+    }
+
+    @Transactional
+    public AppointmentConfirmationResponse requestCampAppointment(
+        CampBookingRequest request,
+        String idempotencyKey,
+        UUID userId,
+        LocalTime startTime
+    ) {
+        OffsetDateTime requestedStartAt = request.campDate()
+            .atTime(startTime)
+            .atZone(IndiaTime.ZONE)
+            .toOffsetDateTime();
+        GuestAppointmentRequest appointmentRequest = new GuestAppointmentRequest(
+            request.fullName(),
+            request.phoneE164(),
+            request.email(),
+            request.city(),
+            request.country(),
+            "free-sample",
+            requestedStartAt,
+            IndiaTime.ZONE_ID,
+            SessionType.IN_PERSON,
+            request.privacyConsentAccepted(),
+            request.wellnessDisclaimerAccepted(),
+            request.emailNotificationsConsentAccepted(),
+            request.whatsappNotificationsConsentAccepted(),
+            null
+        );
+        return requestAppointment(
+            appointmentRequest,
+            idempotencyKey,
+            userId,
+            false,
+            BookingType.THURSDAY_CAMP,
+            request.campDate()
+        );
     }
 
     private AppointmentConfirmationResponse requestAppointment(
         GuestAppointmentRequest request,
         String idempotencyKey,
         UUID userId,
-        boolean requireAvailability
+        boolean requireAvailability,
+        BookingType forcedBookingType,
+        LocalDate campDate
     ) {
         UUID key;
         try {
@@ -204,12 +246,26 @@ public class AppointmentService {
                     "Customer account was not found."
                 ));
 
+        if (campDate != null && appointmentRepository.countCustomerCampBookingsOnDate(
+            customer.getId(),
+            campDate,
+            List.of(AppointmentStatus.REJECTED, AppointmentStatus.CANCELLED)
+        ) > 0) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "CAMP_BOOKING_EXISTS",
+                "A free Thursday Healing Camp booking already exists for this customer and camp date."
+            );
+        }
+
         OffsetDateTime requestedStartAt = IndiaTime.normalize(request.requestedStartAt());
         UUID healerId = resolveBookingHealer(request, requestedStartAt, requireAvailability);
-        BookingType bookingType = customer.getFreeSampleUsedAt() == null
-            ? BookingType.FREE_SAMPLE
-            : BookingType.PAID;
-        if (bookingType == BookingType.FREE_SAMPLE) {
+        BookingType bookingType = forcedBookingType != null
+            ? forcedBookingType
+            : customer.getFreeSampleUsedAt() == null
+                ? BookingType.FREE_SAMPLE
+                : BookingType.PAID;
+        if (forcedBookingType == null && bookingType == BookingType.FREE_SAMPLE) {
             customer.setFreeSampleUsedAt(OffsetDateTime.now(IndiaTime.ZONE));
             customerRepository.save(customer);
         }
@@ -231,7 +287,8 @@ public class AppointmentService {
             userId == null ? "GUEST" : "CUSTOMER_ACCOUNT",
             normalizedKey,
             fingerprint,
-            bookingType
+            bookingType,
+            campDate
         ));
         historyRepository.save(new AppointmentStatusHistory(
             appointment,

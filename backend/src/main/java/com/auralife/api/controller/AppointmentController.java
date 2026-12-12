@@ -3,10 +3,12 @@ package com.auralife.api.controller;
 import com.auralife.api.dto.AppointmentConfirmationResponse;
 import com.auralife.api.dto.BookingStatusRequest;
 import com.auralife.api.dto.BookingStatusResponse;
+import com.auralife.api.dto.CampBookingRequest;
 import com.auralife.api.dto.GuestAppointmentRequest;
 import com.auralife.api.dto.PageResponse;
 import com.auralife.api.dto.AdminAppointmentResponse;
 import com.auralife.api.service.AppointmentService;
+import com.auralife.api.service.HealingCampService;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -26,9 +28,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/appointments")
 public class AppointmentController {
     private final AppointmentService appointmentService;
+    private final HealingCampService healingCampService;
 
-    public AppointmentController(AppointmentService appointmentService) {
+    public AppointmentController(
+        AppointmentService appointmentService,
+        HealingCampService healingCampService
+    ) {
         this.appointmentService = appointmentService;
+        this.healingCampService = healingCampService;
     }
 
     @PostMapping
@@ -38,6 +45,17 @@ public class AppointmentController {
         @RequestHeader("Idempotency-Key") String idempotencyKey
     ) {
         return appointmentService.requestGuestAppointment(request, idempotencyKey);
+    }
+
+    @PostMapping("/camp")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AppointmentConfirmationResponse requestCampAppointment(
+        @Valid @RequestBody CampBookingRequest request,
+        @RequestHeader("Idempotency-Key") String idempotencyKey,
+        @AuthenticationPrincipal Jwt jwt
+    ) {
+        UUID userId = jwt == null ? null : UUID.fromString(jwt.getSubject());
+        return healingCampService.book(request, idempotencyKey, userId);
     }
 
     @PostMapping("/status")
