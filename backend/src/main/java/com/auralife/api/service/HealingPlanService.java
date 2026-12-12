@@ -171,8 +171,22 @@ public class HealingPlanService {
         HealingPlan plan = planForUpdate(planId);
         String currency = request.currency().trim().toUpperCase();
         String reference = request.paymentReference() == null
-            ? "AL-PAY-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase()
+            ? null
             : request.paymentReference().trim();
+        if (reference != null && reference.isBlank()) {
+            reference = null;
+        }
+        if (reference == null) {
+            do {
+                reference = "AL-PAY-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
+            } while (paymentRepository.existsByPaymentReference(reference));
+        } else if (paymentRepository.existsByPaymentReference(reference)) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "PAYMENT_REFERENCE_EXISTS",
+                "A payment with this reference already exists."
+            );
+        }
         Payment payment = paymentRepository.save(new Payment(
             plan.getCustomer(),
             plan,
@@ -242,10 +256,12 @@ public class HealingPlanService {
         List<HealingPlanSession> existing = healingPlanSessionRepository
             .findByPlanIdAndPeriodMonthOrderBySlotIndexAsc(planId, periodMonth);
         int toCreate = Math.max(0, plan.getMonthlyFrequency() - existing.size());
-        int nextSlot = existing.stream()
-            .mapToInt(HealingPlanSession::getSlotIndex)
-            .max()
-            .orElse(0) + 1;
+        int nextSlot = 1;
+        for (HealingPlanSession session : existing) {
+            if (session != null) {
+                nextSlot = Math.max(nextSlot, session.getSlotIndex() + 1);
+            }
+        }
         for (int index = 0; index < toCreate; index++) {
             healingPlanSessionRepository.save(new HealingPlanSession(
                 plan,

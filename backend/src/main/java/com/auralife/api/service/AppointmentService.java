@@ -259,7 +259,7 @@ public class AppointmentService {
         }
 
         OffsetDateTime requestedStartAt = IndiaTime.normalize(request.requestedStartAt());
-        UUID healerId = resolveBookingHealer(request, requestedStartAt, requireAvailability);
+        resolveBookingHealer(request, requestedStartAt, requireAvailability);
         BookingType bookingType = forcedBookingType != null
             ? forcedBookingType
             : customer.getFreeSampleUsedAt() == null
@@ -579,30 +579,16 @@ public class AppointmentService {
         log.info("Found {} active availability windows for healer {}", availabilities.size(), healerId);
         List<String> availabilityDetails = new ArrayList<>();
         for (HealerAvailability availability : availabilities) {
-            log.info("##### date {} to {} start {} end {}", availability.getEffectiveFrom(), availability.getEffectiveTo(), availability.getStartTime(), availability.getEndTime());
-            log.info("Checking availability window {} for healer {}", availability.getId(), healerId);
             ZonedDateTime localStart = startAt.atZoneSameInstant(IndiaTime.ZONE);
-            log.info("Converted requested start {} to local zone {} as {}", startAt, IndiaTime.ZONE, localStart);
             ZonedDateTime localEnd = endAt.atZoneSameInstant(IndiaTime.ZONE);
-            log.info("Converted requested end {} to local zone {} as {}", endAt, IndiaTime.ZONE, localEnd);
             LocalDate localDate = localStart.toLocalDate();
-            log.info("Local availability date for healer {}: {}", healerId, localDate);
             boolean effective = (availability.getEffectiveFrom() == null || !localDate.isBefore(availability.getEffectiveFrom()))
                 && (availability.getEffectiveTo() == null || !localDate.isAfter(availability.getEffectiveTo()));
-            log.info("Availability window {} effective status: {}", availability.getId(), effective);
             short weekday = (short) (localStart.getDayOfWeek().getValue() % 7);
-            log.info("Requested weekday value for healer {}: {}", healerId, weekday);
-            log.info("@@@@@@@@@@ Availability window {} weekday value: {} also weekday: {}", availability.getId(), availability.getWeekday(), weekday);
             boolean weekdayMatches = availability.getWeekday() == weekday;
-            log.info("Availability window {} weekday match: {}", availability.getId(), weekdayMatches);
-            log.info("Availability window {} start time: {} end time: {}", availability.getId(), availability.getStartTime(), availability.getEndTime());
-            log.info("@@@@@@@@@@ Availability window {} time-range match: {}",localStart.toLocalDate(), localEnd.toLocalDate());
             boolean sameLocalDay = localStart.toLocalDate().equals(localEnd.toLocalDate());
-            log.info("Availability window {} same-local-day check: {}", availability.getId(), sameLocalDay);
-            log.info("@@@@@@@@@@ Availability window localStart.toLocalTime{} localEnd.toLocalTime(): {} and availability.getStartTime {}, availability.getEndTime{}",localStart.toLocalTime(), localEnd.toLocalTime(), availability.getStartTime(), availability.getEndTime());
             boolean withinTimes = !localStart.toLocalTime().isBefore(availability.getStartTime())
                 && !localEnd.toLocalTime().isAfter(availability.getEndTime());
-            log.info("Availability window {} time-range match: {}", availability.getId(), withinTimes);
             boolean matches = effective && weekdayMatches && sameLocalDay && withinTimes;
             log.info("Availability window {} overall match: {}", availability.getId(), matches);
             availabilityDetails.add(

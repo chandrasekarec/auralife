@@ -685,6 +685,9 @@ function HealingPlansPanel({
   programs: AdminProgram[];
 }) {
   const [plans, setPlans] = useState<AdminHealingPlan[]>([]);
+  const [customerOptions, setCustomerOptions] = useState<AdminCustomer[]>(customers);
+  const [customersLoading, setCustomersLoading] = useState(true);
+  const [customerLoadError, setCustomerLoadError] = useState("");
   const [customerId, setCustomerId] = useState(customers[0]?.id ?? "");
   const [healerId, setHealerId] = useState(healers[0]?.id ?? "");
   const [programId, setProgramId] = useState(programs[0]?.id ?? "");
@@ -706,6 +709,44 @@ function HealingPlansPanel({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadCustomers() {
+      const pageSize = 100;
+      const firstPage = await adminRequest<ApiPage<AdminCustomer>>(
+        `/admin/customers?page=0&size=${pageSize}`,
+      );
+      const loaded = [...firstPage.content];
+
+      for (let page = 1; page < firstPage.totalPages; page += 1) {
+        const nextPage = await adminRequest<ApiPage<AdminCustomer>>(
+          `/admin/customers?page=${page}&size=${pageSize}`,
+        );
+        loaded.push(...nextPage.content);
+      }
+
+      if (active) {
+        setCustomerOptions(loaded);
+        setCustomerId((current) => current || loaded[0]?.id || "");
+      }
+    }
+
+    void loadCustomers()
+      .catch((loadError: unknown) => {
+        if (active) {
+          setCustomerLoadError(loadError instanceof Error ? loadError.message : "Customers could not be loaded.");
+        }
+      })
+      .finally(() => {
+        if (active) setCustomersLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const selectedPlan = plans.find((plan) => plan.customerId === customerId);
   const monthSessions = useMemo(
     () => sessions.filter((session) => session.periodMonth.slice(0, 7) === yearMonth),
@@ -723,6 +764,19 @@ function HealingPlansPanel({
   const refreshSessions = useCallback(async (planId: string) => {
     const nextSessions = await adminRequest<AdminHealingPlanSession[]>(`/admin/healing-plans/${planId}/sessions`);
     setSessions(nextSessions);
+    setScheduleDrafts((current) => {
+      const next = { ...current };
+      nextSessions.forEach((session) => {
+        if (next[session.id]) return;
+        if (session.scheduledStartAt) {
+          const [date, time] = dateTimeInputInIndia(session.scheduledStartAt).split("T");
+          next[session.id] = { date, time: time.slice(0, 5) };
+        } else {
+          next[session.id] = { date: "", time: "" };
+        }
+      });
+      return next;
+    });
   }, []);
 
   const refreshAvailability = useCallback(async () => {
@@ -737,54 +791,44 @@ function HealingPlansPanel({
   }, [bounds.end, bounds.start, selectedPlan]);
 
   useEffect(() => {
-    void refreshPlans().catch((refreshError: unknown) => {
-      setError(refreshError instanceof Error ? refreshError.message : "Healing plans could not be loaded.");
-    });
+    const timer = window.setTimeout(() => {
+      void refreshPlans().catch((refreshError: unknown) => {
+        setError(refreshError instanceof Error ? refreshError.message : "Healing plans could not be loaded.");
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [refreshPlans]);
 
   useEffect(() => {
-    if (selectedPlan) {
-      setHealerId(selectedPlan.healerId);
-      setProgramId(selectedPlan.programId);
-      setMonthlyFrequency(selectedPlan.monthlyFrequency);
-      setSessionType(selectedPlan.sessionType);
-      setStartsOn(selectedPlan.startsOn);
-      setEndsOn(selectedPlan.endsOn ?? "");
-      setPaymentId("");
-      setTransactionReference("");
-      void refreshSessions(selectedPlan.id).catch((refreshError: unknown) => {
-        setError(refreshError instanceof Error ? refreshError.message : "Healing sessions could not be loaded.");
-      });
-    } else {
-      setSessions([]);
-    }
+    const timer = window.setTimeout(() => {
+      if (selectedPlan) {
+        setHealerId(selectedPlan.healerId);
+        setProgramId(selectedPlan.programId);
+        setMonthlyFrequency(selectedPlan.monthlyFrequency);
+        setSessionType(selectedPlan.sessionType);
+        setStartsOn(selectedPlan.startsOn);
+        setEndsOn(selectedPlan.endsOn ?? "");
+        setPaymentId("");
+        setTransactionReference("");
+        void refreshSessions(selectedPlan.id).catch((refreshError: unknown) => {
+          setError(refreshError instanceof Error ? refreshError.message : "Healing sessions could not be loaded.");
+        });
+      } else {
+        setSessions([]);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [refreshSessions, selectedPlan]);
 
   useEffect(() => {
-    setScheduleDrafts((current) => {
-      const next = { ...current };
-      sessions.forEach((session) => {
-        if (next[session.id]) return;
-        if (session.scheduledStartAt) {
-          const [date, time] = dateTimeInputInIndia(session.scheduledStartAt).split("T");
-          next[session.id] = { date, time: time.slice(0, 5) };
-        } else {
-          next[session.id] = { date: "", time: "" };
-        }
-      });
-      return next;
-    });
-  }, [sessions]);
-
-  useEffect(() => {
-    if (!selectedPlan || selectedPlan.status !== "ACTIVE") {
-      setAvailableDates([]);
-      return;
-    }
     const timer = window.setTimeout(() => {
-      void refreshAvailability().catch((refreshError: unknown) => {
-        setError(refreshError instanceof Error ? refreshError.message : "Available dates could not be loaded.");
-      });
+      if (!selectedPlan || selectedPlan.status !== "ACTIVE") {
+        setAvailableDates([]);
+      } else {
+        void refreshAvailability().catch((refreshError: unknown) => {
+          setError(refreshError instanceof Error ? refreshError.message : "Available dates could not be loaded.");
+        });
+      }
     }, 0);
     return () => window.clearTimeout(timer);
   }, [refreshAvailability, selectedPlan]);
@@ -997,12 +1041,25 @@ function HealingPlansPanel({
 
   return (
     <Panel title="Customer-specific healing plans">
-      <label>Customer
-        <select value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
-          {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.fullName} · {customer.phoneE164}</option>)}
+      <label className="customer-picker">
+        <span>Customer</span>
+        <select
+          aria-label="Customer"
+          value={customerId}
+          disabled={customersLoading && customerOptions.length === 0}
+          onChange={(event) => setCustomerId(event.target.value)}
+        >
+          <option value="">Select a customer</option>
+          {customerOptions.map((customer) => (
+            <option key={customer.id} value={customer.id}>
+              {customer.fullName} · {customer.phoneE164}
+            </option>
+          ))}
         </select>
       </label>
-      {customers.length === 0 && <p className="admin-error">No customer records are available.</p>}
+      {customersLoading && <p className="admin-muted">Loading customers...</p>}
+      {customerLoadError && <p className="admin-error" role="alert">Customer loading failed: {customerLoadError}</p>}
+      {!customersLoading && customerOptions.length === 0 && <p className="admin-error">No customer records are available.</p>}
       {customerId && (
         <>
           <form className="admin-form" onSubmit={savePlan}>

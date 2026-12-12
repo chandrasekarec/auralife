@@ -499,6 +499,32 @@
 .healing-plan-session-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .healing-plan-session-fields { display: grid; grid-template-columns: minmax(150px,1fr) minmax(150px,1fr) auto; align-items: end; gap: 10px; margin-top: 12px; }
 .healing-plan-session-fields label { min-width: 0; }
+.customer-picker {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 14px;
+  color: var(--theme-text, #66776e);
+  font-size: 11px;
+  font-weight: 700;
+}
+.customer-picker select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--theme-input-border, #dce5de);
+  border-radius: 8px;
+  background: var(--theme-input-bg, #fff);
+  color: var(--theme-input-text, #40544a);
+  font-size: 12px;
+  appearance: auto;
+  cursor: pointer;
+}
+.customer-picker select:focus-visible {
+  outline: 2px solid var(--theme-focus-border, #759b7c);
+  outline-offset: 2px;
+}
 .admin-resource-item > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #40544a; cursor: pointer; font-size: 11px; font-weight: 700; }
 .admin-resource-item[open] > summary { padding-bottom: 10px; border-bottom: 1px solid #f0f2f0; }
 .admin-json-editor { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
@@ -655,4 +681,98 @@
   .admin-top-actions .theme-selector-label { display: none; }
   .admin-top-actions .theme-selector-trigger { width: 34px; padding: 0; }
   .admin-form select,.admin-form input { min-height: 44px; font-size: 16px; }
+}
+
+.admin-app select,
+.admin-app .admin-select,
+.admin-app .chakra-select,
+.customer-picker select,
+.theme-default-field select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 40px;
+  min-height: 40px;
+  display: block;
+  box-sizing: border-box;
+  padding: 0 36px 0 12px;
+  border: 1px solid var(--theme-input-border, #dce5de);
+  border-radius: 8px;
+  outline: 0;
+  background-color: var(--theme-input-bg, #fff);
+  color: var(--theme-input-text, #40544a);
+  font-family: var(--font-inter), Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 38px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  appearance: auto;
+  -webkit-appearance: auto;
+  cursor: pointer;
+  overflow: visible;
+  position: relative;
+  z-index: 2;
+  transition: border-color .15s, box-shadow .15s, background-color .15s;
+}
+.admin-app select:disabled {
+  cursor: not-allowed;
+  opacity: .65;
+}
+.admin-app select option {
+  min-height: 40px;
+  background: var(--theme-input-bg, #fff);
+  color: var(--theme-input-text, #40544a);
+  font-size: 12px;
+  font-weight: 550;
+}
+.admin-app select:focus,
+.admin-app select:focus-visible,
+.admin-app .admin-select:focus,
+.admin-app .chakra-select:focus,
+.customer-picker select:focus,
+.theme-default-field select:focus {
+  border-color: var(--theme-focus-border, #759b7c);
+  box-shadow: 0 0 0 3px var(--theme-focus-ring, rgba(117,155,124,.16));
+  outline: none;
+}
+.admin-form,
+.customer-picker,
+.theme-default-field,
+.assessment-toolbar,
+.filter-control {
+  min-width: 0;
+}
+.admin-modal select {
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (max-width: 620px) {
+  .admin-app select,
+  .admin-app .admin-select,
+  .admin-app .chakra-select,
+  .customer-picker select,
+  .theme-default-field select {
+    height: 44px;
+    min-height: 44px;
+    padding-right: 40px;
+    font-size: 14px;
+    line-height: 42px;
+  }
+  .assessment-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .assessment-toolbar label:first-child {
+    grid-column: auto;
+  }
+  .filter-control,
+  .filter-control .admin-select {
+    width: 100%;
+    max-width: 100%;
+  }
+  .admin-modal {
+    max-height: calc(100vh - 36px);
+    overflow-y: auto;
+  }
 }
