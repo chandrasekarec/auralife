@@ -44,7 +44,7 @@ class GuestAppointmentTimezoneTests {
         String payload = """
             {
               "fullName": "Test Client",
-              "phoneE164": "+14155552671",
+              "phoneE164": "+12025550123",
               "programSlug": "%s",
               "requestedStartAt": "2026-12-18T16:00:00+05:30",
               "timezone": "Asia/Kolkata",
@@ -83,7 +83,7 @@ class GuestAppointmentTimezoneTests {
         String payload = """
             {
               "fullName": "Test Client",
-              "phoneE164": "+14155552671",
+              "phoneE164": "+12025550123",
               "programSlug": "unused-program",
               "requestedStartAt": "2026-12-18T16:00:00+05:30",
               "timezone": "America/New_York",
@@ -109,7 +109,7 @@ class GuestAppointmentTimezoneTests {
         String payload = """
             {
               "fullName": "Test Client",
-              "phoneE164": "+14155552671",
+              "phoneE164": "+12025550123",
               "programSlug": "unused-program",
               "requestedStartAt": "2026-12-18T10:30:00Z",
               "timezone": "Asia/Kolkata",

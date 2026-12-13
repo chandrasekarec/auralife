@@ -238,6 +238,9 @@ export type BookingRequest = {
   healingPurpose?: string;
   preferredTimeSlot?: string;
   clientPhotoUrl?: string;
+  wellnessCategoryId?: string;
+  wellnessSubcategoryId?: string;
+  wellnessProgramId?: string;
 };
 
 export type BookingResponse = {
@@ -293,6 +296,35 @@ export type AvailableDate = {
   capacity: number;
   remainingCapacity: number;
   slots: AvailableSlot[];
+};
+
+export type WellnessCategory = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  displayOrder: number;
+  active: boolean;
+};
+
+export type WellnessSubcategory = {
+  id: string;
+  categoryId: string;
+  name: string;
+  slug: string;
+  description: string;
+  displayOrder: number;
+  active: boolean;
+};
+
+export type WellnessProgram = {
+  id: string;
+  subcategoryId: string;
+  name: string;
+  slug: string;
+  description: string;
+  displayOrder: number;
+  active: boolean;
 };
 
 export type VoiceBookingExtraction = {
@@ -575,6 +607,18 @@ export async function submitCustomerBooking(
 export async function getBookingAvailability(from: string, to: string): Promise<AvailableDate[]> {
   const query = new URLSearchParams({ from, to });
   return getJson<AvailableDate[]>(`${API_BASE_URL}/appointments/availability?${query}`);
+}
+
+export async function getWellnessCategories(): Promise<WellnessCategory[]> {
+  return getJson<WellnessCategory[]>(`${API_BASE_URL}/wellness/categories`);
+}
+
+export async function getWellnessSubcategories(categoryId: string): Promise<WellnessSubcategory[]> {
+  return getJson<WellnessSubcategory[]>(`${API_BASE_URL}/wellness/categories/${encodeURIComponent(categoryId)}/subcategories`);
+}
+
+export async function getWellnessPrograms(subcategoryId: string): Promise<WellnessProgram[]> {
+  return getJson<WellnessProgram[]>(`${API_BASE_URL}/wellness/subcategories/${encodeURIComponent(subcategoryId)}/programs`);
 }
 
 export async function getHealingCampSettings(): Promise<HealingCampSettings> {

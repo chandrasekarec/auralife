@@ -78,9 +78,9 @@ class BookingRulesTests {
         program.setSessionDurationMinutes((short) 45);
         programRepository.saveAndFlush(program);
 
-        String phone = "+1415555" + String.format(
-            "%06d",
-            Math.floorMod(UUID.randomUUID().hashCode(), 1_000_000)
+        String phone = "+1202555" + String.format(
+            "%04d",
+            Math.floorMod(UUID.randomUUID().hashCode(), 10_000)
         );
         GuestAppointmentRequest first = request(slug, "2099-01-10T10:00:00+05:30", null, phone);
         GuestAppointmentRequest second = request(slug, "2099-01-11T10:00:00+05:30", null, phone);
@@ -137,9 +137,9 @@ class BookingRulesTests {
 
         LocalDate campDate = LocalDate.of(2099, 1, 1)
             .with(TemporalAdjusters.nextOrSame(DayOfWeek.THURSDAY));
-        String phone = "+1415555" + String.format(
-            "%06d",
-            Math.floorMod(UUID.randomUUID().hashCode(), 1_000_000)
+        String phone = "+1202555" + String.format(
+            "%04d",
+            Math.floorMod(UUID.randomUUID().hashCode(), 10_000)
         );
         CampBookingRequest request = new CampBookingRequest(
             "Camp Customer",
@@ -183,7 +183,7 @@ class BookingRulesTests {
     }
 
     private GuestAppointmentRequest request(String slug, String requestedStartAt) {
-        return request(slug, requestedStartAt, null, "+14155552671");
+        return request(slug, requestedStartAt, null,         "+12025550123");
     }
 
     private GuestAppointmentRequest request(

@@ -42,6 +42,8 @@ import {
   type AdminUser,
   type HealingCampSettings,
   type ApiPage,
+  type WellnessCategory,
+  type WellnessSubcategory,
 } from "../../lib/api";
 import "./admin.css";
 
@@ -56,6 +58,7 @@ const sections = [
   { name: "Healing plans", icon: HeartPulse },
   { name: "Sessions", icon: HeartPulse },
   { name: "Programs", icon: Package },
+  { name: "Wellness categories", icon: Package },
   { name: "Conditions", icon: Activity },
   { name: "Chakras", icon: Flower2 },
   { name: "FAQs", icon: MessageSquare },
@@ -536,6 +539,7 @@ export default function AdminPage() {
           {!loading && !loadError && section === "Healing plans" && <HealingPlansPanel customers={data.customers} healers={data.healers} programs={data.programs}/>}
           {!loading && !loadError && section === "Sessions" && <Sessions items={data.sessions} mutate={mutate}/>}
           {!loading && !loadError && section === "Programs" && <Programs items={data.programs} refresh={refresh} setDraft={setProgramDraft} draft={programDraft} newOpen={newProgramOpen} setNewOpen={setNewProgramOpen} save={saveProgram}/>}
+          {!loading && !loadError && section === "Wellness categories" && <WellnessCategoryManager/>}
           {!loading && !loadError && section === "Conditions" && <JsonManager title="Conditions" endpoint="/admin/conditions" items={data.conditions} example={'{\n  "slug": "",\n  "category": "health",\n  "name": "",\n  "description": "",\n  "sortOrder": 0,\n  "published": false\n}'} refresh={refresh} describe={(item) => `${item.name} · ${item.category} · ${item.published ? "Published" : "Draft"}`}/>}
           {!loading && !loadError && section === "Chakras" && <JsonManager title="Chakra information" endpoint="/admin/chakras" items={data.chakras} example={'{\n  "slug": "",\n  "color": "#668877",\n  "sortOrder": 1,\n  "name": "",\n  "location": "",\n  "description": "",\n  "active": false\n}'} refresh={refresh} describe={(item) => `${item.sortOrder}. ${item.name} · ${item.active ? "Active" : "Inactive"}`}/>}
           {!loading && !loadError && section === "FAQs" && <JsonManager title="FAQs" endpoint="/admin/faqs" items={data.faqs} example={'{\n  "pageKey": "home",\n  "locale": "en",\n  "question": "",\n  "answer": "",\n  "sortOrder": 0,\n  "active": false,\n  "published": false\n}'} refresh={refresh} describe={(item) => `${item.pageKey} · ${item.question} · ${item.locale}`}/>}
@@ -1353,6 +1357,84 @@ function Customers({ items }: { items: AdminCustomer[] }) {
 
 function Sessions({ items, mutate }: { items: AdminSession[]; mutate: (path: string, method: string, body?: unknown, success?: string) => Promise<boolean> }) {
   return <Panel title="Wellness session records"><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>CUSTOMER</th><th>PROGRAM</th><th>STATUS</th><th>STARTED</th><th>ACTIONS</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td>{item.customerName}</td><td>{item.programSlug}</td><td><span className={`admin-pill ${statusTone(item.status)}`}>{item.status.replaceAll("_", " ")}</span></td><td>{item.actualStartAt ? displayDate(item.actualStartAt) : "—"}</td><td>{item.status === "SCHEDULED" && <button className="admin-button tiny primary" onClick={() => void mutate(`/admin/sessions/${item.id}/status`, "PATCH", { status: "IN_PROGRESS" }, "Session started.")}>Start</button>}{item.status === "IN_PROGRESS" && <button className="admin-button tiny primary" onClick={() => void mutate(`/admin/sessions/${item.id}/status`, "PATCH", { status: "COMPLETED" }, "Session completed.")}>Complete</button>}</td></tr>)}</tbody></table></div>{items.length === 0 && <p className="admin-muted">No sessions exist. A session is created only after an appointment is approved.</p>}<p className="wellness-note"><ShieldCheck size={15}/> Session status is administrative workflow data, not a medical assessment. Sensitive practitioner notes are not exposed by this view.</p></Panel>;
+}
+
+function WellnessCategoryManager() {
+  const [categories,setCategories]=useState<WellnessCategory[]>([]);
+  const [subcategories,setSubcategories]=useState<WellnessSubcategory[]>([]);
+  const [error,setError]=useState("");
+  const [categoryDraft,setCategoryDraft]=useState({name:"",slug:"",description:"",displayOrder:"1",active:true});
+  const [subcategoryDraft,setSubcategoryDraft]=useState({categoryId:"",name:"",slug:"",description:"",displayOrder:"1",active:true});
+
+  async function refresh(){try{const [cats,subs]=await Promise.all([adminRequest<WellnessCategory[]>("/admin/wellness/categories"),adminRequest<WellnessSubcategory[]>("/admin/wellness/subcategories")]);setCategories(cats);setSubcategories(subs);setError("");}catch(e){setError(e instanceof Error?e.message:"Could not load wellness categories.");}}
+  useEffect(()=>{
+    let active=true;
+    Promise.all([
+      adminRequest<WellnessCategory[]>("/admin/wellness/categories"),
+      adminRequest<WellnessSubcategory[]>("/admin/wellness/subcategories"),
+    ]).then(([cats,subs])=>{
+      if(active){setCategories(cats);setSubcategories(subs);setError("");}
+    }).catch(e=>{
+      if(active)setError(e instanceof Error?e.message:"Could not load wellness categories.");
+    });
+    return()=>{active=false;};
+  },[]);
+
+  async function saveCategory(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    try{await adminRequest("/admin/wellness/categories",{method:"POST",body:JSON.stringify({...categoryDraft,displayOrder:Number(categoryDraft.displayOrder),active:categoryDraft.active})});setCategoryDraft({name:"",slug:"",description:"",displayOrder:"1",active:true});await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not save category.");}
+  }
+  async function saveSubcategory(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    try{await adminRequest("/admin/wellness/subcategories",{method:"POST",body:JSON.stringify({...subcategoryDraft,categoryId:subcategoryDraft.categoryId,displayOrder:Number(subcategoryDraft.displayOrder),active:subcategoryDraft.active})});setSubcategoryDraft({categoryId:"",name:"",slug:"",description:"",displayOrder:"1",active:true});await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not save subcategory.");}
+  }
+  async function toggleCategory(category:WellnessCategory){try{await adminRequest(`/admin/wellness/categories/${category.id}/status?active=${!category.active}`,{method:"PATCH"});await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not update category.");}}
+  async function toggleSubcategory(subcategory:WellnessSubcategory){try{await adminRequest(`/admin/wellness/subcategories/${subcategory.id}/status?active=${!subcategory.active}`,{method:"PATCH"});await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not update subcategory.");}}
+  async function editCategory(category:WellnessCategory){
+    const name=window.prompt("Category name",category.name)?.trim();
+    if(!name)return;
+    const description=window.prompt("Category description",category.description) ?? category.description;
+    const displayOrder=Number(window.prompt("Display order",String(category.displayOrder)) ?? category.displayOrder);
+    try{await adminRequest(`/admin/wellness/categories/${category.id}`,{method:"PUT",body:JSON.stringify({name,slug:category.slug,description,displayOrder,active:category.active})});await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not edit category.");}
+  }
+  async function editSubcategory(subcategory:WellnessSubcategory){
+    const name=window.prompt("Subcategory name",subcategory.name)?.trim();
+    if(!name)return;
+    const description=window.prompt("Subcategory description",subcategory.description) ?? subcategory.description;
+    const displayOrder=Number(window.prompt("Display order",String(subcategory.displayOrder)) ?? subcategory.displayOrder);
+    try{await adminRequest(`/admin/wellness/subcategories/${subcategory.id}`,{method:"PUT",body:JSON.stringify({categoryId:subcategory.categoryId,name,slug:subcategory.slug,description,displayOrder,active:subcategory.active})});await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not edit subcategory.");}
+  }
+
+  return <Panel title="Wellness categories and subcategories">
+    {error&&<p className="admin-error" role="alert">{error}</p>}
+    <div className="admin-grid">
+      <form className="panel" onSubmit={saveCategory}>
+        <h3>Create category</h3>
+        <label>Name<input required value={categoryDraft.name} onChange={e=>setCategoryDraft({...categoryDraft,name:e.target.value})}/></label>
+        <label>Slug<input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={categoryDraft.slug} onChange={e=>setCategoryDraft({...categoryDraft,slug:e.target.value})}/></label>
+        <label>Description<textarea rows={3} value={categoryDraft.description} onChange={e=>setCategoryDraft({...categoryDraft,description:e.target.value})}/></label>
+        <label>Display order<input type="number" min="0" value={categoryDraft.displayOrder} onChange={e=>setCategoryDraft({...categoryDraft,displayOrder:e.target.value})}/></label>
+        <label><input type="checkbox" checked={categoryDraft.active} onChange={e=>setCategoryDraft({...categoryDraft,active:e.target.checked})}/> Active</label>
+        <button className="admin-button primary" type="submit">Add category</button>
+      </form>
+      <form className="panel" onSubmit={saveSubcategory}>
+        <h3>Create subcategory</h3>
+        <label>Category<select required value={subcategoryDraft.categoryId} onChange={e=>setSubcategoryDraft({...subcategoryDraft,categoryId:e.target.value})}><option value="">Select category</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label>Name<input required value={subcategoryDraft.name} onChange={e=>setSubcategoryDraft({...subcategoryDraft,name:e.target.value})}/></label>
+        <label>Slug<input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={subcategoryDraft.slug} onChange={e=>setSubcategoryDraft({...subcategoryDraft,slug:e.target.value})}/></label>
+        <label>Description<textarea rows={3} value={subcategoryDraft.description} onChange={e=>setSubcategoryDraft({...subcategoryDraft,description:e.target.value})}/></label>
+        <label>Display order<input type="number" min="0" value={subcategoryDraft.displayOrder} onChange={e=>setSubcategoryDraft({...subcategoryDraft,displayOrder:e.target.value})}/></label>
+        <label><input type="checkbox" checked={subcategoryDraft.active} onChange={e=>setSubcategoryDraft({...subcategoryDraft,active:e.target.checked})}/> Active</label>
+        <button className="admin-button primary" type="submit">Add subcategory</button>
+      </form>
+    </div>
+    <div className="admin-resource-list">
+      {categories.map(category=><details className="admin-resource-item" key={category.id}><summary><strong>{category.name}</strong><span>{category.active?"Active":"Inactive"} · Order {category.displayOrder}</span></summary><p>{category.description}</p><button className="admin-button tiny secondary" onClick={()=>void editCategory(category)}>Edit</button>{" "}<button className="admin-button tiny secondary" onClick={()=>void toggleCategory(category)}>{category.active?"Disable":"Enable"}</button></details>)}
+    </div>
+    <div className="admin-resource-list">
+      {subcategories.map(subcategory=><details className="admin-resource-item" key={subcategory.id}><summary><strong>{subcategory.name}</strong><span>{subcategory.active?"Active":"Inactive"} · Order {subcategory.displayOrder}</span></summary><p>{subcategory.description}</p><button className="admin-button tiny secondary" onClick={()=>void editSubcategory(subcategory)}>Edit</button>{" "}<button className="admin-button tiny secondary" onClick={()=>void toggleSubcategory(subcategory)}>{subcategory.active?"Disable":"Enable"}</button></details>)}
+    </div>
+  </Panel>;
 }
 
 function Programs({ items, refresh, setDraft, draft, newOpen, setNewOpen, save }: {

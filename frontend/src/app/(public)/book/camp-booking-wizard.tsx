@@ -2,7 +2,9 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, CheckCircle2, Clock3, MapPin } from "lucide-react";
+import { ArrowLeft, CalendarDays, CheckCircle2, Clock3, Copy, MapPin } from "lucide-react";
+import type { CountryCode } from "libphonenumber-js/max";
+import CountryPhoneField, { normalizeInternationalPhone } from "../../country-phone-field";
 import {
   getHealingCampSettings,
   submitCampBooking,
@@ -13,6 +15,7 @@ import {
 type CampBookingWizardProps = {
   initialDate: string;
 };
+
 
 function displayCampDate(value: string) {
   return new Intl.DateTimeFormat("en-IN", {
@@ -29,8 +32,9 @@ export default function CampBookingWizard({ initialDate }: CampBookingWizardProp
   const [loadError, setLoadError] = useState("");
   const [campDate, setCampDate] = useState(initialDate);
   const [fullName, setFullName] = useState("");
-  const [countryCode, setCountryCode] = useState("+91");
+  const [phoneRegion, setPhoneRegion] = useState<CountryCode>("IN");
   const [phone, setPhone] = useState("");
+  const [phoneValid, setPhoneValid] = useState(true);
   const [email, setEmail] = useState("");
   const [city, setCity] = useState("");
   const [country, setCountry] = useState("");
@@ -41,6 +45,8 @@ export default function CampBookingWizard({ initialDate }: CampBookingWizardProp
   const [submitting, setSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
   const [reference, setReference] = useState("");
+  const [referenceCopied, setReferenceCopied] = useState(false);
+  const [copyError, setCopyError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -59,15 +65,56 @@ export default function CampBookingWizard({ initialDate }: CampBookingWizardProp
     return () => { active = false; };
   }, [initialDate]);
 
+  async function copyBookingReference() {
+    setCopyError("");
+    try {
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(reference);
+        } catch {
+          const textArea = document.createElement("textarea");
+          textArea.value = reference;
+          textArea.style.position = "fixed";
+          textArea.style.opacity = "0";
+          document.body.appendChild(textArea);
+          textArea.select();
+          const copied = document.execCommand("copy");
+          textArea.remove();
+          if (!copied) throw new Error("Copy is unavailable");
+        }
+      } else {
+        const textArea = document.createElement("textarea");
+        textArea.value = reference;
+        textArea.style.position = "fixed";
+        textArea.style.opacity = "0";
+        document.body.appendChild(textArea);
+        textArea.select();
+        const copied = document.execCommand("copy");
+        textArea.remove();
+        if (!copied) throw new Error("Copy is unavailable");
+      }
+      setReferenceCopied(true);
+      window.setTimeout(() => setReferenceCopied(false), 1800);
+    } catch {
+      setReferenceCopied(false);
+      setCopyError("Could not copy the reference. Please select and copy it manually.");
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!settings || !campDate || submitting) return;
     if (!event.currentTarget.reportValidity()) return;
+    const phoneE164 = normalizeInternationalPhone(phone, phoneRegion);
+    if (!phoneValid || !phoneE164) {
+      setSubmissionError("Enter a valid phone number for the selected country.");
+      return;
+    }
     setSubmitting(true);
     setSubmissionError("");
     const request: CampBookingRequest = {
       fullName: fullName.trim(),
-      phoneE164: `${countryCode}${phone.replace(/\D/g, "")}`,
+      phoneE164,
       ...(email.trim() ? { email: email.trim() } : {}),
       ...(city.trim() ? { city: city.trim() } : {}),
       ...(country.trim() ? { country: country.trim() } : {}),
@@ -89,13 +136,29 @@ export default function CampBookingWizard({ initialDate }: CampBookingWizardProp
 
   if (reference) {
     return (
-      <main className="booking-wizard">
+      <main className="booking-wizard booking-confirmation-page">
         <section className="booking-confirmation" role="status" aria-live="polite">
-          <span className="booking-eyebrow">FREE Thursday Healing Camp</span>
-          <h1 className="serif">Your camp request was received</h1>
-          <p>Your request is pending practitioner approval and is not yet a confirmed appointment.</p>
-          <strong className="booking-reference">{reference}</strong>
-          <Link className="btn btn-primary" href="/">Return to AuraLife</Link>
+          <CheckCircle2 size={54} aria-hidden="true" />
+          <h1 className="serif">Booking successful</h1>
+          <p>Your Thursday Healing Camp request was received. It is pending practitioner approval and is not yet a confirmed appointment.</p>
+          <div className="booking-reference-block">
+            <span className="booking-reference-label">Booking reference</span>
+            <div className="booking-reference-row">
+              <strong className="booking-reference">{reference}</strong>
+              <button
+                className="booking-copy-button"
+                type="button"
+                onClick={copyBookingReference}
+                aria-label={`Copy booking reference ${reference}`}
+              >
+                <Copy size={15} aria-hidden="true" />
+                {referenceCopied ? "Copied" : "Copy"}
+              </button>
+            </div>
+            {copyError && <p className="booking-copy-error" role="alert">{copyError}</p>}
+          </div>
+          <p className="booking-status-line">Request status: <strong className="booking-status-badge">PENDING</strong></p>
+          <Link className="btn btn-primary" href="/">Return to Home</Link>
         </section>
       </main>
     );
@@ -137,7 +200,7 @@ export default function CampBookingWizard({ initialDate }: CampBookingWizardProp
               <legend>Camp date and your details</legend>
               <div className="booking-fields-grid">
                 <label>
-                  Camp date <span aria-hidden="true">*</span>
+                  <span className="booking-field-label">Camp date<span className="booking-required-mark" aria-hidden="true">*</span></span>
                   <select required value={campDate} onChange={(event) => setCampDate(event.target.value)}>
                     {availableDates.map((item) => (
                       <option value={item.date} key={item.date}>
@@ -146,12 +209,25 @@ export default function CampBookingWizard({ initialDate }: CampBookingWizardProp
                     ))}
                   </select>
                 </label>
-                <label>Full name <span aria-hidden="true">*</span><input required minLength={2} maxLength={160} autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
-                <label>Country code <span aria-hidden="true">*</span><input required pattern={"\\+[1-9][0-9]{0,3}"} value={countryCode} onChange={(event) => setCountryCode(event.target.value)} /></label>
-                <label>Phone <span aria-hidden="true">*</span><input required pattern="[0-9]{6,14}" inputMode="numeric" autoComplete="tel-national" value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
-                <label>Email<input type="email" maxLength={254} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-                <label>City<input maxLength={120} autoComplete="address-level2" value={city} onChange={(event) => setCity(event.target.value)} /></label>
-                <label>Country<input maxLength={120} autoComplete="country-name" value={country} onChange={(event) => setCountry(event.target.value)} /></label>
+                <label><span className="booking-field-label">Full name<span className="booking-required-mark" aria-hidden="true">*</span></span><input required placeholder="Full name" minLength={2} maxLength={160} autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
+                <div className="camp-phone-field">
+                  <CountryPhoneField
+                    region={phoneRegion}
+                    nationalNumber={phone}
+                    phoneLabel="Phone"
+                    countryLabel="Country code"
+                    optionalPhoneFormat="Enter a valid national or international phone number."
+                    namePrefix="camp"
+                    onValidityChange={setPhoneValid}
+                    onChange={(region, nationalNumber) => {
+                      setPhoneRegion(region);
+                      setPhone(nationalNumber);
+                    }}
+                  />
+                </div>
+                <label>Email<input type="email" placeholder="name@example.com" maxLength={254} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+                <label>City<input maxLength={120} placeholder="City" autoComplete="address-level2" value={city} onChange={(event) => setCity(event.target.value)} /></label>
+                <label>Country<input maxLength={120} placeholder="Country" autoComplete="country-name" value={country} onChange={(event) => setCountry(event.target.value)} /></label>
               </div>
             </fieldset>
 
@@ -159,11 +235,11 @@ export default function CampBookingWizard({ initialDate }: CampBookingWizardProp
               <legend>Consent and notifications</legend>
               <label className="booking-consent">
                 <input type="checkbox" required checked={privacyConsent} onChange={(event) => setPrivacyConsent(event.target.checked)} />
-                <span><strong>Privacy consent *</strong><small>I agree to the AuraLife privacy policy.</small></span>
+                <span><strong><span>Privacy consent</span><span className="booking-required-mark" aria-hidden="true">*</span></strong><small>I agree to the AuraLife privacy policy.</small></span>
               </label>
               <label className="booking-consent">
                 <input type="checkbox" required checked={disclaimerConsent} onChange={(event) => setDisclaimerConsent(event.target.checked)} />
-                <span><strong>Wellness disclaimer consent *</strong><small>I understand this is a complementary wellness practice.</small></span>
+                <span><strong><span>Wellness disclaimer consent</span><span className="booking-required-mark" aria-hidden="true">*</span></strong><small>I understand this is a complementary wellness practice.</small></span>
               </label>
               <label className="booking-consent">
                 <input type="checkbox" checked={emailNotifications} disabled={!email} onChange={(event) => setEmailNotifications(event.target.checked)} />

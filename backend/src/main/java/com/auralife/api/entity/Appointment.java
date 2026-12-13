@@ -76,6 +76,15 @@ public class Appointment {
     @Column(name = "client_photo_url")
     private String clientPhotoUrl;
 
+    @Column(name = "wellness_category_id")
+    private UUID wellnessCategoryId;
+
+    @Column(name = "wellness_subcategory_id")
+    private UUID wellnessSubcategoryId;
+
+    @Column(name = "wellness_program_id")
+    private UUID wellnessProgramId;
+
     @Column(name = "idempotency_key", unique = true, length = 80)
     private String idempotencyKey;
 
@@ -202,6 +211,16 @@ public class Appointment {
         this.preferredTimeSlot = preferredTimeSlot;
         this.clientPhotoUrl = clientPhotoUrl;
     }
+
+    public void setWellnessSelection(UUID categoryId, UUID subcategoryId, UUID programId) {
+        this.wellnessCategoryId = categoryId;
+        this.wellnessSubcategoryId = subcategoryId;
+        this.wellnessProgramId = programId;
+    }
+
+    public UUID getWellnessCategoryId() { return wellnessCategoryId; }
+    public UUID getWellnessSubcategoryId() { return wellnessSubcategoryId; }
+    public UUID getWellnessProgramId() { return wellnessProgramId; }
 
     public String getTimezone() {
         return timezone;

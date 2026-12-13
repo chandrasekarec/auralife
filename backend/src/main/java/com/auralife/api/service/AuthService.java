@@ -10,6 +10,7 @@ import com.auralife.api.entity.Role;
 import com.auralife.api.entity.UserAccount;
 import com.auralife.api.entity.UserStatus;
 import com.auralife.api.exception.ApiException;
+import com.auralife.api.phone.PhoneNumberSupport;
 import com.auralife.api.repository.CustomerRepository;
 import com.auralife.api.repository.RefreshTokenRepository;
 import com.auralife.api.repository.RoleRepository;
@@ -75,6 +76,7 @@ public class AuthService {
 
     @Transactional
     public RegistrationResponse register(RegisterRequest request) {
+        String phoneE164 = PhoneNumberSupport.normalizeE164(request.phoneE164());
         String normalizedEmail = normalizeEmail(request.email());
         if (userAccountRepository.existsByEmailNormalized(normalizedEmail)) {
             throw new ApiException(HttpStatus.CONFLICT, "EMAIL_ALREADY_REGISTERED", "An account with this email already exists.");
@@ -90,7 +92,7 @@ public class AuthService {
         );
         account.getRoles().add(customerRole);
         userAccountRepository.save(account);
-        customerRepository.save(new Customer(account, request.fullName().trim(), request.phoneE164(), request.email().trim()));
+        customerRepository.save(new Customer(account, request.fullName().trim(), phoneE164, request.email().trim()));
         return new RegistrationResponse(
             account.getId(),
             account.getStatus().name(),

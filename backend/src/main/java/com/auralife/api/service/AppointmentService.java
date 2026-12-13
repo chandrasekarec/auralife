@@ -49,6 +49,7 @@ import com.auralife.api.entity.TherapySession;
 import com.auralife.api.entity.TherapySessionStatus;
 import com.auralife.api.entity.UserAccount;
 import com.auralife.api.exception.ApiException;
+import com.auralife.api.phone.PhoneNumberSupport;
 import com.auralife.api.repository.AppointmentConsentRepository;
 import com.auralife.api.repository.AppointmentRepository;
 import com.auralife.api.repository.AppointmentStatusHistoryRepository;
@@ -60,6 +61,9 @@ import com.auralife.api.repository.HealerRepository;
 import com.auralife.api.repository.ProgramRepository;
 import com.auralife.api.repository.TherapySessionRepository;
 import com.auralife.api.repository.UserAccountRepository;
+import com.auralife.api.repository.WellnessCategoryRepository;
+import com.auralife.api.repository.WellnessSubcategoryRepository;
+import com.auralife.api.repository.WellnessProgramRepository;
 import com.auralife.api.time.IndiaTime;
 
 import tools.jackson.core.JacksonException;
@@ -88,6 +92,9 @@ public class AppointmentService {
     private final ObjectMapper objectMapper;
     private final NotificationService notificationService;
     private final BookingAvailabilityService availabilityService;
+    private final WellnessCategoryRepository wellnessCategoryRepository;
+    private final WellnessSubcategoryRepository wellnessSubcategoryRepository;
+    private final WellnessProgramRepository wellnessProgramRepository;
     private final JdbcTemplate jdbcTemplate;
     private final String privacyPolicyVersion;
     private final String wellnessPolicyVersion;
@@ -107,6 +114,9 @@ public class AppointmentService {
         ObjectMapper objectMapper,
         NotificationService notificationService,
         BookingAvailabilityService availabilityService,
+        WellnessCategoryRepository wellnessCategoryRepository,
+        WellnessSubcategoryRepository wellnessSubcategoryRepository,
+        WellnessProgramRepository wellnessProgramRepository,
         JdbcTemplate jdbcTemplate,
         @Value("${app.policies.privacy-version:}") String privacyPolicyVersion,
         @Value("${app.policies.wellness-version:}") String wellnessPolicyVersion
@@ -125,6 +135,9 @@ public class AppointmentService {
         this.objectMapper = objectMapper;
         this.notificationService = notificationService;
         this.availabilityService = availabilityService;
+        this.wellnessCategoryRepository = wellnessCategoryRepository;
+        this.wellnessSubcategoryRepository = wellnessSubcategoryRepository;
+        this.wellnessProgramRepository = wellnessProgramRepository;
         this.jdbcTemplate = jdbcTemplate;
         this.privacyPolicyVersion = privacyPolicyVersion;
         this.wellnessPolicyVersion = wellnessPolicyVersion;
@@ -192,6 +205,8 @@ public class AppointmentService {
         BookingType forcedBookingType,
         LocalDate campDate
     ) {
+        String normalizedPhoneE164 = PhoneNumberSupport.normalizeE164(request.phoneE164());
+        validateWellnessSelection(request);
         if (request.sessionType() == SessionType.DISTANCE
             && !StringUtils.hasText(request.clientPhotoUrl())) {
             throw new ApiException(
@@ -215,7 +230,7 @@ public class AppointmentService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_IDEMPOTENCY_KEY", "Idempotency-Key must be a UUID.");
         }
         String normalizedKey = key.toString();
-        String fingerprint = fingerprint(request);
+        String fingerprint = fingerprint(normalizedPhoneRequest(request));
         var existing = appointmentRepository.findByIdempotencyKeyForUpdate(normalizedKey);
         if (existing.isPresent()) {
             Appointment appointment = existing.get();
@@ -252,11 +267,11 @@ public class AppointmentService {
 
         String email = StringUtils.hasText(request.email()) ? request.email().trim() : null;
         Customer customer = userId == null
-            ? customerRepository.findByPhoneE164ForUpdate(request.phoneE164())
+            ? customerRepository.findByPhoneE164ForUpdate(normalizedPhoneE164)
                 .orElseGet(() -> customerRepository.save(new Customer(
                     null,
                     request.fullName().trim(),
-                    request.phoneE164(),
+                    normalizedPhoneE164,
                     email
                 )))
             : customerRepository.findByUserIdForUpdate(userId)
@@ -314,6 +329,11 @@ public class AppointmentService {
             cleanOptional(request.healingPurpose()),
             cleanOptional(request.preferredTimeSlot()),
             cleanOptional(request.clientPhotoUrl())
+        );
+        appointment.setWellnessSelection(
+            request.wellnessCategoryId(),
+            request.wellnessSubcategoryId(),
+            request.wellnessProgramId()
         );
         appointment = appointmentRepository.saveAndFlush(appointment);
         historyRepository.save(new AppointmentStatusHistory(
@@ -401,9 +421,10 @@ public class AppointmentService {
     @Transactional(readOnly = true)
     public BookingStatusResponse getGuestBookingStatus(BookingStatusRequest request) {
         log.info("Looking up guest booking status for reference {}", request.bookingReference());
+        String phoneE164 = PhoneNumberSupport.normalizeE164(request.phoneE164());
         Appointment appointment = appointmentRepository.findByBookingReferenceAndCustomer_PhoneE164(
                 request.bookingReference().trim().toUpperCase(),
-                request.phoneE164().trim()
+                phoneE164
             )
             .orElseThrow(() -> {
                 log.warn("Guest booking not found for reference {}", request.bookingReference());
@@ -806,6 +827,65 @@ public class AppointmentService {
 
     private String cleanOptional(String value) {
         return StringUtils.hasText(value) ? value.trim() : null;
+    }
+
+    private void validateWellnessSelection(GuestAppointmentRequest request) {
+        // Legacy and non-wellness bookings may omit the taxonomy entirely.
+        if (request.wellnessCategoryId() == null
+            && request.wellnessSubcategoryId() == null
+            && request.wellnessProgramId() == null) {
+            return;
+        }
+        if (request.wellnessCategoryId() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "WELLNESS_CATEGORY_REQUIRED",
+                "A wellness category is required.");
+        }
+        com.auralife.api.entity.WellnessCategory category = wellnessCategoryRepository.findById(request.wellnessCategoryId())
+            .filter(com.auralife.api.entity.WellnessCategory::isActive)
+            .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "WELLNESS_CATEGORY_UNAVAILABLE",
+                "The selected wellness category is inactive or unavailable."));
+        if (request.wellnessSubcategoryId() != null) {
+            com.auralife.api.entity.WellnessSubcategory subcategory = wellnessSubcategoryRepository.findById(request.wellnessSubcategoryId())
+                .filter(com.auralife.api.entity.WellnessSubcategory::isActive)
+                .filter(value -> value.getCategory().getId().equals(category.getId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "WELLNESS_SUBCATEGORY_UNAVAILABLE",
+                    "The selected subcategory is inactive or does not belong to the category."));
+            if (request.wellnessProgramId() != null) {
+                wellnessProgramRepository.findById(request.wellnessProgramId())
+                    .filter(com.auralife.api.entity.WellnessProgram::isActive)
+                    .filter(value -> value.getSubcategory().getId().equals(subcategory.getId()))
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "WELLNESS_PROGRAM_UNAVAILABLE",
+                        "The selected wellness program is inactive or does not belong to the subcategory."));
+            }
+        } else if (request.wellnessProgramId() != null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "WELLNESS_SUBCATEGORY_REQUIRED",
+                "A subcategory is required when a wellness program is selected.");
+        }
+    }
+
+    private GuestAppointmentRequest normalizedPhoneRequest(GuestAppointmentRequest request) {
+        return new GuestAppointmentRequest(
+            request.fullName(),
+            PhoneNumberSupport.normalizeE164(request.phoneE164()),
+            request.email(),
+            request.city(),
+            request.country(),
+            request.programSlug(),
+            request.requestedStartAt(),
+            request.timezone(),
+            request.sessionType(),
+            request.privacyConsentAccepted(),
+            request.wellnessDisclaimerAccepted(),
+            request.emailNotificationsConsentAccepted(),
+            request.whatsappNotificationsConsentAccepted(),
+            request.healerId(),
+            request.healingPurpose(),
+            request.preferredTimeSlot(),
+            request.clientPhotoUrl(),
+            request.wellnessCategoryId(),
+            request.wellnessSubcategoryId(),
+            request.wellnessProgramId()
+        );
     }
 
     private String fingerprint(GuestAppointmentRequest request) {

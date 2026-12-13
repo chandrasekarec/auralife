@@ -7,9 +7,12 @@ import {
   useSyncExternalStore,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
 } from "react";
 import Link from "next/link";
 import CampBookingWizard from "./camp-booking-wizard";
+import CountryPhoneField, { normalizeInternationalPhone } from "../../country-phone-field";
+import { getCountryCallingCode, type CountryCode } from "libphonenumber-js/max";
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,6 +21,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  Copy,
   Mic,
   Square,
   X,
@@ -32,10 +36,16 @@ import {
   submitBooking,
   submitCustomerBooking,
   transcribeVoiceLocally,
+  getWellnessCategories,
+  getWellnessSubcategories,
+  getWellnessPrograms,
   type ApiProgram,
   type AvailableDate,
   type BookingRequest,
   type VoiceFollowUpField,
+  type WellnessCategory,
+  type WellnessSubcategory,
+  type WellnessProgram,
 } from "../../../lib/api";
 import {
   APP_TIME_ZONE,
@@ -107,6 +117,7 @@ type BookingDetails = {
   program: string;
   name: string;
   countryCode: string;
+  phoneRegion: CountryCode;
   phone: string;
   email: string;
   city: string;
@@ -121,14 +132,18 @@ type BookingDetails = {
   healingPurpose: string;
   preferredTimeSlot: string;
   clientPhotoUrl: string;
+  wellnessCategoryId: string;
+  wellnessSubcategoryId: string;
+  wellnessProgramId: string;
 };
 
 type TimePeriod = "MORNING" | "AFTERNOON" | "EVENING";
 
 const emptyBooking: BookingDetails = {
-  program: "",
+  program: "free-sample",
   name: "",
-  countryCode: "",
+  countryCode: "+91",
+  phoneRegion: "IN",
   phone: "",
   email: "",
   city: "",
@@ -143,7 +158,148 @@ const emptyBooking: BookingDetails = {
   healingPurpose: "",
   preferredTimeSlot: "",
   clientPhotoUrl: "",
+  wellnessCategoryId: "",
+  wellnessSubcategoryId: "",
+  wellnessProgramId: "",
 };
+
+type CompactOption = {
+  value: string;
+  label: string;
+};
+
+function CompactWellnessSelect({
+  label,
+  placeholder,
+  options,
+  value,
+  onChange,
+  required = false,
+}: {
+  label: ReactNode;
+  placeholder: string;
+  options: CompactOption[];
+  value: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const selected = options.find((option) => option.value === value);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
+  }, [open]);
+
+  function choose(option: CompactOption) {
+    onChange(option.value);
+    setOpen(false);
+  }
+
+  function toggleOpen() {
+    setOpen((current) => {
+      if (!current) {
+        const selectedIndex = options.findIndex((option) => option.value === value);
+        setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
+      }
+      return !current;
+    });
+  }
+
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!open) {
+        const selectedIndex = options.findIndex((option) => option.value === value);
+        setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
+        setOpen(true);
+        return;
+      }
+      setActiveIndex((current) => {
+        if (options.length === 0) return -1;
+        const direction = event.key === "ArrowDown" ? 1 : -1;
+        const next = current < 0 ? 0 : (current + direction + options.length) % options.length;
+        const item = listRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[next];
+        if (item && listRef.current) {
+          const top = item.offsetTop;
+          const bottom = top + item.offsetHeight;
+          if (top < listRef.current.scrollTop) listRef.current.scrollTop = top;
+          if (bottom > listRef.current.scrollTop + listRef.current.clientHeight) {
+            listRef.current.scrollTop = bottom - listRef.current.clientHeight;
+          }
+        }
+        return next;
+      });
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (!open) {
+        const selectedIndex = options.findIndex((option) => option.value === value);
+        setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
+        setOpen(true);
+      } else if (activeIndex >= 0 && options[activeIndex]) choose(options[activeIndex]);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      setOpen(false);
+    } else if (event.key === "Home" && open) {
+      event.preventDefault();
+      setActiveIndex(0);
+      if (listRef.current) listRef.current.scrollTop = 0;
+    } else if (event.key === "End" && open) {
+      event.preventDefault();
+      setActiveIndex(options.length - 1);
+      if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+    }
+  }
+
+  return (
+    <div className="compact-wellness-select" ref={rootRef}>
+      <span className="booking-field-label">{label}</span>
+      <button
+        type="button"
+        className={`compact-wellness-trigger ${open ? "open" : ""}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-required={required}
+        onClick={toggleOpen}
+        onKeyDown={handleKeyDown}
+      >
+        <span>{selected?.label ?? placeholder}</span>
+        <span aria-hidden="true" className="compact-wellness-chevron">⌄</span>
+      </button>
+      {open && (
+        <div
+          className="compact-wellness-popup"
+          role="listbox"
+          ref={listRef}
+          aria-label={typeof label === "string" ? label : placeholder}
+        >
+          {options.map((option, index) => (
+            <button
+              type="button"
+              role="option"
+              aria-selected={option.value === value}
+              className={option.value === value ? "selected" : index === activeIndex ? "active" : ""}
+              key={option.value}
+              onMouseEnter={() => setActiveIndex(index)}
+              onClick={() => choose(option)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {required && <input type="hidden" name="wellnessCategoryId" required value={value} readOnly />}
+    </div>
+  );
+}
+
 
 const voiceFollowUpDetailKeys: Record<VoiceFollowUpField, keyof BookingDetails> = {
   fullName: "name",
@@ -211,6 +367,12 @@ function formatTime12Hour(time: string): string {
   return `${String(displayHours).padStart(2, "0")}:${String(minutes).padStart(2, "0")} ${period}`;
 }
 
+function normalizeCountryCode(value: string | null): string | null {
+  if (!value) return null;
+  const digits = value.replace(/\D/g, "");
+  return digits ? `+${digits}` : null;
+}
+
 function dateCardParts(value: string) {
   const date = dateFromIso(value);
   return {
@@ -243,15 +405,26 @@ function BookingWizardContent() {
   const requestedProgram = useSyncExternalStore(subscribeToUrl, getProgramFromUrl, () => "");
   const today = useSyncExternalStore(subscribeToFocus, todayInIndia, () => "");
   const [programs, setPrograms] = useState<ApiProgram[]>([]);
+  const [wellnessCategories,setWellnessCategories]=useState<WellnessCategory[]>([]);
+  const [wellnessSubcategories,setWellnessSubcategories]=useState<WellnessSubcategory[]>([]);
+  const [wellnessPrograms,setWellnessPrograms]=useState<WellnessProgram[]>([]);
+  const [wellnessLoadError,setWellnessLoadError]=useState("");
+  const [wellnessLoading,setWellnessLoading]=useState(true);
   const [availability, setAvailability] = useState<AvailableDate[]>([]);
+  const [availabilityLoading, setAvailabilityLoading] = useState(true);
   const [availabilityLoadError, setAvailabilityLoadError] = useState("");
+  const [availabilityRetry, setAvailabilityRetry] = useState(0);
   const [programLoadError, setProgramLoadError] = useState<{ locale: string; message: string } | null>(null);
   const [programsLocale, setProgramsLocale] = useState<string | null>(null);
+  const [programRetry, setProgramRetry] = useState(0);
   const [step, setStep] = useState(1);
   const [details, setDetails] = useState<BookingDetails>(emptyBooking);
   const [reference, setReference] = useState("");
+  const [referenceCopied, setReferenceCopied] = useState(false);
+  const [copyError, setCopyError] = useState("");
   const [submissionError, setSubmissionError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [phoneValid, setPhoneValid] = useState(true);
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceProcessing, setVoiceProcessing] = useState(false);
   const [voiceTranscript, setVoiceTranscript] = useState("");
@@ -269,6 +442,7 @@ function BookingWizardContent() {
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const finalTranscriptRef = useRef("");
   const committedTranscriptRef = useRef("");
+  const requestedProgramRef = useRef(requestedProgram);
   const recognitionFailedRef = useRef(false);
   const stopRecognitionRef = useRef(false);
   const localRecorderRef = useRef<MediaRecorder | null>(null);
@@ -283,22 +457,49 @@ function BookingWizardContent() {
     ? details.program
     : availablePrograms.some((program) => program.slug === requestedProgram) ? requestedProgram : "";
   const selectedProgramData = availablePrograms.find((program) => program.slug === selectedProgram);
-  const selectedAvailability = availability.find((item) => item.date === details.date);
+  const mergedAvailability = Array.from(
+    availability.reduce((dates, item) => {
+      const existing = dates.get(item.date);
+      const slots = new Map(existing?.slots.map((slot) => [slot.time, slot.remainingCapacity]) ?? []);
+      item.slots.forEach((slot) => {
+        slots.set(slot.time, Math.max(slots.get(slot.time) ?? 0, slot.remainingCapacity));
+      });
+      dates.set(item.date, {
+        healerId: existing?.healerId ?? item.healerId,
+        date: item.date,
+        capacity: (existing?.capacity ?? 0) + item.capacity,
+        remainingCapacity: (existing?.remainingCapacity ?? 0) + item.remainingCapacity,
+        slots: Array.from(slots.entries())
+          .map(([time, remainingCapacity]) => ({ time, remainingCapacity }))
+          .sort((a, b) => a.time.localeCompare(b.time)),
+      });
+      return dates;
+    }, new Map<string, AvailableDate>()).values(),
+  ).sort((a, b) => a.date.localeCompare(b.date));
+  const selectedAvailability = mergedAvailability.find((item) => item.date === details.date);
   const availableTimes = selectedAvailability?.slots.map((slot) => slot.time) ?? [];
   const availableTimeSet = new Set(availableTimes);
-  const candidateTimes = bookingCandidateTimes();
+  const candidateTimes = Array.from(new Set([
+    ...bookingCandidateTimes(),
+    ...availableTimes,
+  ])).sort((a, b) => a.localeCompare(b));
   const periodTimes = candidateTimes.filter((time) => timePeriodFor(time) === timePeriod);
   const timePeriodOptions: Array<{ value: TimePeriod; label: string; range: string }> = [
     { value: "MORNING", label: "Morning", range: "04:00 AM–11:30 AM" },
     { value: "AFTERNOON", label: "Afternoon", range: "12:00 PM–04:30 PM" },
     { value: "EVENING", label: "Evening", range: "05:00 PM–11:00 PM" },
   ];
-  const availableDateSet = new Set(availability.map((item) => item.date));
-  const dateCards = availability.slice(0, 7);
-  const selectedProgramName = selectedProgramData?.title ?? "";
+  const availableDateSet = new Set(mergedAvailability.map((item) => item.date));
+  const dateCards = mergedAvailability.slice(0, 7);
+  const selectedWellnessCategoryName = wellnessCategories.find(item=>item.id===details.wellnessCategoryId)?.name ?? "";
+  const selectedWellnessSubcategoryName = wellnessSubcategories.find(item=>item.id===details.wellnessSubcategoryId)?.name ?? "";
+  const selectedProgramName = selectedWellnessCategoryName || "Wellness category";
   const availableSessionTypes = (selectedProgramData?.sessionTypes ?? [])
     .filter((type): type is BookingRequest["sessionType"] =>
       type === "ONLINE" || type === "DISTANCE" || type === "IN_PERSON");
+  const visibleSessionTypes = availableSessionTypes.length > 0
+    ? availableSessionTypes
+    : (["ONLINE", "DISTANCE", "IN_PERSON"] as BookingRequest["sessionType"][]);
   const sessionFormatOptions = [
     { value: "ONLINE", label: t.bookingFormats[0] },
     { value: "DISTANCE", label: t.bookingFormats[1] },
@@ -318,12 +519,53 @@ function BookingWizardContent() {
   };
 
   useEffect(() => {
+    requestedProgramRef.current = requestedProgram;
+  }, [requestedProgram]);
+
+  useEffect(() => {
+    let active = true;
+    getWellnessCategories()
+      .then((result)=>{if(active){setWellnessCategories(result);setWellnessLoadError("");}})
+      .catch(()=>{if(active){setWellnessCategories([]);setWellnessLoadError(t.contentUnavailable);}})
+      .finally(()=>{if(active)setWellnessLoading(false);});
+    return()=>{active=false;};
+  }, [t.contentUnavailable]);
+
+  useEffect(() => {
+    if(!details.wellnessCategoryId){return;}
+    let active=true;
+    getWellnessSubcategories(details.wellnessCategoryId)
+      .then((result)=>{if(active){setWellnessSubcategories(result);setWellnessLoadError("");}})
+      .catch(()=>{if(active){setWellnessSubcategories([]);setWellnessLoadError(t.contentUnavailable);}})
+      .finally(()=>{if(active)setWellnessLoading(false);});
+    return()=>{active=false;};
+  },[details.wellnessCategoryId,t.contentUnavailable]);
+
+  useEffect(() => {
+    if (!details.wellnessSubcategoryId) {
+      setWellnessPrograms([]);
+      return;
+    }
+    let active=true;
+    getWellnessPrograms(details.wellnessSubcategoryId)
+      .then((result)=>{if(active)setWellnessPrograms(result);})
+      .catch(()=>{if(active)setWellnessPrograms([]);});
+    return()=>{active=false;};
+  },[details.wellnessSubcategoryId]);
+
+  useEffect(() => {
     let active = true;
     getPrograms(locale)
       .then((result) => {
         if (active) {
           setPrograms(result);
           setProgramLoadError(null);
+          setDetails((current) => {
+            if (current.program) return current;
+            const requested = result.find((program) => program.slug === requestedProgramRef.current);
+            const fallback = requested ?? (result.length === 1 ? result[0] : null);
+            return fallback ? { ...current, program: fallback.slug } : current;
+          });
         }
       })
       .catch(() => {
@@ -333,7 +575,7 @@ function BookingWizardContent() {
         if (active) setProgramsLocale(locale);
       });
     return () => { active = false; };
-  }, [locale, t.contentUnavailable]);
+  }, [locale, t.contentUnavailable, programRetry]);
 
   useEffect(() => {
     if (!calendarOpen) return;
@@ -347,12 +589,24 @@ function BookingWizardContent() {
 
   useEffect(() => {
     if (!today) return;
+    let active = true;
     const to = new Date(`${today}T00:00:00Z`);
     to.setUTCDate(to.getUTCDate() + 90);
     getBookingAvailability(today, to.toISOString().slice(0, 10))
-      .then(setAvailability)
-      .catch(() => setAvailabilityLoadError(t.contentUnavailable));
-  }, [today, t.contentUnavailable]);
+      .then((result) => {
+        if (active) setAvailability(result);
+      })
+      .catch(() => {
+        if (active) {
+          setAvailability([]);
+          setAvailabilityLoadError(t.contentUnavailable);
+        }
+      })
+      .finally(() => {
+        if (active) setAvailabilityLoading(false);
+      });
+    return () => { active = false; };
+  }, [today, t.contentUnavailable, availabilityRetry]);
 
   useEffect(() => () => {
     if (recognitionRef.current) {
@@ -382,7 +636,6 @@ function BookingWizardContent() {
       program,
       format: nextProgram?.sessionTypes.includes(current.format) ? current.format : "",
     }));
-    if (voiceFollowUpField === "programSlug") setVoiceFollowUpField(null);
   }
 
   function selectDate(date: string) {
@@ -481,6 +734,19 @@ function BookingWizardContent() {
         : null;
       setVoiceFollowUpField(extraction.followUpField);
       setDetails((current) => {
+        const extractedCountryCode = normalizeCountryCode(extraction.countryCode);
+        const extractedRegion: CountryCode = extractedCountryCode === "+91" ? "IN"
+          : extractedCountryCode === "+44" ? "GB"
+          : extractedCountryCode === "+971" ? "AE"
+          : extractedCountryCode === "+65" ? "SG"
+          : extractedCountryCode === "+60" ? "MY"
+          : extractedCountryCode === "+94" ? "LK"
+          : extractedCountryCode === "+64" ? "NZ"
+          : extractedCountryCode === "+49" ? "DE"
+          : extractedCountryCode === "+33" ? "FR"
+          : extractedCountryCode === "+61" ? "AU"
+          : extractedCountryCode === "+1" ? "US"
+          : current.phoneRegion;
         const nextProgram = matchedProgram?.slug
           ?? (programsLoading
             ? extraction.programSlug ?? current.program
@@ -499,7 +765,8 @@ function BookingWizardContent() {
         return {
           ...current,
           name: extraction.fullName ?? current.name,
-          countryCode: extraction.countryCode ?? current.countryCode,
+          countryCode: extractedCountryCode ?? current.countryCode,
+          phoneRegion: extractedRegion,
           phone: extraction.phone ?? current.phone,
           email: extraction.email ?? current.email,
           city: extraction.city ?? current.city,
@@ -699,7 +966,48 @@ function BookingWizardContent() {
 
   function validateAndContinue() {
     if (!formRef.current?.reportValidity()) return;
+    if (step === 1 && !phoneValid) {
+      setSubmissionError("Enter a valid phone number for the selected country.");
+      return;
+    }
+    setSubmissionError("");
     setStep((current) => Math.min(current + 1, 4));
+  }
+
+  async function copyBookingReference() {
+    setCopyError("");
+    try {
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(reference);
+        } catch {
+          const textArea = document.createElement("textarea");
+          textArea.value = reference;
+          textArea.style.position = "fixed";
+          textArea.style.opacity = "0";
+          document.body.appendChild(textArea);
+          textArea.select();
+          const copied = document.execCommand("copy");
+          textArea.remove();
+          if (!copied) throw new Error("Copy is unavailable");
+        }
+      } else {
+        const textArea = document.createElement("textarea");
+        textArea.value = reference;
+        textArea.style.position = "fixed";
+        textArea.style.opacity = "0";
+        document.body.appendChild(textArea);
+        textArea.select();
+        const copied = document.execCommand("copy");
+        textArea.remove();
+        if (!copied) throw new Error("Copy is unavailable");
+      }
+      setReferenceCopied(true);
+      window.setTimeout(() => setReferenceCopied(false), 1800);
+    } catch {
+      setReferenceCopied(false);
+      setCopyError("Could not copy the reference. Please select and copy it manually.");
+    }
   }
 
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
@@ -713,6 +1021,10 @@ function BookingWizardContent() {
       setSubmissionError(t.bookingNoPrograms);
       return;
     }
+    if (!details.wellnessCategoryId) {
+      setSubmissionError("Select a wellness category.");
+      return;
+    }
     if (!details.healingPurpose.trim()) {
       setSubmissionError("Healing purpose is required.");
       return;
@@ -721,13 +1033,26 @@ function BookingWizardContent() {
       setSubmissionError("A client photo is required for Distance Healing.");
       return;
     }
-    const digits = details.phone.replace(/\D/g, "");
+    if (!details.privacyConsent || !details.disclaimerConsent) {
+      setSubmissionError("Privacy consent and wellness disclaimer consent are required.");
+      return;
+    }
+    if (!phoneValid) {
+      setSubmissionError("Enter a valid phone number for the selected country.");
+      return;
+    }
+    const phoneE164 = normalizeInternationalPhone(details.phone, details.phoneRegion);
+    if (!phoneE164) {
+      setSubmissionError("Enter a valid phone number for the selected country.");
+      return;
+    }
     setSubmissionError("");
+    submissionStarted.current = true;
     setSubmitting(true);
     try {
       const bookingRequest: BookingRequest = {
         fullName: details.name.trim(),
-        phoneE164: `${details.countryCode}${digits}`,
+        phoneE164,
         ...(details.email.trim() ? { email: details.email.trim() } : {}),
         ...(details.city.trim() ? { city: details.city.trim() } : {}),
         ...(details.country.trim() ? { country: details.country.trim() } : {}),
@@ -735,14 +1060,17 @@ function BookingWizardContent() {
         requestedStartAt: bookingTimeToIndiaIso(details.date, details.time),
         timezone: APP_TIME_ZONE,
         sessionType: details.format,
-        privacyConsentAccepted: true,
-        wellnessDisclaimerAccepted: true,
+        privacyConsentAccepted: details.privacyConsent,
+        wellnessDisclaimerAccepted: details.disclaimerConsent,
         emailNotificationsConsentAccepted: details.emailNotificationsConsent,
         whatsappNotificationsConsentAccepted: details.whatsappNotificationsConsent,
         healerId: selectedAvailability.healerId,
         healingPurpose: details.healingPurpose.trim(),
         preferredTimeSlot: details.preferredTimeSlot.trim() || details.time,
         ...(details.format === "DISTANCE" ? { clientPhotoUrl: details.clientPhotoUrl } : {}),
+        wellnessCategoryId: details.wellnessCategoryId,
+        ...(details.wellnessSubcategoryId ? { wellnessSubcategoryId: details.wellnessSubcategoryId } : {}),
+        ...(details.wellnessProgramId ? { wellnessProgramId: details.wellnessProgramId } : {}),
       };
       const fingerprint = JSON.stringify(bookingRequest);
       const idempotencyKey = bookingAttempt.current?.fingerprint === fingerprint
@@ -752,12 +1080,11 @@ function BookingWizardContent() {
       const result = customerSessionActive()
         ? await submitCustomerBooking(bookingRequest, idempotencyKey)
         : await submitBooking(bookingRequest, idempotencyKey);
-      submissionStarted.current = true;
       bookingAttempt.current = null;
       setReference(result.bookingReference);
-      setDetails(emptyBooking);
       setStep(5);
     } catch (error) {
+      submissionStarted.current = false;
       setSubmissionError(error instanceof Error ? error.message : t.bookingSubmissionError);
     } finally {
       setSubmitting(false);
@@ -766,14 +1093,31 @@ function BookingWizardContent() {
 
   if (step === 5) {
     return (
-      <main className="booking-wizard">
+      <main className="booking-wizard booking-confirmation-page">
         <section className="booking-confirmation" role="status" aria-live="polite">
           <CheckCircle2 size={54} aria-hidden="true" />
-          <span className="booking-eyebrow">{t.bookingReference}</span>
-          <h1 className="serif">{t.bookingConfirmationTitle}</h1>
+          <h1 className="serif">Booking successful</h1>
           <p>{t.bookingConfirmationCopy}</p>
-          <strong className="booking-reference">{reference}</strong>
-          <Link className="btn btn-primary" href="/">{t.returnHome}</Link>
+          <div className="booking-reference-block">
+            <span className="booking-reference-label">{t.bookingReference}</span>
+            <div className="booking-reference-row">
+              <strong className="booking-reference">{reference}</strong>
+              <button
+                className="booking-copy-button"
+                type="button"
+                onClick={copyBookingReference}
+                aria-label={`Copy booking reference ${reference}`}
+              >
+                <Copy size={15} aria-hidden="true" />
+                {referenceCopied ? "Copied" : "Copy"}
+              </button>
+            </div>
+            {copyError && <p className="booking-copy-error" role="alert">{copyError}</p>}
+          </div>
+          <p className="booking-status-line">
+            {t.bookingRequestStatus}: <strong className="booking-status-badge">PENDING</strong>
+          </p>
+          <Link className="btn btn-primary" href="/">Return to Home</Link>
         </section>
       </main>
     );
@@ -837,30 +1181,99 @@ function BookingWizardContent() {
               )}
             </div>
             <div className="booking-fields-grid">
-              <label className="wide-field">{t.fullName} <span aria-hidden="true">*</span><input name="name" autoComplete="name" required minLength={2} value={details.name} onChange={(event) => update("name", event.target.value)} /></label>
-              <label>{t.bookingCountryCode} <span aria-hidden="true">*</span><input name="countryCode" type="text" inputMode="tel" autoComplete="tel-country-code" placeholder="+1" required pattern={"\\+[1-9][0-9]{0,3}"} title={t.bookingCountryCode} value={details.countryCode} onChange={(event) => update("countryCode", event.target.value)} /></label>
-              <label>{t.phone} <span aria-hidden="true">*</span><input name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" required pattern="[0-9]{6,14}" title={t.bookingPhoneFormat} value={details.phone} onChange={(event) => update("phone", event.target.value)} /><small>{t.bookingPhoneFormat}</small></label>
-              <label>{t.bookingEmail} <small>{t.bookingOptional}</small><input name="email" type="email" autoComplete="email" value={details.email} onChange={(event) => update("email", event.target.value)} /></label>
-              <label>{t.bookingCity} <small>{t.bookingOptional}</small><input name="city" autoComplete="address-level2" value={details.city} onChange={(event) => update("city", event.target.value)} /></label>
-              <label>{t.bookingCountry} <small>{t.bookingOptional}</small><input name="country" autoComplete="country-name" value={details.country} onChange={(event) => update("country", event.target.value)} /></label>
+              <label className="wide-field"><span className="booking-field-label">{t.fullName}<span className="booking-required-mark" aria-hidden="true">*</span></span><input name="name" placeholder={t.fullName} autoComplete="name" required minLength={2} value={details.name} onChange={(event) => update("name", event.target.value)} /></label>
+              <div className="wide-field">
+                <CountryPhoneField
+                  region={details.phoneRegion}
+                  nationalNumber={details.phone}
+                  phoneLabel={t.phone}
+                  countryLabel={t.bookingCountryCode}
+                  optionalPhoneFormat={t.bookingPhoneFormat}
+                  namePrefix="booking"
+                  onValidityChange={setPhoneValid}
+                  onChange={(region, nationalNumber) => {
+                    setDetails((current) => ({
+                      ...current,
+                      phoneRegion: region,
+                      countryCode: `+${getCountryCallingCode(region)}`,
+                      phone: nationalNumber,
+                    }));
+                  }}
+                />
+              </div>
+              <label><span className="booking-field-label">{t.bookingEmail}<small>{t.bookingOptional}</small></span><input name="email" type="email" placeholder="name@example.com" autoComplete="email" value={details.email} onChange={(event) => update("email", event.target.value)} /></label>
+              <label><span className="booking-field-label">{t.bookingCity}<small>{t.bookingOptional}</small></span><input name="city" placeholder={t.bookingCity} autoComplete="address-level2" value={details.city} onChange={(event) => update("city", event.target.value)} /></label>
+              <label><span className="booking-field-label">{t.bookingCountry}<small>{t.bookingOptional}</small></span><input name="country" placeholder={t.bookingCountry} autoComplete="country-name" value={details.country} onChange={(event) => update("country", event.target.value)} /></label>
             </div>
           </fieldset>
 
           <fieldset className="booking-step-panel" disabled={step !== 2} hidden={step !== 2}>
             <legend>{t.bookingStepLabels[1]}</legend>
             <p className="booking-step-copy">{t.bookingProgramPrompt}</p>
-            <div className="booking-program-grid">
-              {availablePrograms.map((program) => {
-                return (
-                  <label className={`booking-program-option ${selectedProgram === program.slug ? "selected" : ""}`} key={program.slug}>
-                    <input type="radio" name="program" required checked={selectedProgram === program.slug} onChange={() => selectProgram(program.slug)} />
-                    <span><strong>{program.title}</strong></span>
-                  </label>
-                );
-              })}
-              {currentProgramLoadError && <p className="booking-error" role="alert">{currentProgramLoadError}</p>}
-              {programsLoading && <p className="booking-step-copy" role="status">{t.contentLoading}</p>}
-              {!programsLoading && !currentProgramLoadError && availablePrograms.length === 0 && <p className="booking-step-copy">{t.bookingNoPrograms}</p>}
+            <div className="booking-wellness-category-grid">
+              {wellnessLoading && <p className="booking-step-copy" role="status">{t.contentLoading}</p>}
+              {wellnessLoadError && (
+                <div className="booking-load-state" role="alert">
+                  <p className="booking-error">{wellnessLoadError}</p>
+                  <button className="booking-secondary-button" type="button" onClick={()=>{
+                    setWellnessLoading(true);
+                    setWellnessLoadError("");
+                    getWellnessCategories()
+                      .then((result)=>{setWellnessCategories(result);setWellnessLoadError("");})
+                      .catch(()=>{setWellnessCategories([]);setWellnessLoadError(t.contentUnavailable);})
+                      .finally(()=>setWellnessLoading(false));
+                  }}>Retry</button>
+                </div>
+              )}
+              {!wellnessLoading && wellnessCategories.length === 0 && !wellnessLoadError && <p className="booking-step-copy">No wellness categories are available.</p>}
+              {wellnessCategories.length > 0 && (
+                <CompactWellnessSelect
+                  label={<><span>Wellness Category</span><span className="booking-required-mark" aria-hidden="true">*</span></>}
+                  placeholder="Select a wellness category"
+                  options={wellnessCategories.map((category)=>({value:category.id,label:category.name}))}
+                  value={details.wellnessCategoryId}
+                  required
+                  onChange={(value)=>{
+                    update("wellnessCategoryId",value);
+                    setDetails(current=>({...current,wellnessSubcategoryId:"",wellnessProgramId:""}));
+                    setWellnessPrograms([]);
+                  }}
+                />
+              )}
+              {details.wellnessCategoryId && (
+                <CompactWellnessSelect
+                  label={<><span>Wellness Subcategory</span><small>(Optional)</small></>}
+                  placeholder="Skip subcategory"
+                  options={[
+                    {value:"",label:"Skip subcategory"},
+                    ...wellnessSubcategories.map((subcategory)=>({value:subcategory.id,label:subcategory.name}))
+                  ]}
+                  value={details.wellnessSubcategoryId}
+                  onChange={(value)=>{
+                    update("wellnessSubcategoryId",value);
+                    setDetails(current=>({...current,wellnessProgramId:""}));
+                    setWellnessPrograms([]);
+                  }}
+                />
+              )}
+              {details.wellnessSubcategoryId && (
+                <CompactWellnessSelect
+                  label={<><span>Wellness Program / Service</span><small>(Optional)</small></>}
+                  placeholder="Skip program / service"
+                  options={[
+                    {value:"",label:"Skip program / service"},
+                    ...wellnessPrograms.map((program)=>({value:program.id,label:program.name}))
+                  ]}
+                  value={details.wellnessProgramId}
+                  onChange={(value)=>update("wellnessProgramId",value)}
+                />
+              )}
+              {details.wellnessSubcategoryId && (
+                <div className="booking-wellness-description">
+                  <small>Description</small>
+                  <p>{wellnessSubcategories.find(item=>item.id===details.wellnessSubcategoryId)?.description || "Complementary wellness support."}</p>
+                </div>
+              )}
             </div>
           </fieldset>
 
@@ -869,22 +1282,22 @@ function BookingWizardContent() {
             <p className="booking-step-copy">{t.bookingTimePrompt}</p>
             <div className="booking-fields-grid booking-preferred-time-fields">
               <label className="booking-format-field">
-                <span className="booking-format-label">{t.bookingPreferredFormat} <span aria-hidden="true">*</span></span>
+                <span className="booking-format-label"><span className="booking-field-label">{t.bookingPreferredFormat}<span className="booking-required-mark" aria-hidden="true">*</span></span></span>
                 <select name="format" required value={details.format} onChange={(event) => update("format", parseSessionType(event.target.value))}>
                   <option value="">{t.bookingSelectFormat}</option>
-                  {sessionFormatOptions.filter((option) => availableSessionTypes.includes(option.value)).map((option) =>
+                  {sessionFormatOptions.filter((option) => visibleSessionTypes.includes(option.value)).map((option) =>
                     <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
                 <small>{t.bookingFormatAvailabilityNote}</small>
               </label>
               <label className="booking-format-field">
-                <span className="booking-format-label">Healing purpose <span aria-hidden="true">*</span></span>
+                <span className="booking-format-label"><span className="booking-field-label">Healing purpose<span className="booking-required-mark" aria-hidden="true">*</span></span></span>
                 <input
                   required
                   maxLength={500}
+                  placeholder="Describe the condition or healing need"
                   value={details.healingPurpose}
                   onChange={(event) => update("healingPurpose", event.target.value)}
-                  placeholder="Describe the condition or healing need"
                 />
               </label>
               <label className="booking-format-field">
@@ -898,7 +1311,7 @@ function BookingWizardContent() {
               </label>
               {details.format === "DISTANCE" && (
                 <label className="booking-format-field">
-                  <span className="booking-format-label">Client photo <span aria-hidden="true">*</span></span>
+                  <span className="booking-format-label"><span className="booking-field-label">Client photo<span className="booking-required-mark" aria-hidden="true">*</span></span></span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -942,7 +1355,9 @@ function BookingWizardContent() {
                       Choose date
                     </button>
                   </div>
-                  {dateCards.length > 0 ? (
+                  {availabilityLoading ? (
+                    <p className="booking-step-copy" role="status">{t.contentLoading}</p>
+                  ) : dateCards.length > 0 ? (
                     <div className="booking-date-card-grid">
                       {dateCards.map((item) => {
                         const parts = dateCardParts(item.date);
@@ -962,7 +1377,7 @@ function BookingWizardContent() {
                       })}
                     </div>
                   ) : (
-                    <p className="booking-no-availability">No available dates are currently listed.</p>
+                    <p className="booking-no-availability">{availabilityLoadError ? "" : "No available dates are currently listed."}</p>
                   )}
                   {calendarOpen && (
                     <div
@@ -1020,7 +1435,16 @@ function BookingWizardContent() {
                       </div>
                     </div>
                   )}
-                  {availabilityLoadError && <p className="booking-error" role="alert">{availabilityLoadError}</p>}
+                  {availabilityLoadError && (
+                    <div className="booking-load-state" role="alert">
+                      <p className="booking-error">{availabilityLoadError}</p>
+                      <button className="booking-secondary-button" type="button" onClick={() => {
+                        setAvailabilityLoading(true);
+                        setAvailabilityLoadError("");
+                        setAvailabilityRetry((current) => current + 1);
+                      }}>Retry</button>
+                    </div>
+                  )}
                 </div>
                 <div className="booking-time-column">
                   <div className="booking-selection-heading">
@@ -1087,16 +1511,23 @@ function BookingWizardContent() {
           <fieldset className="booking-step-panel" disabled={step !== 4} hidden={step !== 4}>
             <legend>{t.bookingReviewTitle}</legend>
             <div className="booking-review-grid">
-              <div><small>{t.selectedProgram}</small><strong>{selectedProgramName}</strong></div>
+              <div><small>Selected Wellness Category</small><strong>{selectedProgramName}</strong></div>
+              <div><small>Wellness Category</small><strong>{selectedWellnessCategoryName || "—"}</strong></div>
+              <div><small>Wellness Subcategory (Optional)</small><strong>{selectedWellnessSubcategoryName || "—"}</strong></div>
+              <div><small>Wellness Program / Service (Optional)</small><strong>{wellnessPrograms.find(item=>item.id===details.wellnessProgramId)?.name || "—"}</strong></div>
               <div><small>{t.fullName}</small><strong>{details.name}</strong></div>
               <div><small>{t.phone}</small><strong>{details.countryCode} {details.phone}</strong></div>
               <div><small>{t.bookingEmail}</small><strong>{details.email || "—"}</strong></div>
               <div><small>{t.bookingCity} / {t.bookingCountry}</small><strong>{[details.city, details.country].filter(Boolean).join(", ") || "—"}</strong></div>
               <div><small>{t.bookingPreferredFormat}</small><strong>{details.format === "ONLINE" ? t.bookingFormats[0] : details.format === "DISTANCE" ? t.bookingFormats[1] : t.bookingFormats[2]}</strong></div>
               <div><small>{t.date} &amp; {t.bookingSelectTime}</small><strong>{details.date} · {details.time} · {APP_TIME_ZONE_LABEL}</strong></div>
+              <div><small>{t.bookingHealingPurpose}</small><strong>{details.healingPurpose || "—"}</strong></div>
+              <div><small>{t.bookingPreferredTimeNote}</small><strong>{details.preferredTimeSlot || "—"}</strong></div>
+              <div><small>{t.emailNotificationsTitle}</small><strong>{details.emailNotificationsConsent ? t.bookingSelected : t.bookingNotSelected}</strong></div>
+              <div><small>{t.whatsappNotificationsTitle}</small><strong>{details.whatsappNotificationsConsent ? t.bookingSelected : t.bookingNotSelected}</strong></div>
             </div>
-            <label className="booking-consent"><input type="checkbox" required checked={details.privacyConsent} onChange={(event) => update("privacyConsent", event.target.checked)} /><span><strong>{t.bookingPrivacyConsent} *</strong><small>{t.bookingPrivacyCopy}</small></span></label>
-            <label className="booking-consent"><input type="checkbox" required checked={details.disclaimerConsent} onChange={(event) => update("disclaimerConsent", event.target.checked)} /><span><strong>{t.bookingDisclaimerConsent} *</strong><small>{t.disclaimer}</small></span></label>
+            <label className="booking-consent"><input type="checkbox" required checked={details.privacyConsent} onChange={(event) => update("privacyConsent", event.target.checked)} /><span><strong><span>{t.bookingPrivacyConsent}</span><span className="booking-required-mark" aria-hidden="true">*</span></strong><small>{t.bookingPrivacyCopy}</small></span></label>
+            <label className="booking-consent"><input type="checkbox" required checked={details.disclaimerConsent} onChange={(event) => update("disclaimerConsent", event.target.checked)} /><span><strong><span>{t.bookingDisclaimerConsent}</span><span className="booking-required-mark" aria-hidden="true">*</span></strong><small>{t.disclaimer}</small></span></label>
             <label className="booking-consent"><input type="checkbox" checked={details.emailNotificationsConsent} disabled={!details.email} onChange={(event) => update("emailNotificationsConsent", event.target.checked)} /><span><strong>{t.emailNotificationsTitle}</strong><small>{t.emailNotificationsCopy}</small></span></label>
             <label className="booking-consent"><input type="checkbox" checked={details.whatsappNotificationsConsent} onChange={(event) => update("whatsappNotificationsConsent", event.target.checked)} /><span><strong>{t.whatsappNotificationsTitle}</strong><small>{t.whatsappNotificationsCopy}</small></span></label>
           </fieldset>
@@ -1105,7 +1536,7 @@ function BookingWizardContent() {
           <div className="booking-wizard-actions">
             {step > 1 && <button className="booking-secondary-button" type="button" onClick={() => setStep((current) => Math.max(current - 1, 1))}><ArrowLeft size={16} aria-hidden="true" />{t.bookingPrevious}</button>}
             {step < 4
-              ? <button className="btn btn-primary" type="button" disabled={voiceListening || voiceProcessing || (step === 2 && (programsLoading || !selectedProgram))} onClick={validateAndContinue}>{t.bookingNext}<ArrowRight size={16} aria-hidden="true" /></button>
+              ? <button className="btn btn-primary" type="button" disabled={voiceListening || voiceProcessing || (step === 2 && (!details.wellnessCategoryId || !selectedProgram))} onClick={validateAndContinue}>{t.bookingNext}<ArrowRight size={16} aria-hidden="true" /></button>
               : <button className="btn btn-primary" type="submit" disabled={submitting}>{submitting ? t.bookingSubmitting : t.bookingConfirm}<CheckCircle2 size={17} aria-hidden="true" /></button>}
           </div>
         </form>

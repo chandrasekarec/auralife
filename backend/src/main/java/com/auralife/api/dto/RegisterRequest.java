@@ -9,7 +9,7 @@ public record RegisterRequest(
     @NotBlank @Size(min = 2, max = 160) String fullName,
     @NotBlank @Email @Size(max = 254) String email,
     @NotBlank @Size(min = 12, max = 128) String password,
-    @NotBlank @Pattern(regexp = "^\\+[1-9]\\d{7,14}$", message = "Use an international phone number, such as +14155552671.")
+    @NotBlank @Size(min = 8, max = 20)
     String phoneE164
 ) {
 }

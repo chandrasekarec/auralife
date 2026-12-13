@@ -41,7 +41,7 @@ class AuthServiceTests {
             "Test Client",
             email,
             "StrongTestPassword123",
-            "+14155552671"
+            "+12025550123"
         );
 
         var result = authService.register(registration);

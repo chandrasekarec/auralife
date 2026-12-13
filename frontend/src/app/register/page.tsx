@@ -6,11 +6,15 @@ import { Flower2, UserRoundPlus } from "lucide-react";
 import { LanguageSwitcher } from "../language-provider";
 import ThemeSelector from "../theme-selector";
 import { register, type RegistrationResponse } from "../../lib/api";
+import type { CountryCode } from "libphonenumber-js/max";
+import CountryPhoneField, { normalizeInternationalPhone } from "../country-phone-field";
 
 export default function RegisterPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [phoneE164, setPhoneE164] = useState("");
+  const [phoneRegion, setPhoneRegion] = useState<CountryCode>("IN");
+  const [phone, setPhone] = useState("");
+  const [phoneValid, setPhoneValid] = useState(true);
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [registration, setRegistration] = useState<RegistrationResponse | null>(null);
@@ -19,13 +23,18 @@ export default function RegisterPage() {
   async function createAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
+    const phoneE164 = normalizeInternationalPhone(phone, phoneRegion);
+    if (!phoneValid || !phoneE164) {
+      setMessage("Enter a valid phone number for the selected country.");
+      return;
+    }
     setSubmitting(true);
     try {
       const result = await register({
         fullName: fullName.trim(),
         email: email.trim(),
         password,
-        phoneE164: phoneE164.trim(),
+        phoneE164,
       });
       setRegistration(result);
       setPassword("");
@@ -80,21 +89,19 @@ export default function RegisterPage() {
                 onChange={(event) => setEmail(event.target.value)}
               />
             </label>
-            <label>
-              Phone number (international format)
-              <input
-                type="tel"
-                autoComplete="tel"
-                inputMode="tel"
-                pattern="\+[1-9][0-9]{7,14}"
-                title="Use an international number such as +14155552671."
-                maxLength={16}
-                placeholder="+14155552671"
-                required
-                value={phoneE164}
-                onChange={(event) => setPhoneE164(event.target.value)}
-              />
-            </label>
+            <CountryPhoneField
+              region={phoneRegion}
+              nationalNumber={phone}
+              phoneLabel="Phone number"
+              countryLabel="Country code"
+              optionalPhoneFormat="Stored in international E.164 format."
+              namePrefix="register"
+              onValidityChange={setPhoneValid}
+              onChange={(region, nationalNumber) => {
+                setPhoneRegion(region);
+                setPhone(nationalNumber);
+              }}
+            />
             <label>
               Password
               <input
