@@ -17,6 +17,7 @@ import jakarta.persistence.Version;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.math.BigDecimal;
 import java.util.UUID;
 
 @Entity
@@ -57,6 +58,27 @@ public class HealingPlan {
 
     @Column(name = "payment_verified_at")
     private OffsetDateTime paymentVerifiedAt;
+
+    @Column(name = "case_episode_id")
+    private UUID caseEpisodeId;
+
+    @Column(name = "lifecycle_stage", nullable = false, length = 24)
+    private String lifecycleStage = "INITIAL";
+
+    @Column(name = "active_session_count", nullable = false)
+    private short activeSessionCount;
+
+    @Column(name = "maintenance_plan", length = 8)
+    private String maintenancePlan;
+
+    @Column(name = "total_paid", nullable = false, precision = 12, scale = 2)
+    private BigDecimal totalPaid = BigDecimal.ZERO;
+
+    @Column(name = "outstanding_balance", nullable = false, precision = 12, scale = 2)
+    private BigDecimal outstandingBalance = BigDecimal.ZERO;
+
+    @Column(name = "package_total", precision = 12, scale = 2)
+    private BigDecimal packageTotal;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -139,6 +161,22 @@ public class HealingPlan {
     public OffsetDateTime getPaymentVerifiedAt() {
         return paymentVerifiedAt;
     }
+
+    public UUID getCaseEpisodeId() { return caseEpisodeId; }
+    public String getLifecycleStage() { return lifecycleStage; }
+    public short getActiveSessionCount() { return activeSessionCount; }
+    public String getMaintenancePlan() { return maintenancePlan; }
+    public BigDecimal getTotalPaid() { return totalPaid; }
+    public BigDecimal getOutstandingBalance() { return outstandingBalance; }
+    public BigDecimal getPackageTotal() { return packageTotal; }
+
+    public void setCaseEpisodeId(UUID caseEpisodeId) { this.caseEpisodeId = caseEpisodeId; }
+    public void setLifecycleStage(String lifecycleStage) { this.lifecycleStage = lifecycleStage; }
+    public void setActiveSessionCount(short activeSessionCount) { this.activeSessionCount = activeSessionCount; }
+    public void setMaintenancePlan(String maintenancePlan) { this.maintenancePlan = maintenancePlan; }
+    public void setTotalPaid(BigDecimal totalPaid) { this.totalPaid = totalPaid; }
+    public void setOutstandingBalance(BigDecimal outstandingBalance) { this.outstandingBalance = outstandingBalance; }
+    public void setPackageTotal(BigDecimal packageTotal) { this.packageTotal = packageTotal; }
 
     public Instant getCreatedAt() {
         return createdAt;

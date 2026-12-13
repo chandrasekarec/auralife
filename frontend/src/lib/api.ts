@@ -76,6 +76,33 @@ export type AdminDashboard = {
   openContactMessages: number;
 };
 
+export type AdminAnalytics = {
+  revenue: {
+    today: number;
+    thisWeek: number;
+    thisMonth: number;
+    activePackages: number;
+    maintenancePlans: number;
+    pendingBalance: number;
+  };
+  journey: {
+    trialAttendees: number;
+    activePackageConversions: number;
+    maintenanceTransitions: number;
+    newCaseEpisodes: number;
+  };
+  healerWorkload: Array<{
+    healerName: string;
+    completedSessions: number;
+    lifetimeSessions: number;
+  }>;
+  clinicalOutcomes: {
+    averageReliefPercent: number;
+    feedbackCount: number;
+    checkpointTargetPercent: number;
+  };
+};
+
 export type AdminAppointment = {
   id: string;
   bookingReference: string;
@@ -114,6 +141,13 @@ export type AdminHealingPlan = {
   startsOn: string;
   endsOn: string | null;
   paymentVerifiedAt: string | null;
+  caseEpisodeId: string | null;
+  lifecycleStage: string;
+  activeSessionCount: number;
+  maintenancePlan: "PLAN_A" | "PLAN_B" | "PLAN_C" | null;
+  packageTotal: number | null;
+  totalPaid: number | null;
+  outstandingBalance: number | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -201,6 +235,9 @@ export type BookingRequest = {
   emailNotificationsConsentAccepted: boolean;
   whatsappNotificationsConsentAccepted: boolean;
   healerId?: string;
+  healingPurpose?: string;
+  preferredTimeSlot?: string;
+  clientPhotoUrl?: string;
 };
 
 export type BookingResponse = {
@@ -661,6 +698,10 @@ export async function adminRequest<T>(path: string, init: RequestInit = {}): Pro
   let response = await send();
   if (response.status === 401 && await refreshAccessToken()) response = await send();
   return decodeResponse<T>(response);
+}
+
+export async function healerRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return adminRequest<T>(path, init);
 }
 
 export async function logout(): Promise<void> {

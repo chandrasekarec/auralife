@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import java.math.BigDecimal;
 
 public record HealingPlanResponse(
     UUID id,
@@ -22,6 +23,13 @@ public record HealingPlanResponse(
     LocalDate startsOn,
     LocalDate endsOn,
     OffsetDateTime paymentVerifiedAt,
+    UUID caseEpisodeId,
+    String lifecycleStage,
+    short activeSessionCount,
+    String maintenancePlan,
+    BigDecimal packageTotal,
+    BigDecimal totalPaid,
+    BigDecimal outstandingBalance,
     Instant createdAt,
     Instant updatedAt
 ) {
@@ -40,6 +48,13 @@ public record HealingPlanResponse(
             plan.getStartsOn(),
             plan.getEndsOn(),
             plan.getPaymentVerifiedAt(),
+            plan.getCaseEpisodeId(),
+            plan.getLifecycleStage(),
+            plan.getActiveSessionCount(),
+            plan.getMaintenancePlan(),
+            plan.getPackageTotal(),
+            plan.getTotalPaid(),
+            plan.getOutstandingBalance(),
             plan.getCreatedAt(),
             plan.getUpdatedAt()
         );

@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface HealerRepository extends JpaRepository<Healer, UUID> {
+    @Query("select healer from Healer healer where healer.user.id = :userId")
+    Optional<Healer> findByUserId(@Param("userId") UUID userId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select healer from Healer healer where healer.id = :id and healer.active = true")
     Optional<Healer> findActiveByIdForUpdate(@Param("id") UUID id);

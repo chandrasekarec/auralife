@@ -22,6 +22,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
 
     Page<Appointment> findByCustomerUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable);
 
+    List<Appointment> findByHealerIdAndScheduledStartAtBetweenOrderByScheduledStartAtAsc(
+        UUID healerId,
+        OffsetDateTime from,
+        OffsetDateTime to
+    );
+
     Optional<Appointment> findByIdAndCustomerUserId(UUID appointmentId, UUID userId);
 
     Optional<Appointment> findByBookingReferenceAndCustomer_PhoneE164(String bookingReference, String phoneE164);

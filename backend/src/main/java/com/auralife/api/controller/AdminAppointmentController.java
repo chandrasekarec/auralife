@@ -2,6 +2,7 @@ package com.auralife.api.controller;
 
 import com.auralife.api.dto.AdminAppointmentResponse;
 import com.auralife.api.dto.AppointmentStatusUpdateRequest;
+import com.auralife.api.dto.HealerReassignmentRequest;
 import com.auralife.api.dto.PageResponse;
 import com.auralife.api.service.AppointmentService;
 import jakarta.validation.Valid;
@@ -40,6 +41,19 @@ public class AdminAppointmentController {
         @AuthenticationPrincipal Jwt jwt
     ) {
         return appointmentService.updateStatus(
+            appointmentId,
+            request,
+            UUID.fromString(jwt.getSubject())
+        );
+    }
+    
+    @PatchMapping("/{appointmentId}/reassign")
+    public AdminAppointmentResponse reassignHealer(
+        @PathVariable UUID appointmentId,
+        @Valid @RequestBody HealerReassignmentRequest request,
+        @AuthenticationPrincipal Jwt jwt
+    ) {
+        return appointmentService.reassignHealer(
             appointmentId,
             request,
             UUID.fromString(jwt.getSubject())

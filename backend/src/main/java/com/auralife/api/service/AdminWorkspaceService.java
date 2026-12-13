@@ -1,6 +1,8 @@
 package com.auralife.api.service;
 
 import com.auralife.api.dto.AdminContactMessageResponse;
+import com.auralife.api.dto.AdminAnalyticsResponse;
+import com.auralife.api.dto.PracticeSettingsRequest;
 import com.auralife.api.dto.AdminCustomerResponse;
 import com.auralife.api.dto.AdminDashboardResponse;
 import com.auralife.api.dto.AdminHealerResponse;
@@ -13,8 +15,11 @@ import com.auralife.api.exception.ApiException;
 import com.auralife.api.time.IndiaTime;
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.Map;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -44,6 +49,192 @@ public class AdminWorkspaceService {
                 rs.getLong("confirmed_appointments"), rs.getLong("completed_sessions"),
                 rs.getLong("open_contact_messages")
             ));
+    }
+
+    @Transactional
+    public Map<String, Object> updatePracticeSettings(PracticeSettingsRequest request) {
+        if (request.leadDailyCapacity() != null
+            && (request.leadDailyCapacity() < 10 || request.leadDailyCapacity() > 15)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_LEAD_CAPACITY",
+                "Lead practitioner daily capacity must be between 10 and 15.");
+        }
+        upsertSetting("active_session_rate", request.activeSessionRate().toPlainString());
+        upsertSetting("maintenance_session_rate", request.maintenanceSessionRate().toPlainString());
+        if (request.leadDailyCapacity() != null) {
+            upsertSetting("lead_daily_capacity", request.leadDailyCapacity().toString());
+        }
+        return practiceSettings();
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> practiceSettings() {
+        BigDecimal active = settingAmount("active_session_rate", "300");
+        BigDecimal maintenance = settingAmount("maintenance_session_rate", "250");
+        Integer leadCapacity = jdbcTemplate.queryForObject(
+            "SELECT COALESCE((SELECT value::int FROM auralife.practice_settings WHERE key = 'lead_daily_capacity'), 10)",
+            Integer.class
+        );
+        return Map.of(
+            "activeSessionRate", active,
+            "maintenanceSessionRate", maintenance,
+            "leadDailyCapacity", leadCapacity
+        );
+    }
+
+    @Transactional
+    public void blockHoliday(LocalDate date, String reason) {
+        jdbcTemplate.update("""
+            INSERT INTO auralife.holiday_dates (holiday_date, reason)
+            VALUES (?, ?)
+            ON CONFLICT (holiday_date) DO UPDATE SET reason = excluded.reason
+            """, date, reason);
+    }
+
+    @Transactional
+    public void unblockHoliday(LocalDate date) {
+        jdbcTemplate.update("DELETE FROM auralife.holiday_dates WHERE holiday_date = ?", date);
+    }
+
+    @Transactional
+    public Map<String, Object> startNewCaseEpisode(
+        UUID customerId,
+        UUID healerId,
+        String primaryAilment,
+        String complexityTag
+    ) {
+        if (healerId != null) {
+            Integer healerCount = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM auralife.healers WHERE id = ? AND active = true",
+                Integer.class,
+                healerId
+            );
+            if (healerCount == null || healerCount == 0) {
+                throw new ApiException(HttpStatus.NOT_FOUND, "ACTIVE_HEALER_NOT_FOUND",
+                    "Active healer was not found.");
+            }
+        }
+        jdbcTemplate.update("""
+            UPDATE auralife.case_episodes
+            SET status = 'ARCHIVED', completion_date = current_date, updated_at = now()
+            WHERE customer_id = ? AND status = 'ACTIVE'
+            """, customerId);
+
+        String caseRef = "CASE-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
+        UUID episodeId = jdbcTemplate.queryForObject("""
+            INSERT INTO auralife.case_episodes
+              (customer_id, case_ref, healer_id, primary_ailment, complexity_tag, status, start_date)
+            VALUES (?, ?, ?, ?, ?, 'ACTIVE', current_date)
+            RETURNING id
+            """, UUID.class,
+            customerId,
+            caseRef,
+            healerId,
+            primaryAilment,
+            (complexityTag == null || complexityTag.isBlank()) ? "SIMPLE_PHYSICAL" : complexityTag
+        );
+        return Map.of("id", episodeId, "caseRef", caseRef);
+    }
+
+    private void upsertSetting(String key, String value) {
+        jdbcTemplate.update("""
+            INSERT INTO auralife.practice_settings (key, value)
+            VALUES (?, ?)
+            ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = now()
+            """, key, value);
+    }
+
+    private BigDecimal settingAmount(String key, String fallback) {
+        String value = jdbcTemplate.queryForObject(
+            "SELECT COALESCE((SELECT value FROM auralife.practice_settings WHERE key = ?), ?)",
+            String.class,
+            key,
+            fallback
+        );
+        try {
+            return new BigDecimal(value);
+        } catch (Exception exception) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "INVALID_PRACTICE_SETTING",
+                "A practice pricing setting is invalid.");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public AdminAnalyticsResponse analytics(LocalDate from, LocalDate to) {
+        if (to.isBefore(from)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ANALYTICS_RANGE",
+                "The end date must be on or after the start date.");
+        }
+        BigDecimal today = paidAmount(
+            "WHERE p.status = 'PAID' AND date(p.paid_at) = current_date");
+        BigDecimal thisWeek = paidAmount(
+            "WHERE p.status = 'PAID' AND p.paid_at >= date_trunc('week', now())");
+        BigDecimal thisMonth = paidAmount(
+            "WHERE p.status = 'PAID' AND p.paid_at >= date_trunc('month', now())");
+        BigDecimal activePackages = paidAmount(
+            "WHERE p.status = 'PAID' AND hp.maintenance_plan IS NULL");
+        BigDecimal maintenancePlans = paidAmount(
+            "WHERE p.status = 'PAID' AND hp.maintenance_plan IS NOT NULL");
+        BigDecimal pendingBalance = jdbcTemplate.queryForObject(
+            "SELECT COALESCE(sum(amount), 0) FROM auralife.payments WHERE status = 'PENDING'",
+            BigDecimal.class);
+
+        Long trialAttendees = jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM auralife.appointments WHERE booking_type = 'THURSDAY_CAMP' AND status = 'COMPLETED'",
+            Long.class);
+        Long conversions = jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM auralife.healing_plans WHERE lifecycle_stage <> 'INITIAL'",
+            Long.class);
+        Long maintenanceTransitions = jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM auralife.healing_plans WHERE maintenance_plan IS NOT NULL",
+            Long.class);
+        Long newEpisodes = jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM auralife.case_episodes WHERE start_date BETWEEN ? AND ?",
+            Long.class, from, to);
+
+        List<AdminAnalyticsResponse.HealerWorkload> workload = jdbcTemplate.query("""
+            SELECT h.display_name,
+                   count(ts.id) FILTER (WHERE ts.status = 'COMPLETED'
+                     AND date(ts.actual_end_at) BETWEEN ? AND ?) AS range_sessions,
+                   count(ts.id) FILTER (WHERE ts.status = 'COMPLETED') AS lifetime_sessions
+            FROM auralife.healers h
+            LEFT JOIN auralife.appointments a ON a.healer_id = h.id
+            LEFT JOIN auralife.therapy_sessions ts ON ts.appointment_id = a.id
+            WHERE h.active = true
+            GROUP BY h.id, h.display_name
+            ORDER BY h.display_name
+            """, (rs, row) -> new AdminAnalyticsResponse.HealerWorkload(
+                rs.getString("display_name"), rs.getLong("range_sessions"), rs.getLong("lifetime_sessions")
+            ), from, to);
+
+        BigDecimal averageRelief = jdbcTemplate.queryForObject("""
+            SELECT COALESCE(avg(
+              CASE WHEN vf.discomfort_scores IS NOT NULL THEN vf.discomfort_average END
+            ), 0)
+            FROM auralife.voice_feedback vf
+            """, BigDecimal.class);
+        Long feedbackCount = jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM auralife.voice_feedback", Long.class);
+
+        return new AdminAnalyticsResponse(
+            new AdminAnalyticsResponse.RevenueSummary(
+                today, thisWeek, thisMonth, activePackages, maintenancePlans, pendingBalance),
+            new AdminAnalyticsResponse.JourneySummary(
+                trialAttendees, conversions, maintenanceTransitions, newEpisodes),
+            workload,
+            new AdminAnalyticsResponse.ClinicalOutcomeSummary(
+                averageRelief == null ? BigDecimal.ZERO : averageRelief,
+                feedbackCount,
+                BigDecimal.valueOf(50))
+        );
+    }
+
+    private BigDecimal paidAmount(String condition) {
+        BigDecimal value = jdbcTemplate.queryForObject(
+            "SELECT COALESCE(sum(p.amount), 0) FROM auralife.payments p "
+                + "LEFT JOIN auralife.healing_plans hp ON hp.id = p.healing_plan_id "
+                + condition,
+            BigDecimal.class);
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     @Transactional(readOnly = true)

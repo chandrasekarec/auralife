@@ -11,6 +11,7 @@ import com.auralife.api.dto.HealingPlanScheduleBatchRequest;
 import com.auralife.api.dto.HealingPlanSessionResponse;
 import com.auralife.api.dto.HealingPlanStatusRequest;
 import com.auralife.api.dto.HealingPlanUpsertRequest;
+import com.auralife.api.dto.MaintenanceTransitionRequest;
 import com.auralife.api.service.HealingPlanService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -84,6 +85,14 @@ public class AdminHealingPlanController {
         );
     }
 
+    @PostMapping("/{planId}/maintenance")
+    public HealingPlanResponse transitionToMaintenance(
+        @PathVariable UUID planId,
+        @Valid @RequestBody MaintenanceTransitionRequest request
+    ) {
+        return healingPlanService.transitionToMaintenance(planId, request);
+    }
+
     @PostMapping("/{planId}/months")
     public List<HealingPlanSessionResponse> createPendingMonth(
         @PathVariable UUID planId,
@@ -104,6 +113,14 @@ public class AdminHealingPlanController {
         @Valid @RequestBody HealingPlanScheduleRequest request
     ) {
         return healingPlanService.schedule(planId, sessionId, request);
+    }
+
+    @PostMapping("/{planId}/sessions/auto-schedule")
+    public List<HealingPlanSessionResponse> autoSchedule(
+        @PathVariable UUID planId,
+        @Valid @RequestBody HealingPlanScheduleRequest request
+    ) {
+        return healingPlanService.autoSchedule(planId, request);
     }
 
     @PatchMapping("/{planId}/sessions/schedule-all")
