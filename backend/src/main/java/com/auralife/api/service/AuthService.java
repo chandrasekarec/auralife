@@ -78,6 +78,10 @@ public class AuthService {
     public RegistrationResponse register(RegisterRequest request) {
         String phoneE164 = PhoneNumberSupport.normalizeE164(request.phoneE164());
         String normalizedEmail = normalizeEmail(request.email());
+        if (customerRepository.findByPhoneE164(phoneE164).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_CUSTOMER",
+                "A customer profile already exists for this mobile number.");
+        }
         if (userAccountRepository.existsByEmailNormalized(normalizedEmail)) {
             throw new ApiException(HttpStatus.CONFLICT, "EMAIL_ALREADY_REGISTERED", "An account with this email already exists.");
         }

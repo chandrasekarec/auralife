@@ -63,4 +63,21 @@ class AuthServiceTests {
         authService.logout(refreshed.refreshToken());
         assertThrows(ApiException.class, () -> authService.refresh(refreshed.refreshToken()));
     }
+
+    @Test
+    void registrationRejectsDuplicateNormalizedMobileNumber() {
+        roleRepository.findByCode("CUSTOMER")
+            .orElseGet(() -> roleRepository.save(new Role("CUSTOMER", "Customer")));
+        String phone = "+13055550123";
+        String firstEmail = "first-" + UUID.randomUUID() + "@example.test";
+        String secondEmail = "second-" + UUID.randomUUID() + "@example.test";
+
+        authService.register(new RegisterRequest(
+            "First Customer", firstEmail, "StrongTestPassword123", phone));
+
+        ApiException duplicate = assertThrows(ApiException.class, () ->
+            authService.register(new RegisterRequest(
+                "Second Customer", secondEmail, "StrongTestPassword123", phone)));
+        assertEquals("DUPLICATE_CUSTOMER", duplicate.getCode());
+    }
 }

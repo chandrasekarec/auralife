@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   Activity, Bell, CalendarDays, Check, ChevronRight, FileText, Flower2,
   HeartPulse, LayoutDashboard, LogOut, Mail, Menu, MessageSquare, Package, ShieldCheck,
-  SlidersHorizontal, Users, X,
+  SlidersHorizontal, Users, X, Search, Plus, Pencil, Upload,
 } from "lucide-react";
 import { LanguageSwitcher } from "../language-provider";
 import ThemeSelector from "../theme-selector";
@@ -20,6 +20,7 @@ import {
 } from "../../lib/time";
 import {
   adminRequest,
+  adminDownload,
   type AdminAnalytics,
   initializeAuthSession,
   logout,
@@ -40,6 +41,7 @@ import {
   type AdminSession,
   type AdminTestimonial,
   type AdminUser,
+  type CustomerProfileDetail,
   type HealingCampSettings,
   type ApiPage,
   type WellnessCategory,
@@ -535,7 +537,7 @@ export default function AdminPage() {
           {!loading && !loadError && section === "Availability" && <AvailabilityPanel healers={data.healers}/>}
           {!loading && !loadError && section === "Practice settings" && <PracticeSettingsPanel/>}
           {!loading && !loadError && section === "Healing camp" && <HealingCampSettingsPanel settings={data.healingCamp} mutate={mutate}/>}
-          {!loading && !loadError && section === "Customers" && <Customers items={data.customers}/>}
+          {!loading && !loadError && section === "Customers" && <Customers items={data.customers} healers={data.healers} programs={data.programs}/>}
           {!loading && !loadError && section === "Healing plans" && <HealingPlansPanel customers={data.customers} healers={data.healers} programs={data.programs}/>}
           {!loading && !loadError && section === "Sessions" && <Sessions items={data.sessions} mutate={mutate}/>}
           {!loading && !loadError && section === "Programs" && <Programs items={data.programs} refresh={refresh} setDraft={setProgramDraft} draft={programDraft} newOpen={newProgramOpen} setNewOpen={setNewProgramOpen} save={saveProgram}/>}
@@ -1351,8 +1353,627 @@ function HealingPlansPanel({
   );
 }
 
-function Customers({ items }: { items: AdminCustomer[] }) {
-  return <Panel title="Customer records"><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>CUSTOMER</th><th>PHONE</th><th>EMAIL</th><th>APPOINTMENTS</th><th>CREATED</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td>{item.fullName}</td><td>{item.phoneE164}</td><td>{item.email || "—"}</td><td>{item.appointmentCount}</td><td>{displayDate(item.createdAt)}</td></tr>)}</tbody></table></div>{items.length === 0 && <p className="admin-muted">No customer records yet.</p>}<p className="wellness-note"><ShieldCheck size={15}/> Customer contact details are confidential. Health records are not collected in this workspace.</p></Panel>;
+function CasesPanel({ customers, healers, programs }: {
+  customers: AdminCustomer[];
+  healers: AdminHealer[];
+  programs: AdminProgram[];
+}) {
+  type CaseItem = Record<string, unknown>;
+  const [cases, setCases] = useState<CaseItem[]>([]);
+  const [totals, setTotals] = useState<Record<string, number>>({});
+  const [categories, setCategories] = useState<WellnessCategory[]>([]);
+  const [subcategories, setSubcategories] = useState<WellnessSubcategory[]>([]);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [customerId, setCustomerId] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [detail, setDetail] = useState<CaseItem | null>(null);
+  const [tab, setTab] = useState("Overview");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [error, setError] = useState("");
+  const [draft, setDraft] = useState({
+    title: "", customerId: "", categoryId: "", subcategoryId: "", programId: "",
+    description: "", primaryConcern: "", goals: "", background: "",
+    format: "DISTANCE", language: "English", instructions: "", notes: "",
+    startDate: todayInIndia(), priority: "NORMAL", status: "DRAFT", healerId: "",
+  });
+
+  async function load() {
+    try {
+      const params = new URLSearchParams();
+      if (search) params.set("search", search);
+      if (status) params.set("status", status);
+      if (customerId) params.set("customerId", customerId);
+      const response = await adminRequest<{ totals: Record<string, number>; cases: CaseItem[] }>(`/admin/cases?${params}`);
+      setCases(response.cases);
+      setTotals(response.totals);
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load cases.");
+    }
+  }
+
+  async function openCase(id: string) {
+    setSelectedId(id);
+    try {
+      const loaded = await adminRequest<CaseItem>(`/admin/cases/${id}`);
+      setDetail(loaded);
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load case.");
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      adminRequest<{ totals: Record<string, number>; cases: CaseItem[] }>("/admin/cases"),
+      adminRequest<WellnessCategory[]>("/admin/wellness/categories"),
+      adminRequest<WellnessSubcategory[]>("/admin/wellness/subcategories"),
+    ]).then(([caseData, cats, subs]) => {
+      if (!active) return;
+      setCases(caseData.cases);
+      setTotals(caseData.totals);
+      setCategories(cats);
+      setSubcategories(subs);
+    }).catch((e) => {
+      if (active) setError(e instanceof Error ? e.message : "Could not load cases.");
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function createCase(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      const created = await adminRequest<CaseItem>("/admin/cases", {
+        method: "POST",
+        body: JSON.stringify({
+          customerId: draft.customerId,
+          title: draft.title,
+          wellnessCategoryId: draft.categoryId || null,
+          wellnessSubcategoryId: draft.subcategoryId || null,
+          programId: draft.programId || null,
+          description: draft.description,
+          primaryWellnessConcern: draft.primaryConcern,
+          customerGoals: draft.goals,
+          backgroundInformation: draft.background,
+          preferredSessionFormat: draft.format,
+          preferredLanguage: draft.language,
+          specialInstructions: draft.instructions,
+          additionalNotes: draft.notes,
+          startDate: draft.startDate,
+          priority: draft.priority,
+          status: draft.status,
+          healerId: draft.healerId || null,
+        }),
+      });
+      setCreateOpen(false);
+      await load();
+      await openCase(String(created.id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not create case.");
+    }
+  }
+
+  async function updateStatus(nextStatus: string) {
+    if (!selectedId) return;
+    await adminRequest(`/admin/cases/${selectedId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: nextStatus, reason: "Status changed from case workspace" }),
+    });
+    await load();
+    await openCase(selectedId);
+  }
+
+  async function addProgress(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedId) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    await adminRequest(`/admin/cases/${selectedId}/progress`, {
+      method: "POST",
+      body: JSON.stringify({
+        content: String(data.get("content") || ""),
+        noteType: String(data.get("noteType") || "PROGRESS"),
+        sharedWithCustomer: data.get("shared") === "on",
+        sessionObservation: data.get("observation") === "on",
+      }),
+    });
+    await openCase(selectedId);
+    form.reset();
+  }
+
+  const filteredSubcategories = subcategories.filter((item) => item.categoryId === draft.categoryId);
+  return <Panel title="Premium case / episode management">
+    {error && <p className="admin-error" role="alert">{error}</p>}
+    <div className="admin-stat-grid case-stat-grid">
+      {[
+        ["total", "Total cases"], ["active", "Active"], ["pending", "Pending review"],
+        ["on_hold", "On hold"], ["completed", "Completed"], ["cancelled", "Cancelled"],
+      ].map(([key, label]) => <div className="admin-stat-card" key={key}><span className="stat-top">{label}</span><strong className="stat-value">{totals[key] ?? 0}</strong></div>)}
+    </div>
+    <div className="customer-module-toolbar">
+      <div className="toolbar-search"><Search size={14}/><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search Customer, Customer ID or Case ID"/></div>
+      <select className="admin-select" value={status} onChange={(e) => { setStatus(e.target.value); }}><option value="">All statuses</option>{["DRAFT","PENDING_REVIEW","ACTIVE","ON_HOLD","COMPLETED","CANCELLED"].map((item) => <option key={item}>{item}</option>)}</select>
+      <select className="admin-select" value={customerId} onChange={(e) => setCustomerId(e.target.value)}><option value="">All customers</option>{customers.map((item) => <option key={item.id} value={item.id}>{item.fullName}</option>)}</select>
+      <button className="admin-button secondary" onClick={() => void load()}>Apply filters</button>
+      <button className="admin-button primary" onClick={() => setCreateOpen((value) => !value)}><Plus size={14}/> Create New Case / Episode</button>
+    </div>
+    {createOpen && <form className="admin-form premium-case-form" onSubmit={createCase}>
+      <div className="admin-form-row"><label>Customer *<select required value={draft.customerId} onChange={(e) => setDraft({...draft, customerId: e.target.value})}><option value="">Select customer</option>{customers.map((item) => <option key={item.id} value={item.id}>{item.fullName} · {item.phoneE164}</option>)}</select></label><label>Case title *<input required maxLength={200} value={draft.title} onChange={(e) => setDraft({...draft, title: e.target.value})}/></label></div>
+      <div className="admin-form-row"><label>Category<select value={draft.categoryId} onChange={(e) => setDraft({...draft, categoryId: e.target.value, subcategoryId: ""})}><option value="">Select category</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>Subcategory<select value={draft.subcategoryId} onChange={(e) => setDraft({...draft, subcategoryId: e.target.value})}><option value="">Select subcategory</option>{filteredSubcategories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>
+      <div className="admin-form-row"><label>Program<select value={draft.programId} onChange={(e) => setDraft({...draft, programId: e.target.value})}><option value="">Select program</option>{programs.map((item) => <option key={item.id} value={item.id}>{item.slug}</option>)}</select></label><label>Assigned healer<select value={draft.healerId} onChange={(e) => setDraft({...draft, healerId: e.target.value})}><option value="">Not assigned</option>{healers.map((item) => <option key={item.id} value={item.id}>{item.displayName}</option>)}</select></label></div>
+      <div className="admin-form-row"><label>Start date<input type="date" value={draft.startDate} onChange={(e) => setDraft({...draft, startDate: e.target.value})}/></label><label>Priority<select value={draft.priority} onChange={(e) => setDraft({...draft, priority: e.target.value})}><option>NORMAL</option><option>HIGH</option><option>URGENT</option></select></label><label>Status<select value={draft.status} onChange={(e) => setDraft({...draft, status: e.target.value})}><option>DRAFT</option><option>PENDING_REVIEW</option><option>ACTIVE</option><option>ON_HOLD</option></select></label></div>
+      <div className="admin-form-row"><label>Preferred session format<select value={draft.format} onChange={(e) => setDraft({...draft, format: e.target.value})}><option>DISTANCE</option><option>IN_PERSON</option></select></label><label>Preferred language<select value={draft.language} onChange={(e) => setDraft({...draft, language: e.target.value})}><option>English</option><option>Tamil</option><option>Hindi</option><option>Others</option></select></label></div>
+      <label>Primary wellness concern<textarea value={draft.primaryConcern} onChange={(e) => setDraft({...draft, primaryConcern: e.target.value})}/></label>
+      <label>Customer goals and expectations<textarea value={draft.goals} onChange={(e) => setDraft({...draft, goals: e.target.value})}/></label>
+      <label>Customer-provided background information<textarea value={draft.background} onChange={(e) => setDraft({...draft, background: e.target.value})}/></label>
+      <label>Special instructions<textarea value={draft.instructions} onChange={(e) => setDraft({...draft, instructions: e.target.value})}/></label>
+      <label>Additional notes<textarea value={draft.notes} onChange={(e) => setDraft({...draft, notes: e.target.value})}/></label>
+      <div className="admin-toolbar"><button className="admin-button primary" type="submit">Create case</button><button className="admin-button secondary" type="button" onClick={() => setCreateOpen(false)}>Cancel</button></div>
+    </form>}
+    <div className="customer-module-layout case-module-layout">
+      <div className="customer-list">
+        {cases.map((item) => <button key={String(item.id)} className={selectedId === String(item.id) ? "customer-list-row active" : "customer-list-row"} onClick={() => void openCase(String(item.id))}>
+          <span><strong>{String(item.title || item.caseRef)}</strong><small>{String(item.customerName)} · {String(item.category || "No category")}</small><small className="mono">{String(item.caseRef)}</small></span><span className={`admin-pill ${item.status === "ACTIVE" ? "green" : item.status === "ON_HOLD" ? "amber" : item.status === "CANCELLED" ? "rose" : "blue"}`}>{String(item.status).replaceAll("_"," ")}</span>
+        </button>)}
+        {cases.length === 0 && <p className="admin-muted">No matching cases.</p>}
+      </div>
+      <div className="customer-detail">
+        {!detail && <div className="customer-empty"><HeartPulse size={28}/><strong>Select a case</strong><small>View independent case records and timeline.</small></div>}
+        {detail && <>
+          <div className="customer-profile-header"><div><strong>{String(detail.title)}</strong><small className="mono">{String(detail.caseRef)} · {String(detail.customerName)}</small></div><div className="row-actions"><select className="admin-select" value={String(detail.status)} onChange={(e) => void updateStatus(e.target.value)}>{["DRAFT","PENDING_REVIEW","ACTIVE","ON_HOLD","COMPLETED","CANCELLED"].map((item) => <option key={item}>{item}</option>)}</select></div></div>
+          <div className="profile-tabs">{["Overview","Bookings","Sessions","Healers","Progress Notes","Documents","Billing","Timeline"].map((name) => <button key={name} className={tab === name ? "active" : ""} onClick={() => setTab(name)}>{name}</button>)}</div>
+          <div className="profile-tab-content">
+            {tab === "Overview" && <div className="profile-info-grid">
+              <div className="info-field"><small>Customer</small><strong>{String(detail.customerName)}</strong></div><div className="info-field"><small>Category</small><strong>{String(detail.category || "—")}</strong></div><div className="info-field"><small>Subcategory</small><strong>{String(detail.subcategory || "—")}</strong></div><div className="info-field"><small>Program</small><strong>{String(detail.program || "—")}</strong></div><div className="info-field"><small>Assigned healer</small><strong>{String(detail.healerName || "Not assigned")}</strong></div><div className="info-field"><small>Start date</small><strong>{detail.startDate ? displayDate(String(detail.startDate)) : "—"}</strong></div><div className="info-field"><small>Priority</small><strong>{String(detail.priority)}</strong></div><div className="info-field"><small>Preferred format / language</small><strong>{String(detail.preferredSessionFormat)} · {String(detail.preferredLanguage)}</strong></div>
+              <div className="info-field"><small>Primary wellness concern</small><strong>{String(detail.primaryConcern || "—")}</strong></div><div className="info-field"><small>Goals and expectations</small><strong>{String(detail.customerGoals || "—")}</strong></div><div className="info-field"><small>Background information</small><strong>{String(detail.backgroundInformation || "—")}</strong></div><div className="info-field"><small>Special instructions</small><strong>{String(detail.specialInstructions || "—")}</strong></div>
+            </div>}
+            {tab === "Progress Notes" && <>
+              <form className="admin-form" onSubmit={addProgress}><label>Note type<select name="noteType"><option value="PROGRESS">Progress update</option><option value="OBSERVATION">Session observation</option><option value="CUSTOMER_FEEDBACK">Customer feedback</option></select></label><label>Content<textarea required name="content" maxLength={10000}/></label><label className="consent-check"><input type="checkbox" name="shared"/> Share explicitly with customer</label><label className="consent-check"><input type="checkbox" name="observation"/> Session observation</label><button className="admin-button primary" type="submit">Add progress note</button></form>
+              <div className="case-notes-list">{((detail.notes as CaseItem[] | undefined) ?? []).map((item: CaseItem) => <article key={String(item.id)}><div><strong>{String(item.noteType)}</strong><small>{item.createdAt ? displayDate(String(item.createdAt)) : ""}</small></div><p>{String(item.content)}</p><small>{item.sharedWithCustomer ? "Shared with customer" : "Internal healer note"}</small></article>)}</div>
+            </>}
+            {tab === "Bookings" && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>REFERENCE</th><th>STATUS</th><th>SCHEDULED</th></tr></thead><tbody>{((detail.bookings as CaseItem[] | undefined) ?? []).map((item: CaseItem) => <tr key={String(item.id)}><td className="mono">{String(item.bookingReference)}</td><td>{String(item.status)}</td><td>{item.scheduledStartAt ? displayDate(String(item.scheduledStartAt)) : "—"}</td></tr>)}</tbody></table></div>}
+            {tab === "Sessions" && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>BOOKING</th><th>STATUS</th><th>ACTUAL START</th><th>DURATION</th></tr></thead><tbody>{((detail.sessions as CaseItem[] | undefined) ?? []).map((item: CaseItem) => <tr key={String(item.id)}><td className="mono">{String(item.bookingReference)}</td><td>{String(item.status)}</td><td>{item.actualStartAt ? displayDate(String(item.actualStartAt)) : "—"}</td><td>{item.durationMinutes ? `${item.durationMinutes} min` : "—"}</td></tr>)}</tbody></table></div>}
+            {tab === "Healers" && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>HEALER</th><th>ASSIGNED</th><th>UNASSIGNED</th><th>REASON</th></tr></thead><tbody>{((detail.assignmentHistory as CaseItem[] | undefined) ?? []).map((item: CaseItem) => <tr key={String(item.id)}><td>{String(item.healerName)}</td><td>{item.assignedAt ? displayDate(String(item.assignedAt)) : "—"}</td><td>{item.unassignedAt ? displayDate(String(item.unassignedAt)) : "Current"}</td><td>{String(item.reason || "—")}</td></tr>)}</tbody></table></div>}
+            {tab === "Documents" && <div className="document-list">{((detail.documents as CaseItem[] | undefined) ?? []).map((item: CaseItem) => <div className="document-row" key={String(item.id)}><FileText size={15}/><span><strong>{String(item.fileName)}</strong><small>{item.sharedWithCustomer ? "Shared with customer" : "Internal document"}</small></span><button className="admin-text-btn" onClick={() => void adminDownload(`/admin/documents/${String(item.id)}`, String(item.fileName))}>View</button></div>)}</div>}
+            {tab === "Billing" && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>REFERENCE</th><th>AMOUNT</th><th>METHOD</th><th>STATUS</th><th>PAID</th></tr></thead><tbody>{((detail.payments as CaseItem[] | undefined) ?? []).map((item: CaseItem) => <tr key={String(item.id)}><td className="mono">{String(item.paymentReference || "—")}</td><td>{String(item.currency)} {Number(item.amount).toFixed(2)}</td><td>{String(item.paymentMethod)}</td><td>{String(item.status)}</td><td>{item.paidAt ? displayDate(String(item.paidAt)) : "—"}</td></tr>)}</tbody></table></div>}
+            {tab === "Timeline" && <div className="case-timeline">{((detail.timeline as CaseItem[] | undefined) ?? []).map((item: CaseItem) => <article key={String(item.id)}><i/><div><strong>{String(item.title)}</strong><p>{String(item.description || "")}</p><small>{item.eventAt ? displayDate(String(item.eventAt)) : ""}</small></div></article>)}</div>}
+          </div>
+        </>}
+      </div>
+    </div>
+  </Panel>;
+}
+
+function Customers({ items, healers, programs }: {
+  items: AdminCustomer[];
+  healers: AdminHealer[];
+  programs: AdminProgram[];
+}) {
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [detail, setDetail] = useState<CustomerProfileDetail | null>(null);
+  const [tab, setTab] = useState("Profile");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [profileSection, setProfileSection] = useState("Personal");
+  const [consentDraft, setConsentDraft] = useState({
+    privacyService: true, termsService: true, whatsappService: false, smsService: false, emailService: false,
+  });
+  const [profileForm, setProfileForm] = useState({
+    fullName: "", phoneE164: "", email: "", addressLine: "", city: "", country: "", postalCode: "",
+    state: "", area: "", preferredName: "", dateOfBirth: "", gender: "", profilePhotoUrl: "",
+    alternateMobileE164: "", whatsappE164: "", preferredContactMethod: "PHONE",
+    preferredLanguage: "English", preferredSessionFormat: "DISTANCE",
+    preferredCommunicationTime: "MORNING", preferredCommunicationChannel: "PHONE",
+    communicationInstructions: "", emergencyContactName: "", emergencyRelationship: "",
+    emergencyMobileE164: "", emergencyAlternateMobileE164: "",
+    customerStatus: "ACTIVE", verificationStatus: "PENDING", consents: [] as Array<Record<string, unknown>>,
+  });
+  const [note, setNote] = useState("");
+  const [caseEpisodeId, setCaseEpisodeId] = useState("");
+  const [documentFile, setDocumentFile] = useState<File | null>(null);
+  const [createCaseOpen, setCreateCaseOpen] = useState(false);
+  const [caseDetail, setCaseDetail] = useState<Record<string, unknown> | null>(null);
+  const [caseStatusFilter, setCaseStatusFilter] = useState("");
+  const [categories, setCategories] = useState<WellnessCategory[]>([]);
+  const [subcategories, setSubcategories] = useState<WellnessSubcategory[]>([]);
+  const [caseDraft, setCaseDraft] = useState({
+    title: "", categoryId: "", subcategoryId: "", programId: "", healerId: "",
+    priority: "NORMAL", status: "DRAFT", startDate: todayInIndia(),
+    format: "DISTANCE", language: "English", description: "",
+    primaryConcern: "", goals: "", background: "", instructions: "", notes: "",
+  });
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase();
+    if (!term) return items;
+    return items.filter((item) =>
+      item.fullName.toLocaleLowerCase().includes(term)
+      || item.phoneE164.includes(term)
+      || item.id.toLocaleLowerCase().includes(term));
+  }, [items, search]);
+
+  function openCaseStatus(status: string) {
+    setCaseEpisodeId("");
+    setCaseDetail(null);
+    setCaseStatusFilter(status);
+    setTab("Cases");
+  }
+
+  function matchesCaseStatus(status: string) {
+    if (!caseStatusFilter) return true;
+    if (caseStatusFilter === "PENDING") {
+      return status === "DRAFT" || status === "PENDING_REVIEW";
+    }
+    return status === caseStatusFilter;
+  }
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      adminRequest<WellnessCategory[]>("/admin/wellness/categories"),
+      adminRequest<WellnessSubcategory[]>("/admin/wellness/subcategories"),
+    ]).then(([cats, subs]) => {
+      if (!active) return;
+      setCategories(cats);
+      setSubcategories(subs);
+    }).catch((e) => {
+      if (active) setError(e instanceof Error ? e.message : "Could not load wellness case options.");
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function openCustomer(customerId: string) {
+    setSelectedId(customerId);
+    setCaseEpisodeId("");
+    setCaseDetail(null);
+    setCreateCaseOpen(false);
+    setCaseStatusFilter("");
+    setLoading(true);
+    setError("");
+    try {
+      const loaded = await adminRequest<CustomerProfileDetail>(`/admin/customers/${customerId}`);
+      setDetail(loaded);
+      setProfileForm({
+        fullName: loaded.profile.fullName,
+        phoneE164: loaded.profile.phoneE164,
+        email: loaded.profile.email || "",
+        addressLine: loaded.profile.addressLine || "",
+        city: loaded.profile.city || "",
+        country: loaded.profile.country || "",
+        postalCode: loaded.profile.postalCode || "",
+        state: loaded.profile.state || "",
+        area: loaded.profile.area || "",
+        preferredName: loaded.profile.preferredName || "",
+        dateOfBirth: loaded.profile.dateOfBirth || "",
+        gender: loaded.profile.gender || "",
+        profilePhotoUrl: loaded.profile.profilePhotoUrl || "",
+        alternateMobileE164: loaded.profile.alternateMobileE164 || "",
+        whatsappE164: loaded.profile.whatsappE164 || "",
+        preferredContactMethod: loaded.profile.preferredContactMethod || "PHONE",
+        preferredLanguage: loaded.profile.preferredLanguage || "English",
+        preferredSessionFormat: loaded.profile.preferredSessionFormat || "DISTANCE",
+        preferredCommunicationTime: loaded.profile.preferredCommunicationTime || "MORNING",
+        preferredCommunicationChannel: loaded.profile.preferredCommunicationChannel || "PHONE",
+        communicationInstructions: loaded.profile.communicationInstructions || "",
+        emergencyContactName: loaded.profile.emergencyContactName || "",
+        emergencyRelationship: loaded.profile.emergencyRelationship || "",
+        emergencyMobileE164: loaded.profile.emergencyMobileE164 || "",
+        emergencyAlternateMobileE164: loaded.profile.emergencyAlternateMobileE164 || "",
+        customerStatus: loaded.profile.customerStatus || "ACTIVE",
+        verificationStatus: loaded.profile.verificationStatus || "PENDING",
+        consents: loaded.consents,
+      });
+      setTab("Profile");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load customer.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedId) return;
+    try {
+      const consents = [
+        { consentPurpose: "SERVICE", channel: "PRIVACY_POLICY", accepted: consentDraft.privacyService, consentVersion: "1.0" },
+        { consentPurpose: "SERVICE", channel: "TERMS", accepted: consentDraft.termsService, consentVersion: "1.0" },
+        { consentPurpose: "SERVICE", channel: "WHATSAPP", accepted: consentDraft.whatsappService, consentVersion: "1.0" },
+        { consentPurpose: "PROMOTIONAL", channel: "WHATSAPP", accepted: consentDraft.whatsappService, consentVersion: "1.0" },
+        { consentPurpose: "SERVICE", channel: "SMS", accepted: consentDraft.smsService, consentVersion: "1.0" },
+        { consentPurpose: "PROMOTIONAL", channel: "SMS", accepted: consentDraft.smsService, consentVersion: "1.0" },
+        { consentPurpose: "SERVICE", channel: "EMAIL", accepted: consentDraft.emailService, consentVersion: "1.0" },
+        { consentPurpose: "PROMOTIONAL", channel: "EMAIL", accepted: consentDraft.emailService, consentVersion: "1.0" },
+      ];
+      const saved = await adminRequest<CustomerProfileDetail>(`/admin/customers/${selectedId}`, {
+        method: "PUT",
+        body: JSON.stringify({ ...profileForm, consents }),
+      });
+      setDetail(saved);
+      setEditing(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not update customer.");
+    }
+  }
+
+  async function startCase() {
+    if (!selectedId) return;
+    setTab("Cases");
+    setCreateCaseOpen(true);
+  }
+
+  async function openCase(caseId: string) {
+    setCaseEpisodeId(caseId);
+    try {
+      const loaded = await adminRequest<Record<string, unknown>>(`/admin/cases/${caseId}`);
+      setCaseDetail(loaded);
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load case details.");
+    }
+  }
+
+  async function createCase(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedId) return;
+    try {
+      const created = await adminRequest<Record<string, unknown>>("/admin/cases", {
+        method: "POST",
+        body: JSON.stringify({
+          customerId: selectedId,
+          title: caseDraft.title,
+          wellnessCategoryId: caseDraft.categoryId || null,
+          wellnessSubcategoryId: caseDraft.subcategoryId || null,
+          programId: caseDraft.programId || null,
+          healerId: caseDraft.healerId || null,
+          priority: caseDraft.priority,
+          status: caseDraft.status,
+          startDate: caseDraft.startDate,
+          preferredSessionFormat: caseDraft.format,
+          preferredLanguage: caseDraft.language,
+          description: caseDraft.description,
+          primaryWellnessConcern: caseDraft.primaryConcern,
+          customerGoals: caseDraft.goals,
+          backgroundInformation: caseDraft.background,
+          specialInstructions: caseDraft.instructions,
+          additionalNotes: caseDraft.notes,
+        }),
+      });
+      setCreateCaseOpen(false);
+      await openCustomer(selectedId);
+      setTab("Cases");
+      await openCase(String(created.id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not create case.");
+    }
+  }
+
+  async function addNote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!caseEpisodeId || !note.trim()) return;
+    try {
+      await adminRequest(`/admin/cases/${caseEpisodeId}/notes`, {
+        method: "POST",
+        body: JSON.stringify({ noteType: "PROGRESS", content: note }),
+      });
+      setNote("");
+      await openCustomer(selectedId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not add note.");
+    }
+  }
+
+  async function uploadDocument(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedId || !documentFile) return;
+    const form = new FormData();
+    form.append("file", documentFile);
+    const query = caseEpisodeId ? `?caseEpisodeId=${encodeURIComponent(caseEpisodeId)}` : "";
+    try {
+      await adminRequest(`/admin/customers/${selectedId}/documents${query}`, { method: "POST", body: form });
+      setDocumentFile(null);
+      await openCustomer(selectedId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not upload document.");
+    }
+  }
+
+  const tabs = ["Profile", "Cases", "Bookings", "Sessions", "Healers", "Payments", "Notes", "Documents"];
+  return <Panel title="Customer records">
+    <div className="customer-module-toolbar">
+      <div className="toolbar-search"><Search size={14}/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, mobile or Customer ID"/></div>
+      {selectedId && <button className="admin-button primary" onClick={() => void startCase()}><Plus size={14}/> Start New Case / Episode</button>}
+    </div>
+    {error && <p className="admin-error" role="alert">{error}</p>}
+    <div className="customer-module-layout">
+      <div className="customer-list">
+        {filtered.map((item) => <button key={item.id} className={selectedId === item.id ? "customer-list-row active" : "customer-list-row"} onClick={() => void openCustomer(item.id)}>
+          <span className="person-avatar">{item.fullName.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span>
+          <span><strong>{item.fullName}</strong><small>{item.phoneE164}</small><small className="mono">{item.id}</small></span>
+          <ChevronRight size={14}/>
+        </button>)}
+        {filtered.length === 0 && <p className="admin-muted">No matching customers.</p>}
+      </div>
+      <div className="customer-detail">
+        {!detail && <div className="customer-empty"><Users size={28}/><strong>Select a customer</strong><small>View profile and complete case history.</small></div>}
+        {loading && <p className="admin-muted">Loading customer profile...</p>}
+        {detail && <>
+          <div className="customer-profile-header">
+            <div className="table-person"><span className="person-avatar large-person-avatar">{detail.profile.fullName.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span><span><strong>{detail.profile.fullName}</strong><small>{detail.profile.phoneE164}</small><small className="mono">Customer ID: {detail.profile.id}</small></span></div>
+            <button className="admin-button secondary" onClick={() => setEditing((value) => !value)}><Pencil size={13}/> Edit profile</button>
+          </div>
+          <div className="profile-tabs">{tabs.map((name) => <button key={name} className={tab === name ? "active" : ""} onClick={() => setTab(name)}>{name}</button>)}</div>
+          <div className="profile-tab-content">
+            {tab === "Profile" && <>
+              <div className="premium-profile-tabs">
+                {["Personal","Contact","Address","Wellness","Emergency","Consent","Account"].map((section) =>
+                  <button type="button" key={section} className={profileSection === section ? "active" : ""} onClick={() => setProfileSection(section)}>{section}</button>)}
+              </div>
+              {editing ? <form className="admin-form premium-profile-form" onSubmit={saveProfile}>
+                {profileSection === "Personal" && <>
+                  <div className="profile-section-heading"><div><h3>Personal information</h3><p>Core identity and profile details.</p></div><span className="required-note">* Required</span></div>
+                  <div className="admin-form-row"><label><span>Full name <b>*</b></span><input required maxLength={160} value={profileForm.fullName} onChange={(event) => setProfileForm({...profileForm, fullName: event.target.value})}/></label><label>Preferred name<input maxLength={160} value={profileForm.preferredName} onChange={(event) => setProfileForm({...profileForm, preferredName: event.target.value})}/></label></div>
+                  <div className="admin-form-row"><label>Date of birth<input type="date" max={todayInIndia()} value={profileForm.dateOfBirth} onChange={(event) => setProfileForm({...profileForm, dateOfBirth: event.target.value})}/></label><label>Gender<select value={profileForm.gender} onChange={(event) => setProfileForm({...profileForm, gender: event.target.value})}><option value="">Prefer not to say</option><option>Female</option><option>Male</option><option>Non-binary</option><option>Other</option></select></label></div>
+                  <label>Profile photo URL<input type="url" maxLength={1000} value={profileForm.profilePhotoUrl} onChange={(event) => setProfileForm({...profileForm, profilePhotoUrl: event.target.value})} placeholder="https://"/></label>
+                </>}
+                {profileSection === "Contact" && <>
+                  <div className="profile-section-heading"><div><h3>Contact information</h3><p>Validated mobile numbers and preferred contact channel.</p></div><span className="required-note">* Required</span></div>
+                  <div className="admin-form-row"><label><span>Mobile number <b>*</b></span><input required maxLength={20} value={profileForm.phoneE164} onChange={(event) => setProfileForm({...profileForm, phoneE164: event.target.value})} placeholder="+919..." /></label><label>Alternate mobile<input maxLength={20} value={profileForm.alternateMobileE164} onChange={(event) => setProfileForm({...profileForm, alternateMobileE164: event.target.value})}/></label></div>
+                  <div className="admin-form-row"><label>Email address<input type="email" maxLength={254} value={profileForm.email} onChange={(event) => setProfileForm({...profileForm, email: event.target.value})}/></label><label>WhatsApp number<input maxLength={20} value={profileForm.whatsappE164} onChange={(event) => setProfileForm({...profileForm, whatsappE164: event.target.value})}/></label></div>
+                  <label>Preferred contact method<select value={profileForm.preferredContactMethod} onChange={(event) => setProfileForm({...profileForm, preferredContactMethod: event.target.value})}><option>WHATSAPP</option><option>SMS</option><option>EMAIL</option><option>PHONE</option></select></label>
+                </>}
+                {profileSection === "Address" && <>
+                  <div className="profile-section-heading"><div><h3>Address information</h3><p>All address fields are optional.</p></div></div>
+                  <div className="admin-form-row"><label>Country<input maxLength={120} value={profileForm.country} onChange={(event) => setProfileForm({...profileForm, country: event.target.value})}/></label><label>State<input maxLength={120} value={profileForm.state} onChange={(event) => setProfileForm({...profileForm, state: event.target.value})}/></label></div>
+                  <div className="admin-form-row"><label>City<input maxLength={120} value={profileForm.city} onChange={(event) => setProfileForm({...profileForm, city: event.target.value})}/></label><label>Area / Locality<input maxLength={160} value={profileForm.area} onChange={(event) => setProfileForm({...profileForm, area: event.target.value})}/></label></div>
+                  <div className="admin-form-row"><label>Postal code<input maxLength={24} value={profileForm.postalCode} onChange={(event) => setProfileForm({...profileForm, postalCode: event.target.value})}/></label><label>Full address<input maxLength={300} value={profileForm.addressLine} onChange={(event) => setProfileForm({...profileForm, addressLine: event.target.value})}/></label></div>
+                </>}
+                {profileSection === "Wellness" && <>
+                  <div className="profile-section-heading"><div><h3>Wellness preferences</h3><p>Communication and session preferences.</p></div></div>
+                  <div className="admin-form-row"><label>Preferred language<select value={profileForm.preferredLanguage} onChange={(event) => setProfileForm({...profileForm, preferredLanguage: event.target.value})}><option>English</option><option>Tamil</option><option>Hindi</option><option>Others</option></select></label><label>Session format<select value={profileForm.preferredSessionFormat} onChange={(event) => setProfileForm({...profileForm, preferredSessionFormat: event.target.value})}><option>DISTANCE</option><option>IN_PERSON</option></select></label></div>
+                  <div className="admin-form-row"><label>Communication time<select value={profileForm.preferredCommunicationTime} onChange={(event) => setProfileForm({...profileForm, preferredCommunicationTime: event.target.value})}><option>MORNING</option><option>AFTERNOON</option><option>EVENING</option></select></label><label>Communication channel<select value={profileForm.preferredCommunicationChannel} onChange={(event) => setProfileForm({...profileForm, preferredCommunicationChannel: event.target.value})}><option>WHATSAPP</option><option>SMS</option><option>EMAIL</option><option>PHONE</option></select></label></div>
+                  <label>Special communication instructions<textarea maxLength={1000} value={profileForm.communicationInstructions} onChange={(event) => setProfileForm({...profileForm, communicationInstructions: event.target.value})}/></label>
+                </>}
+                {profileSection === "Emergency" && <>
+                  <div className="profile-section-heading"><div><h3>Emergency contact</h3><p>Optional safety information.</p></div></div>
+                  <div className="admin-form-row"><label>Contact person name<input maxLength={160} value={profileForm.emergencyContactName} onChange={(event) => setProfileForm({...profileForm, emergencyContactName: event.target.value})}/></label><label>Relationship<input maxLength={80} value={profileForm.emergencyRelationship} onChange={(event) => setProfileForm({...profileForm, emergencyRelationship: event.target.value})}/></label></div>
+                  <div className="admin-form-row"><label>Emergency mobile<input maxLength={20} value={profileForm.emergencyMobileE164} onChange={(event) => setProfileForm({...profileForm, emergencyMobileE164: event.target.value})}/></label><label>Alternate contact number<input maxLength={20} value={profileForm.emergencyAlternateMobileE164} onChange={(event) => setProfileForm({...profileForm, emergencyAlternateMobileE164: event.target.value})}/></label></div>
+                </>}
+                {profileSection === "Consent" && <>
+                  <div className="profile-section-heading"><div><h3>Consent & privacy</h3><p>Consent is recorded separately for service and promotional communications.</p></div></div>
+                  <label className="consent-check"><input type="checkbox" checked={consentDraft.privacyService} onChange={(event) => setConsentDraft({...consentDraft, privacyService: event.target.checked})}/> Privacy Policy acceptance</label>
+                  <label className="consent-check"><input type="checkbox" checked={consentDraft.termsService} onChange={(event) => setConsentDraft({...consentDraft, termsService: event.target.checked})}/> Terms & Conditions acceptance</label>
+                  <label className="consent-check"><input type="checkbox" checked={consentDraft.whatsappService} onChange={(event) => setConsentDraft({...consentDraft, whatsappService: event.target.checked})}/> WhatsApp communication consent</label>
+                  <label className="consent-check"><input type="checkbox" checked={consentDraft.smsService} onChange={(event) => setConsentDraft({...consentDraft, smsService: event.target.checked})}/> SMS communication consent</label>
+                  <label className="consent-check"><input type="checkbox" checked={consentDraft.emailService} onChange={(event) => setConsentDraft({...consentDraft, emailService: event.target.checked})}/> Email communication consent</label>
+                </>}
+                {profileSection === "Account" && <>
+                  <div className="profile-section-heading"><div><h3>Account information</h3><p>Administrative master-record details.</p></div></div>
+                  <div className="admin-form-row"><label>Customer status<select value={profileForm.customerStatus} onChange={(event) => setProfileForm({...profileForm, customerStatus: event.target.value})}><option>ACTIVE</option><option>INACTIVE</option></select></label><label>Verification status<select value={profileForm.verificationStatus} onChange={(event) => setProfileForm({...profileForm, verificationStatus: event.target.value})}><option>PENDING</option><option>VERIFIED</option><option>UNVERIFIED</option></select></label></div>
+                  <div className="profile-info-grid"><div className="info-field"><small>Registration date</small><strong>{displayDate(detail.profile.createdAt)}</strong></div><div className="info-field"><small>Last updated</small><strong>{displayDate(detail.profile.updatedAt)}</strong></div><div className="info-field"><small>Last login</small><strong>{detail.profile.lastLoginAt ? displayDate(detail.profile.lastLoginAt) : "Never"}</strong></div><div className="info-field"><small>Registration source</small><strong>{detail.profile.registrationSource || "WEBSITE"}</strong></div></div>
+                </>}
+                <div className="admin-toolbar"><button className="admin-button primary" type="submit">Save changes</button><button className="admin-button secondary" type="button" onClick={() => setEditing(false)}>Cancel</button></div>
+              </form>
+              : <div>
+                <div className="premium-profile-view">
+                  {profileSection === "Personal" && <div className="profile-info-grid"><div className="info-field"><small>Customer ID</small><strong className="mono">{detail.profile.id}</strong></div><div className="info-field"><small>Full name</small><strong>{detail.profile.fullName}</strong></div><div className="info-field"><small>Preferred name</small><strong>{detail.profile.preferredName || "—"}</strong></div><div className="info-field"><small>Date of birth</small><strong>{detail.profile.dateOfBirth || "—"} {detail.profile.age != null && `(${detail.profile.age} years)`}</strong></div><div className="info-field"><small>Gender</small><strong>{detail.profile.gender || "—"}</strong></div><div className="info-field"><small>Profile photo</small><strong>{detail.profile.profilePhotoUrl || "—"}</strong></div></div>}
+                  {profileSection === "Contact" && <div className="profile-info-grid"><div className="info-field"><small>Mobile</small><strong>{detail.profile.phoneE164}</strong></div><div className="info-field"><small>Alternate mobile</small><strong>{detail.profile.alternateMobileE164 || "—"}</strong></div><div className="info-field"><small>Email</small><strong>{detail.profile.email || "—"}</strong></div><div className="info-field"><small>WhatsApp</small><strong>{detail.profile.whatsappE164 || "—"}</strong></div><div className="info-field"><small>Preferred method</small><strong>{detail.profile.preferredContactMethod || "—"}</strong></div></div>}
+                  {profileSection === "Address" && <div className="profile-info-grid"><div className="info-field"><small>Country</small><strong>{detail.profile.country || "—"}</strong></div><div className="info-field"><small>State</small><strong>{detail.profile.state || "—"}</strong></div><div className="info-field"><small>City</small><strong>{detail.profile.city || "—"}</strong></div><div className="info-field"><small>Area / Locality</small><strong>{detail.profile.area || "—"}</strong></div><div className="info-field"><small>Postal code</small><strong>{detail.profile.postalCode || "—"}</strong></div><div className="info-field"><small>Full address</small><strong>{detail.profile.addressLine || "—"}</strong></div></div>}
+                  {profileSection === "Wellness" && <div className="profile-info-grid"><div className="info-field"><small>Preferred language</small><strong>{detail.profile.preferredLanguage || "—"}</strong></div><div className="info-field"><small>Session format</small><strong>{detail.profile.preferredSessionFormat || "—"}</strong></div><div className="info-field"><small>Communication time</small><strong>{detail.profile.preferredCommunicationTime || "—"}</strong></div><div className="info-field"><small>Communication channel</small><strong>{detail.profile.preferredCommunicationChannel || "—"}</strong></div><div className="info-field"><small>Special instructions</small><strong>{detail.profile.communicationInstructions || "—"}</strong></div></div>}
+                  {profileSection === "Emergency" && <div className="profile-info-grid"><div className="info-field"><small>Contact person</small><strong>{detail.profile.emergencyContactName || "—"}</strong></div><div className="info-field"><small>Relationship</small><strong>{detail.profile.emergencyRelationship || "—"}</strong></div><div className="info-field"><small>Emergency mobile</small><strong>{detail.profile.emergencyMobileE164 || "—"}</strong></div><div className="info-field"><small>Alternate contact</small><strong>{detail.profile.emergencyAlternateMobileE164 || "—"}</strong></div></div>}
+                  {profileSection === "Consent" && <div className="profile-consents">{detail.consents.map((item) => <div className="consent-record" key={String(item.id)}><span className={`admin-pill ${item.accepted ? "green" : "rose"}`}>{item.accepted ? "Accepted" : "Not accepted"}</span><strong>{String(item.consentPurpose)} · {String(item.channel)}</strong><small>Version {String(item.consentVersion)} · {item.consentedAt ? displayDate(String(item.consentedAt)) : "—"}</small></div>)}</div>}
+                  {profileSection === "Account" && <div className="profile-info-grid"><div className="info-field"><small>Customer ID</small><strong className="mono">{detail.profile.id}</strong></div><div className="info-field"><small>Registration date</small><strong>{displayDate(detail.profile.createdAt)}</strong></div><div className="info-field"><small>Registration source</small><strong>{detail.profile.registrationSource || "WEBSITE"}</strong></div><div className="info-field"><small>Customer status</small><strong>{detail.profile.customerStatus || "ACTIVE"}</strong></div><div className="info-field"><small>Verification status</small><strong>{detail.profile.verificationStatus || "PENDING"}</strong></div><div className="info-field"><small>Last login</small><strong>{detail.profile.lastLoginAt ? displayDate(detail.profile.lastLoginAt) : "Never"}</strong></div><div className="info-field"><small>Last updated</small><strong>{displayDate(detail.profile.updatedAt)}</strong></div></div>}
+                </div>
+              </div>}
+            </>}
+            {tab === "Cases" && <>
+              <section className="customer-case-summary" aria-label="Case summary">
+                <div className="customer-case-summary-head">
+                  <div>
+                    <span className="admin-eyebrow">CUSTOMER CASES</span>
+                    <h3>Case Summary</h3>
+                  </div>
+                  <button type="button" className="admin-text-btn" onClick={() => openCaseStatus("")}>View all cases <ChevronRight size={14}/></button>
+                </div>
+                <div className="case-summary-grid">
+                  {[
+                    { title: "Total Cases", status: "", count: detail.cases.length, tone: "neutral" },
+                    { title: "Active Cases", status: "ACTIVE", count: detail.cases.filter((item) => item.status === "ACTIVE").length, tone: "green" },
+                    { title: "Pending Cases", status: "PENDING", count: detail.cases.filter((item) => item.status === "DRAFT" || item.status === "PENDING_REVIEW").length, tone: "amber" },
+                    { title: "On Hold Cases", status: "ON_HOLD", count: detail.cases.filter((item) => item.status === "ON_HOLD").length, tone: "violet" },
+                    { title: "Completed Cases", status: "COMPLETED", count: detail.cases.filter((item) => item.status === "COMPLETED").length, tone: "blue" },
+                    { title: "Cancelled Cases", status: "CANCELLED", count: detail.cases.filter((item) => item.status === "CANCELLED").length, tone: "rose" },
+                  ].map((card) => (
+                    <button type="button" key={card.title} className={`case-summary-card ${card.tone}`} onClick={() => openCaseStatus(card.status)}>
+                      <span className="case-summary-card-top"><strong>{card.title}</strong><i aria-hidden="true"/></span>
+                      <b>{card.count}</b>
+                      <small>{card.status === "" ? "All customer cases" : card.status === "PENDING" ? "Draft or pending review" : card.status.replaceAll("_", " ").toLocaleLowerCase()}</small>
+                    </button>
+                  ))}
+                </div>
+              </section>
+              {detail.cases.length > 0 && <section className="recent-customer-cases" aria-label="Recent cases">
+                <div className="recent-customer-cases-head">
+                  <h3>Recent Cases</h3>
+                  <button type="button" className="admin-text-btn" onClick={() => openCaseStatus("")}>View all <ChevronRight size={14}/></button>
+                </div>
+                <div className="recent-customer-cases-grid">
+                  {[...detail.cases].sort((a, b) => String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt))).slice(0, 3).map((item) => (
+                    <button type="button" key={item.id} className="recent-customer-case" onClick={() => void openCase(item.id)}>
+                      <span><strong>{item.caseRef}</strong><small>{item.primaryAilment || "No primary concern recorded"}</small></span>
+                      <span className={`admin-pill ${item.status === "ACTIVE" ? "green" : item.status === "ON_HOLD" ? "amber" : item.status === "CANCELLED" ? "rose" : "blue"}`}>{item.status.replaceAll("_", " ")}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>}
+              <div className="customer-module-toolbar">
+                <strong>{detail.cases.filter((item) => matchesCaseStatus(item.status)).length} case{detail.cases.filter((item) => matchesCaseStatus(item.status)).length === 1 ? "" : "s"} for {detail.profile.fullName}</strong>
+                <select className="admin-select" value={caseStatusFilter} onChange={(event) => { setCaseStatusFilter(event.target.value); setCaseEpisodeId(""); setCaseDetail(null); }} aria-label="Filter customer cases by status">
+                  <option value="">All statuses</option>
+                  <option value="ACTIVE">Active</option>
+                  <option value="PENDING">Pending review / draft</option>
+                  <option value="ON_HOLD">On hold</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="CANCELLED">Cancelled</option>
+                </select>
+                <button className="admin-button primary" type="button" onClick={() => setCreateCaseOpen(true)}><Plus size={14}/> Start New Case / Episode</button>
+              </div>
+              {createCaseOpen && <form className="admin-form premium-case-form" onSubmit={createCase}>
+                <div className="admin-form-row"><label>Case title *<input required maxLength={200} value={caseDraft.title} onChange={(event) => setCaseDraft({...caseDraft, title: event.target.value})}/></label><label>Case status<select value={caseDraft.status} onChange={(event) => setCaseDraft({...caseDraft, status: event.target.value})}><option>DRAFT</option><option>PENDING_REVIEW</option><option>ACTIVE</option><option>ON_HOLD</option></select></label></div>
+                <div className="admin-form-row"><label>Category<select value={caseDraft.categoryId} onChange={(event) => setCaseDraft({...caseDraft, categoryId: event.target.value, subcategoryId: ""})}><option value="">Select category</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>Subcategory<select value={caseDraft.subcategoryId} onChange={(event) => setCaseDraft({...caseDraft, subcategoryId: event.target.value})}><option value="">Select subcategory</option>{subcategories.filter((item) => item.categoryId === caseDraft.categoryId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>
+                <div className="admin-form-row"><label>Program<select value={caseDraft.programId} onChange={(event) => setCaseDraft({...caseDraft, programId: event.target.value})}><option value="">Select program</option>{programs.map((item) => <option key={item.id} value={item.id}>{item.slug}</option>)}</select></label><label>Assigned healer<select value={caseDraft.healerId} onChange={(event) => setCaseDraft({...caseDraft, healerId: event.target.value})}><option value="">Not assigned</option>{healers.map((item) => <option key={item.id} value={item.id}>{item.displayName}</option>)}</select></label></div>
+                <div className="admin-form-row"><label>Start date<input type="date" value={caseDraft.startDate} onChange={(event) => setCaseDraft({...caseDraft, startDate: event.target.value})}/></label><label>Priority<select value={caseDraft.priority} onChange={(event) => setCaseDraft({...caseDraft, priority: event.target.value})}><option>NORMAL</option><option>HIGH</option><option>URGENT</option></select></label></div>
+                <div className="admin-form-row"><label>Session format<select value={caseDraft.format} onChange={(event) => setCaseDraft({...caseDraft, format: event.target.value})}><option>DISTANCE</option><option>IN_PERSON</option></select></label><label>Preferred language<select value={caseDraft.language} onChange={(event) => setCaseDraft({...caseDraft, language: event.target.value})}><option>English</option><option>Tamil</option><option>Hindi</option><option>Others</option></select></label></div>
+                <label>Primary wellness concern<textarea maxLength={5000} value={caseDraft.primaryConcern} onChange={(event) => setCaseDraft({...caseDraft, primaryConcern: event.target.value})}/></label>
+                <label>Customer goals and expectations<textarea maxLength={5000} value={caseDraft.goals} onChange={(event) => setCaseDraft({...caseDraft, goals: event.target.value})}/></label>
+                <label>Customer-provided background information<textarea maxLength={10000} value={caseDraft.background} onChange={(event) => setCaseDraft({...caseDraft, background: event.target.value})}/></label>
+                <label>Special instructions<textarea maxLength={5000} value={caseDraft.instructions} onChange={(event) => setCaseDraft({...caseDraft, instructions: event.target.value})}/></label>
+                <label>Additional notes<textarea maxLength={5000} value={caseDraft.notes} onChange={(event) => setCaseDraft({...caseDraft, notes: event.target.value})}/></label>
+                <div className="admin-toolbar"><button className="admin-button primary" type="submit">Create case for this customer</button><button className="admin-button secondary" type="button" onClick={() => setCreateCaseOpen(false)}>Cancel</button></div>
+              </form>}
+              <div className="customer-module-layout case-module-layout">
+                <div className="customer-list">
+                  {detail.cases.filter((item) => matchesCaseStatus(item.status)).map((item) => <button type="button" className={caseEpisodeId === item.id ? "customer-list-row active" : "customer-list-row"} key={item.id} onClick={() => void openCase(item.id)}>
+                    <span><strong>{item.caseRef}</strong><small>{item.primaryAilment || "No primary concern recorded"}</small><small>{displayDate(item.startDate)} · {item.complexityTag}</small></span><span className={`admin-pill ${item.status === "ACTIVE" ? "green" : item.status === "ON_HOLD" ? "amber" : item.status === "CANCELLED" ? "rose" : "blue"}`}>{item.status.replaceAll("_", " ")}</span>
+                  </button>)}
+                  {detail.cases.filter((item) => matchesCaseStatus(item.status)).length === 0 && <p className="admin-muted">No cases match this status.</p>}
+                </div>
+                <div className="customer-detail">
+                  {!caseDetail && <div className="customer-empty"><HeartPulse size={28}/><strong>Select a case</strong><small>View this customer&apos;s complete case history.</small></div>}
+                  {caseDetail && <>
+                    <div className="customer-profile-header"><div><strong>{String(caseDetail.title || caseDetail.caseRef)}</strong><small className="mono">{String(caseDetail.caseRef)} · Customer ID: {detail.profile.id}</small></div><span className={`admin-pill ${String(caseDetail.status) === "ACTIVE" ? "green" : String(caseDetail.status) === "ON_HOLD" ? "amber" : "blue"}`}>{String(caseDetail.status).replaceAll("_", " ")}</span></div>
+                    <div className="profile-info-grid" style={{marginTop:"16px"}}>
+                      <div className="info-field"><small>Category</small><strong>{String(caseDetail.category || "—")}</strong></div><div className="info-field"><small>Subcategory</small><strong>{String(caseDetail.subcategory || "—")}</strong></div><div className="info-field"><small>Program</small><strong>{String(caseDetail.program || "—")}</strong></div><div className="info-field"><small>Assigned healer</small><strong>{String(caseDetail.healerName || "Not assigned")}</strong></div><div className="info-field"><small>Start date</small><strong>{caseDetail.startDate ? displayDate(String(caseDetail.startDate)) : "—"}</strong></div><div className="info-field"><small>Priority</small><strong>{String(caseDetail.priority)}</strong></div>
+                      <div className="info-field"><small>Primary wellness concern</small><strong>{String(caseDetail.primaryConcern || "—")}</strong></div><div className="info-field"><small>Goals and expectations</small><strong>{String(caseDetail.customerGoals || "—")}</strong></div><div className="info-field"><small>Background information</small><strong>{String(caseDetail.backgroundInformation || "—")}</strong></div><div className="info-field"><small>Special instructions</small><strong>{String(caseDetail.specialInstructions || "—")}</strong></div>
+                    </div>
+                    <div className="profile-info-grid" style={{marginTop:"16px"}}>
+                      <div className="info-field"><small>Bookings</small><strong>{((caseDetail.bookings as Array<Record<string, unknown>> | undefined) ?? []).length} linked booking(s)</strong></div>
+                      <div className="info-field"><small>Sessions</small><strong>{((caseDetail.sessions as Array<Record<string, unknown>> | undefined) ?? []).length} independent session(s)</strong></div>
+                      <div className="info-field"><small>Payments</small><strong>{((caseDetail.payments as Array<Record<string, unknown>> | undefined) ?? []).length} payment record(s)</strong></div>
+                      <div className="info-field"><small>Internal notes</small><strong>{((caseDetail.notes as Array<Record<string, unknown>> | undefined) ?? []).length} progress/observation record(s)</strong></div>
+                    </div>
+                    <div className="case-timeline" style={{marginTop:"16px"}}>
+                      {((caseDetail.timeline as Array<Record<string, unknown>> | undefined) ?? []).map((item) => <article key={String(item.id)}><i/><div><strong>{String(item.title)}</strong><p>{String(item.description || "")}</p><small>{item.eventAt ? displayDate(String(item.eventAt)) : ""}</small></div></article>)}
+                    </div>
+                  </>}
+                </div>
+              </div>
+            </>}
+            {tab === "Bookings" && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>REFERENCE</th><th>PROGRAM</th><th>DATE</th><th>STATUS</th></tr></thead><tbody>{detail.bookings.filter((item) => !caseEpisodeId || String(item.caseEpisodeId) === caseEpisodeId).map((item) => <tr key={String(item.id)}><td className="mono">{String(item.bookingReference)}</td><td>{String(item.programSlug || "—")}</td><td>{item.scheduledStartAt ? displayDate(String(item.scheduledStartAt)) : item.requestedStartAt ? displayDate(String(item.requestedStartAt)) : "—"}</td><td>{String(item.status)}</td></tr>)}</tbody></table></div>}
+            {tab === "Sessions" && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>BOOKING</th><th>STATUS</th><th>STARTED</th><th>DURATION</th></tr></thead><tbody>{detail.sessions.filter((item) => !caseEpisodeId || String(item.caseEpisodeId) === caseEpisodeId).map((item) => <tr key={String(item.id)}><td className="mono">{String(item.bookingReference)}</td><td>{String(item.status)}</td><td>{item.actualStartAt ? displayDate(String(item.actualStartAt)) : "—"}</td><td>{item.durationMinutes ? `${item.durationMinutes} min` : "—"}</td></tr>)}</tbody></table></div>}
+            {tab === "Healers" && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>HEALER</th><th>ASSIGNED</th><th>UNASSIGNED</th><th>REASON</th></tr></thead><tbody>{detail.healers.filter((item) => !caseEpisodeId || String(item.caseEpisodeId) === caseEpisodeId).map((item) => <tr key={String(item.id)}><td>{String(item.healerName)}</td><td>{item.assignedAt ? displayDate(String(item.assignedAt)) : "—"}</td><td>{item.unassignedAt ? displayDate(String(item.unassignedAt)) : "Current"}</td><td>{String(item.reason || "—")}</td></tr>)}</tbody></table></div>}
+            {tab === "Payments" && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>REFERENCE</th><th>AMOUNT</th><th>METHOD</th><th>STATUS</th><th>OUTSTANDING</th><th>PAID</th></tr></thead><tbody>{detail.payments.filter((item) => !caseEpisodeId || String(item.caseEpisodeId) === caseEpisodeId).map((item) => <tr key={String(item.id)}><td className="mono">{String(item.paymentReference || "—")}</td><td>{String(item.currency)} {Number(item.amount).toFixed(2)}</td><td>{String(item.paymentMethod)}</td><td>{String(item.status)}</td><td>{item.outstandingBalance == null ? "—" : `${String(item.currency)} ${Number(item.outstandingBalance).toFixed(2)}`}</td><td>{item.paidAt ? displayDate(String(item.paidAt)) : "—"}</td></tr>)}</tbody></table></div>}
+            {tab === "Notes" && <><form className="admin-form" onSubmit={addNote}><label>Case<select required value={caseEpisodeId} onChange={(event) => setCaseEpisodeId(event.target.value)}><option value="">Select case</option>{detail.cases.map((item) => <option key={item.id} value={item.id}>{item.caseRef}</option>)}</select></label><label>Progress or session note<textarea required value={note} onChange={(event) => setNote(event.target.value)}/></label><button className="admin-button primary" type="submit">Add note</button></form><div className="case-notes-list">{detail.notes.filter((item) => !caseEpisodeId || String(item.caseEpisodeId) === caseEpisodeId).map((item) => <article key={String(item.id)}><div><strong>{String(item.noteType)}</strong><small>{item.createdAt ? displayDate(String(item.createdAt)) : ""}</small></div><p>{String(item.content)}</p></article>)}</div></>}
+            {tab === "Documents" && <><form className="admin-form" onSubmit={uploadDocument}><label>Case (optional)<select value={caseEpisodeId} onChange={(event) => setCaseEpisodeId(event.target.value)}><option value="">Customer-wide document</option>{detail.cases.map((item) => <option key={item.id} value={item.id}>{item.caseRef}</option>)}</select></label><label>Document or photo<input type="file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" onChange={(event) => setDocumentFile(event.target.files?.[0] || null)}/></label><button className="admin-button primary" type="submit" disabled={!documentFile}><Upload size={13}/> Upload</button></form><div className="document-list">{detail.documents.filter((item) => !caseEpisodeId || String(item.caseEpisodeId) === caseEpisodeId).map((item) => <div className="document-row" key={String(item.id)}><FileText size={15}/><span><strong>{String(item.fileName)}</strong><small>{item.createdAt ? displayDate(String(item.createdAt)) : ""}</small></span><button className="admin-text-btn" onClick={() => void adminDownload(`/admin/documents/${String(item.id)}`, String(item.fileName))}>View</button><button className="admin-text-btn danger-text" onClick={async () => { await adminRequest(`/admin/documents/${String(item.id)}`, { method: "DELETE" }); await openCustomer(selectedId); }}>Delete</button></div>)}</div></>}
+          </div>
+        </>}
+    </div>
+  </div>
+  </Panel>;
 }
 
 function Sessions({ items, mutate }: { items: AdminSession[]; mutate: (path: string, method: string, body?: unknown, success?: string) => Promise<boolean> }) {

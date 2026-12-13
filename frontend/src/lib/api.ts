@@ -183,6 +183,39 @@ export type AdminDailyAvailability = {
   active: boolean;
 };
 export type AdminCustomer = { id: string; fullName: string; phoneE164: string; email: string | null; createdAt: string; appointmentCount: number };
+export type CustomerCase = {
+  id: string; caseRef: string; status: string; primaryAilment: string | null;
+  complexityTag: string; startDate: string; completionDate: string | null;
+  healerName: string | null; createdAt: string; updatedAt: string;
+};
+export type CustomerProfileDetail = {
+  profile: {
+    id: string; fullName: string; phoneE164: string; email: string | null;
+    addressLine: string | null; city: string | null; country: string | null;
+    postalCode: string | null; state: string | null; area: string | null;
+    preferredName: string | null; dateOfBirth: string | null; age: number | null;
+    gender: string | null; profilePhotoUrl: string | null;
+    alternateMobileE164: string | null; whatsappE164: string | null;
+    preferredContactMethod: string | null; preferredLanguage: string | null;
+    preferredSessionFormat: string | null; preferredCommunicationTime: string | null;
+    preferredCommunicationChannel: string | null; communicationInstructions: string | null;
+    emergencyContactName: string | null; emergencyRelationship: string | null;
+    emergencyMobileE164: string | null; emergencyAlternateMobileE164: string | null;
+    registrationSource: string | null; customerStatus: string | null;
+    verificationStatus: string | null; createdBy: string | null;
+    verifiedAt: string | null; accountStatus: string | null; lastLoginAt: string | null;
+    createdAt: string; updatedAt: string;
+  };
+  cases: CustomerCase[];
+  bookings: Array<Record<string, unknown>>;
+  sessions: Array<Record<string, unknown>>;
+  healers: Array<Record<string, unknown>>;
+  payments: Array<Record<string, unknown>>;
+  notes: Array<Record<string, unknown>>;
+  documents: Array<Record<string, unknown>>;
+  consents: Array<Record<string, unknown>>;
+  profileAudit: Array<Record<string, unknown>>;
+};
 export type AdminSession = { id: string; appointmentId: string; status: string; actualStartAt: string | null; actualEndAt: string | null; durationMinutes: number | null; customerName: string; programSlug: string };
 export type AdminContactMessage = { id: string; senderName: string; senderEmail: string | null; message: string; status: string; createdAt: string };
 export type AdminProgram = {
@@ -742,6 +775,27 @@ export async function adminRequest<T>(path: string, init: RequestInit = {}): Pro
   let response = await send();
   if (response.status === 401 && await refreshAccessToken()) response = await send();
   return decodeResponse<T>(response);
+}
+
+export async function adminDownload(path: string, fileName: string): Promise<void> {
+  if (!isAccessTokenUsable(accessToken)) {
+    const initialized = await initializeAuthSession();
+    if (!initialized) throw new ApiError(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
+  }
+  const response = await fetchWithReliability(`${API_BASE_URL}${path}`, {
+    method: "GET",
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+    cache: "no-store",
+    credentials: "include",
+  });
+  if (!response.ok) throw new ApiError(response.status, "DOCUMENT_DOWNLOAD_FAILED", "Could not download the document.");
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 export async function healerRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
