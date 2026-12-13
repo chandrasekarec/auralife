@@ -6,6 +6,7 @@ import { useLanguage } from "../language-provider";
 import EnergyFlow from "../energy-flow";
 import ThursdayHealingCamp from "../thursday-healing-camp";
 import Link from "next/link";
+import { publicSiteConfig } from "../public-site-config";
 import {
   getChakras,
   getConditions,
@@ -199,7 +200,7 @@ export default function Home() {
         <EnergyFlow variant="quiet" />
         <div className="container home-copy-block">
           <div className="eyebrow">{t.about}</div>
-          <h2 className="serif">{healers.length ? healers.map((healer) => healer.displayName).join(", ") : t.healerSectionTitle}</h2>
+          <h2 className="serif">{publicSiteConfig.practitioner.name}</h2>
           <p className="muted">
             {healers.length
               ? healers.map((healer) => healer.biography).filter(Boolean).join(" ") || t.healerSectionCopy

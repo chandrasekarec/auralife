@@ -12,7 +12,7 @@ BEGIN
 
     IF v_healer_user_id IS NOT NULL THEN
         INSERT INTO auralife.healers (user_id, display_name, timezone, active)
-        VALUES (v_healer_user_id, 'Meenakshi Sundar', 'Asia/Kolkata', true)
+        VALUES (v_healer_user_id, 'P. Sri Menatchisundaram', 'Asia/Kolkata', true)
         ON CONFLICT (user_id) DO UPDATE
             SET display_name = EXCLUDED.display_name,
                 timezone = EXCLUDED.timezone,
