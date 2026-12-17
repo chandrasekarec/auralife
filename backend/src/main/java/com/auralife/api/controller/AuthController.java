@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -29,8 +30,13 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public RegistrationResponse register(@Valid @RequestBody RegisterRequest request) {
-        return authService.register(request);
+    public RegistrationResponse register(
+        @Valid @RequestBody RegisterRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        RegistrationResponse response = authService.register(request);
+        httpRequest.setAttribute("auditActorId", response.userId());
+        return response;
     }
 
     @PostMapping("/login")
@@ -40,6 +46,7 @@ public class AuthController {
         HttpServletResponse httpResponse
     ) {
         AuthResponse response = authService.login(request);
+        httpRequest.setAttribute("auditActorId",response.userId());
         setRefreshCookie(httpRequest, httpResponse, response.refreshToken(), 30 * 24 * 60 * 60);
         return withoutRefreshToken(response);
     }
@@ -56,6 +63,7 @@ public class AuthController {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_REFRESH_TOKEN", "Refresh session is missing.");
         }
         AuthResponse response = authService.refresh(presented);
+        httpRequest.setAttribute("auditActorId", response.userId());
         setRefreshCookie(httpRequest, httpResponse, response.refreshToken(), 30 * 24 * 60 * 60);
         return withoutRefreshToken(response);
     }
@@ -69,7 +77,10 @@ public class AuthController {
     ) {
         String presented = request == null ? null : request.refreshToken();
         if (presented == null) presented = getRefreshCookie(httpRequest);
-        if (presented != null) authService.logout(presented);
+        if (presented != null) {
+            UUID actor=authService.logout(presented);
+            if(actor!=null) httpRequest.setAttribute("auditActorId",actor);
+        }
         setRefreshCookie(httpRequest, httpResponse, "", 0);
     }
 

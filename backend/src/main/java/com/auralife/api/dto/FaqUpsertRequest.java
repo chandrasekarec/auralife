@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 
 public record FaqUpsertRequest(
     @NotBlank @Pattern(regexp = "^[a-z0-9-]{1,80}$") String pageKey,
-    @NotBlank @Pattern(regexp = "en|ta|ta-latn|tanglish") String locale,
+    @NotBlank @Pattern(regexp = "en|ta|ta-latn|tanglish|hi") String locale,
     @NotBlank @Size(max = 500) String question,
     @NotBlank @Size(max = 10000) String answer,
     @Min(0) int sortOrder,

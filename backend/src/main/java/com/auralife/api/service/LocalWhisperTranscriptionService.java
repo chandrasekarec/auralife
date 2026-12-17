@@ -54,6 +54,10 @@ public class LocalWhisperTranscriptionService {
     }
 
     public VoiceTranscriptionResponse transcribe(MultipartFile audio) {
+        return transcribe(audio, null);
+    }
+
+    public VoiceTranscriptionResponse transcribe(MultipartFile audio, String language) {
         if (!enabled) {
             throw new ApiException(
                 HttpStatus.SERVICE_UNAVAILABLE,
@@ -101,6 +105,7 @@ public class LocalWhisperTranscriptionService {
             form.add("file", new HttpEntity<>(resource, fileHeaders));
             form.add("response_format", "json");
             form.add("temperature", "0.0");
+            if (language != null && !language.isBlank()) form.add("language", language);
 
             JsonNode result = client.post()
                 .uri("/inference")
@@ -133,6 +138,17 @@ public class LocalWhisperTranscriptionService {
                 "LOCAL_WHISPER_UNAVAILABLE",
                 "Local Whisper is unavailable. Use browser speech recognition or enter the details manually."
             );
+        }
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void validateRecording(String mediaType, byte[] data) {
+        if (mediaType == null || !ALLOWED_MEDIA_TYPES.contains(mediaType.split(";", 2)[0].trim().toLowerCase())
+                || data == null || data.length < 12 || !hasSupportedAudioSignature(mediaType.split(";", 2)[0].trim().toLowerCase(), data)) {
+            throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "VOICE_AUDIO_TYPE_UNSUPPORTED", "Use a valid WebM, OGG, WAV, MP4 or MP3 audio recording.");
         }
     }
 

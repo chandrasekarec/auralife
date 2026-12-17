@@ -34,8 +34,7 @@ spring:
     default-schema: auralife
     schemas: auralife
     create-schemas: true
-    repair-on-migrate: ${FLYWAY_REPAIR_ON_MIGRATE:true}
-    validate-on-migrate: ${FLYWAY_VALIDATE_ON_MIGRATE:false}
+    validate-on-migrate: ${FLYWAY_VALIDATE_ON_MIGRATE:true}
   jackson:
     default-property-inclusion: non_null
     time-zone: Asia/Kolkata
@@ -82,6 +81,10 @@ app:
     jwt-secret-base64: ${JWT_SECRET_BASE64:}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
     refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:P30D}
+  session-encryption:
+    key-base64: ${SESSION_ENTRY_ENCRYPTION_KEY_BASE64:}
+  signature-encryption:
+    key-base64: ${SIGNATURE_ENCRYPTION_KEY_BASE64:${SESSION_ENTRY_ENCRYPTION_KEY_BASE64:}}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   storage:
@@ -104,6 +107,9 @@ app:
     whisper-base-url: ${VOICE_WHISPER_BASE_URL:http://127.0.0.1:8178}
     whisper-max-audio-bytes: ${VOICE_MAX_AUDIO_BYTES:8388608}
     whisper-timeout: ${VOICE_WHISPER_TIMEOUT:PT90S}
+  feedback:
+    transcription-worker-enabled: ${VOICE_FEEDBACK_TRANSCRIPTION_WORKER_ENABLED:true}
+    audio-retention-days: ${VOICE_FEEDBACK_AUDIO_RETENTION_DAYS:0}
   notifications:
     email-enabled: ${NOTIFICATION_EMAIL_ENABLED:true}
     admin-email-recipients: ${NOTIFICATION_ADMIN_EMAILS:chandrasekarec@gmail.com}
@@ -112,6 +118,7 @@ app:
     whatsapp:
       phone-number-id: ${META_WHATSAPP_PHONE_NUMBER_ID:}
       access-token: ${META_WHATSAPP_ACCESS_TOKEN:}
+      app-secret: ${META_WHATSAPP_APP_SECRET:}
       api-version: ${META_WHATSAPP_API_VERSION:v23.0}
       language: ${META_WHATSAPP_TEMPLATE_LANGUAGE:en}
       booking-template: ${META_TEMPLATE_BOOKING:auralife_booking_received}
@@ -121,6 +128,14 @@ app:
       reminder-template: ${META_TEMPLATE_REMINDER:auralife_booking_reminder}
       admin-new-template: ${META_TEMPLATE_ADMIN_NEW:auralife_admin_new_booking}
       admin-cancellation-template: ${META_TEMPLATE_ADMIN_CANCEL:auralife_admin_booking_cancelled}
+    sms-enabled: ${NOTIFICATION_SMS_ENABLED:false}
+    sms:
+      account-sid: ${TWILIO_ACCOUNT_SID:}
+      auth-token: ${TWILIO_AUTH_TOKEN:}
+      from-number: ${TWILIO_FROM_NUMBER:}
+      api-base-url: ${TWILIO_API_BASE_URL:https://api.twilio.com/2010-04-01}
+  reports:
+    sender: ${APP_REPORTS_SENDER:reports@auralife.in}
 springdoc:
   api-docs:
     enabled: ${OPENAPI_ENABLED:false}

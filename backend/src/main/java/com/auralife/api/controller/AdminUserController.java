@@ -2,10 +2,13 @@ package com.auralife.api.controller;
 
 import com.auralife.api.dto.AdminUserResponse;
 import com.auralife.api.dto.UserStatusUpdateRequest;
+import com.auralife.api.dto.LeadPractitionerRoleRequest;
 import com.auralife.api.service.AdminUserService;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import java.util.List;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,5 +35,11 @@ public class AdminUserController {
         @Valid @RequestBody UserStatusUpdateRequest request
     ) {
         return adminUserService.updateStatus(userId, request.status());
+    }
+
+    @PatchMapping("/{userId}/lead-practitioner")
+    public AdminUserResponse updateLeadPractitioner(@PathVariable UUID userId,
+        @Valid @RequestBody LeadPractitionerRoleRequest request,@AuthenticationPrincipal Jwt jwt) {
+        return adminUserService.setLeadPractitioner(userId,request.enabled(),UUID.fromString(jwt.getSubject()));
     }
 }

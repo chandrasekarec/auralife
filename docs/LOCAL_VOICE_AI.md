@@ -11,6 +11,12 @@ AuraLife can use a local speech-to-text and language-understanding stack to sugg
 
 The local endpoints are restricted to `localhost`, `127.0.0.1`, or `::1` over HTTP. Ollama cloud model tags are rejected. Do not expose the Ollama or whisper.cpp ports to the network.
 
+## Voice feedback
+
+Customers can submit voice feedback for their own completed sessions in English, Tamil, or Hindi. Healers and lead practitioners can review recordings only for sessions in their authorized case assignments; they do not submit practitioner observations through the customer voice-feedback workflow. Keep those internal observations in their existing, separate workflow. Original audio is stored separately from transcription and edited text. Transcription is disabled by default. If no provider is configured, the API reports it as unavailable, retains the recording, and leaves a retry option for after configuration. The feedback worker submits the selected language (`en`, `ta`, or `hi`) to the configured local whisper.cpp endpoint and does not request translation. A successful response for an actual recording is the signal that transcription is working; do not advertise transcription as available before testing it with representative recordings.
+
+The worker is asynchronous and retries failed provider requests up to three times with backoff. `VOICE_FEEDBACK_TRANSCRIPTION_WORKER_ENABLED` controls the worker. Failed network uploads retain an account-scoped recovery copy in the current browser until submission succeeds or the customer deletes it; the interface advises against using shared devices. `VOICE_FEEDBACK_AUDIO_RETENTION_DAYS=0` keeps server-side feedback audio indefinitely; a positive day count enables the scheduled retention purge while retaining audit and feedback metadata. Audio is held in the existing PostgreSQL database and is served only through authenticated, role-checked API routes.
+
 ## Free components and licenses
 
 | Component | Purpose | License / cost |

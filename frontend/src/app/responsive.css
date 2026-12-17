@@ -1,0 +1,311 @@
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  min-width: 320px;
+  overflow-x: clip;
+}
+
+.voice-feedback-shell {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.voice-feedback-shell .voice-card,
+.voice-feedback-shell .history-filters,
+.voice-feedback-shell .history-filters label {
+  min-width: 0;
+}
+
+.voice-feedback-shell .voice-state {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.voice-feedback-shell .voice-card select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+:where(main, section, article, aside, header, footer, form, fieldset, nav) {
+  min-width: 0;
+}
+
+:where(input, select, textarea) {
+  max-width: 100%;
+}
+
+.healer-nav-toggle {
+  display: none;
+}
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--theme-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1023px) {
+  .admin-panel,
+  .admin-stat-card,
+  .healer-panel,
+  .lead-panel {
+    min-width: 0;
+  }
+
+  .healer-nav-toggle {
+    width: 44px;
+    height: 44px;
+    display: inline-grid;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid #d8e1dd;
+    border-radius: 9px;
+    background: #fff;
+    color: #244b3c;
+    cursor: pointer;
+  }
+
+  .healer-header-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .healer-nav-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 1090;
+    display: block;
+    border: 0;
+    background: rgb(18 36 27 / 42%);
+  }
+
+  .healer-nav {
+    position: fixed !important;
+    inset: 0 auto 0 0;
+    z-index: 1091;
+    width: min(300px, calc(100vw - 48px));
+    max-width: none !important;
+    height: 100dvh;
+    display: none !important;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 4px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto;
+    padding: max(18px, env(safe-area-inset-top)) 14px
+      max(18px, env(safe-area-inset-bottom));
+    border: 0 !important;
+    background: #fff;
+    box-shadow: 12px 0 36px rgb(18 36 27 / 18%);
+    overscroll-behavior: contain;
+  }
+
+  .healer-nav.open {
+    display: flex !important;
+  }
+
+  .healer-nav button {
+    width: 100%;
+    min-height: 48px;
+    flex: 0 0 auto;
+    padding: 10px 12px !important;
+    border-radius: 9px;
+    text-align: left;
+  }
+
+  .healer-nav button.selected {
+    background: #eaf3ed;
+  }
+
+  .admin-table-wrap,
+  .healer-table-wrap,
+  .lead-table-wrap {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+body:has(.admin-modal-backdrop),
+body:has(.healer-modal-backdrop) {
+  overflow: hidden;
+}
+
+@media (max-width: 760px) {
+  .admin-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: max(8px, env(safe-area-inset-top)) 8px
+      max(8px, env(safe-area-inset-bottom));
+  }
+
+  .admin-modal {
+    width: 100%;
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    margin-block: auto;
+  }
+
+  .admin-modal select,
+  .admin-modal input,
+  .admin-modal textarea,
+  .healer-modal select,
+  .healer-modal input,
+  .healer-modal textarea {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .demo-login {
+    padding: 16px 12px;
+  }
+
+  .demo-login-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .demo-login-header .topbar-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .demo-login-card {
+    padding: 26px 18px;
+  }
+
+  .admin-app,
+  .healer-shell,
+  .lead-shell {
+    min-width: 0;
+  }
+
+  .admin-sidebar {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .admin-nav-item {
+    min-height: 44px;
+  }
+
+  .admin-menu-toggle,
+  .admin-close-mobile,
+  .admin-icon-btn,
+  .admin-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .admin-table-wrap,
+  .healer-table-wrap,
+  .lead-table-wrap {
+    max-width: 100%;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .profile-tabs,
+  .premium-profile-tabs,
+  .healer-nav {
+    max-width: 100%;
+    overscroll-behavior-inline: contain;
+    scroll-padding-inline: 12px;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .profile-tabs button,
+  .premium-profile-tabs button,
+  .healer-nav button {
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  .admin-modal-backdrop {
+    align-items: flex-start;
+    padding: max(8px, env(safe-area-inset-top)) 8px
+      max(8px, env(safe-area-inset-bottom));
+  }
+
+  .admin-modal {
+    max-height: calc(100dvh - 16px);
+  }
+
+  .admin-section-heading > *,
+  .healer-panel,
+  .lead-panel {
+    min-width: 0;
+  }
+
+  .healer-button,
+  .lead-header button,
+  .lead-row button,
+  .lead-panel button {
+    min-height: 44px;
+  }
+
+  .lead-header > div:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .lead-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .admin-popover {
+    position: fixed;
+    top: 62px;
+    right: 8px;
+    width: min(300px, calc(100vw - 16px));
+    max-height: calc(100dvh - 78px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (max-width: 380px) {
+  .admin-stat-grid,
+  .lead-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .demo-login-card {
+    padding: 22px 14px;
+  }
+
+  .admin-modal-content {
+    padding: 12px;
+  }
+
+  .healer-shell {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+}
+

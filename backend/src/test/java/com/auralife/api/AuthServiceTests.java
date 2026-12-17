@@ -80,4 +80,23 @@ class AuthServiceTests {
                 "Second Customer", secondEmail, "StrongTestPassword123", phone)));
         assertEquals("DUPLICATE_CUSTOMER", duplicate.getCode());
     }
+
+    @Test
+    void customerCanSignInWithRegisteredMobileAndExistingPassword() {
+        roleRepository.findByCode("CUSTOMER")
+            .orElseGet(() -> roleRepository.save(new Role("CUSTOMER", "Customer")));
+        String email = "mobile-login-" + UUID.randomUUID() + "@example.test";
+        String phone = "+919876543210";
+        String password = "StrongTestPassword123";
+
+        authService.register(new RegisterRequest("Mobile Customer", email, password, phone));
+        var account = userAccountRepository.findByEmailNormalized(email.toLowerCase(Locale.ROOT)).orElseThrow();
+        account.setStatus(UserStatus.ACTIVE);
+        userAccountRepository.saveAndFlush(account);
+
+        AuthResponse response = authService.login(new LoginRequest(phone, password));
+
+        assertEquals(email, response.email());
+        assertEquals(java.util.List.of("CUSTOMER"), response.roles());
+    }
 }

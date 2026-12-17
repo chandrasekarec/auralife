@@ -12,16 +12,21 @@ import java.net.http.HttpResponse;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 class GuestAppointmentTimezoneTests {
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @Autowired
     private ProgramRepository programRepository;
 
@@ -30,6 +35,52 @@ class GuestAppointmentTimezoneTests {
 
     @Value("${local.server.port}")
     private int port;
+
+    @BeforeEach
+    void createTestSchemas() {
+        AuditTestSchema.create(jdbcTemplate);
+        PricingTestSchema.create(jdbcTemplate);
+        jdbcTemplate.execute("""
+            CREATE TABLE IF NOT EXISTS auralife.healer_daily_availability (
+                healer_id uuid NOT NULL,
+                available_date date NOT NULL,
+                daily_capacity smallint NOT NULL,
+                time_slots json NOT NULL,
+                active boolean NOT NULL
+            )
+            """);
+        jdbcTemplate.execute("""
+            CREATE TABLE IF NOT EXISTS auralife.notification_automation_executions (
+                id uuid DEFAULT random_uuid() PRIMARY KEY,
+                rule_id uuid,
+                external_execution_id varchar(120) NOT NULL UNIQUE,
+                trigger_event varchar(80) NOT NULL,
+                customer_id uuid,
+                case_episode_id uuid,
+                appointment_id uuid,
+                session_id uuid,
+                entity_type varchar(80),
+                entity_id uuid,
+                started_at timestamp with time zone NOT NULL DEFAULT now(),
+                completed_at timestamp with time zone,
+                duration_ms bigint,
+                status varchar(24) NOT NULL DEFAULT 'PENDING',
+                result varchar(40),
+                error_details text,
+                eligibility_result varchar(40),
+                consent_result varchar(40),
+                notification_ids jsonb NOT NULL DEFAULT '[]'::jsonb,
+                created_at timestamp with time zone NOT NULL DEFAULT now(),
+                updated_at timestamp with time zone NOT NULL DEFAULT now()
+            )
+            """);
+        jdbcTemplate.execute("ALTER TABLE auralife.notification_deliveries ADD COLUMN IF NOT EXISTS customer_id uuid");
+        jdbcTemplate.execute("ALTER TABLE auralife.notification_deliveries ADD COLUMN IF NOT EXISTS session_id uuid");
+        jdbcTemplate.execute("ALTER TABLE auralife.notification_deliveries ADD COLUMN IF NOT EXISTS category varchar(40)");
+        jdbcTemplate.execute("ALTER TABLE auralife.notification_deliveries ADD COLUMN IF NOT EXISTS source varchar(40)");
+        jdbcTemplate.execute("ALTER TABLE auralife.notification_deliveries ADD COLUMN IF NOT EXISTS template_code varchar(80)");
+        jdbcTemplate.execute("ALTER TABLE auralife.notification_deliveries ADD COLUMN IF NOT EXISTS scheduled_at timestamp with time zone");
+    }
 
     @Test
     void acceptsAndReturnsAppointmentTimeInIndiaTimezone() throws Exception {
@@ -62,7 +113,7 @@ class GuestAppointmentTimezoneTests {
             .build();
         HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
 
-        Assertions.assertEquals(201, response.statusCode());
+        Assertions.assertEquals(201, response.statusCode(), "Response body: " + response.body());
         Assertions.assertTrue(response.body().contains("\"status\":\"PENDING\""));
         Assertions.assertTrue(response.body().contains("\"requestedStartAt\":\"2026-12-18T16:00:00+05:30\""));
     }

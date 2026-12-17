@@ -5,6 +5,13 @@ public record AdminDashboardResponse(
     long pendingAppointments,
     long confirmedAppointments,
     long completedSessions,
-    long openContactMessages
+    long openContactMessages,
+    long totalCases,
+    long activeCases,
+    long completedCases,
+    long totalBookings,
+    long upcomingSessions,
+    java.math.BigDecimal revenueCollected,
+    java.math.BigDecimal pendingPayments
 ) {
 }

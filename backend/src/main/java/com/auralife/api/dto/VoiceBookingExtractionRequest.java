@@ -9,7 +9,7 @@ import java.util.Map;
 
 public record VoiceBookingExtractionRequest(
     @NotBlank @Size(max = 6000) String transcript,
-    @NotBlank @Pattern(regexp = "en|ta|tanglish") String locale,
+    @NotBlank @Pattern(regexp = "en|ta|tanglish|hi") String locale,
     @Size(max = 10) Map<String, String> currentFields,
     @Pattern(regexp = "fullName|countryCode|phone|email|city|country|programSlug|sessionType|date|time")
     String followUpField

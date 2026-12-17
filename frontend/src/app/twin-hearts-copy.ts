@@ -283,4 +283,5 @@ export const twinHeartsCopy: Record<Language, TwinHeartsCopy> = {
   en: english,
   ta: tamil,
   tx: tanglish,
+  hi: english,
 };

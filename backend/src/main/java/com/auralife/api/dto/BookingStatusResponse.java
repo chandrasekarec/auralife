@@ -19,6 +19,7 @@ public record BookingStatusResponse(
             case REJECTED -> "Your request was not approved.";
             case CANCELLED -> "Your appointment request was cancelled.";
             case COMPLETED -> "Your appointment is complete.";
+            case NO_SHOW -> "The customer did not attend the scheduled appointment.";
         };
         return new BookingStatusResponse(
             appointment.getBookingReference(),

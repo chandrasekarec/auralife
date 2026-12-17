@@ -20,7 +20,7 @@ export default function LoginPage() {
     void initializeAuthSession().then((authenticated) => {
       if (authenticated && active) {
         const roles = getAuthenticatedRoles();
-        router.replace(roles.includes("ADMIN") ? "/admin" : roles.includes("HEALER") ? "/healer" : "/book");
+        router.replace(roles.includes("ADMIN") ? "/admin" : roles.includes("LEAD_PRACTITIONER") ? "/lead" : roles.includes("HEALER") ? "/healer" : roles.includes("CUSTOMER") ? "/portal" : "/book");
       }
     });
     return () => { active = false; };
@@ -33,7 +33,7 @@ export default function LoginPage() {
     try {
       const account = await login(email.trim(), password);
       setPassword("");
-      router.replace(account.roles.includes("ADMIN") ? "/admin" : account.roles.includes("HEALER") ? "/healer" : "/book");
+      router.replace(account.roles.includes("ADMIN") ? "/admin" : account.roles.includes("LEAD_PRACTITIONER") ? "/lead" : account.roles.includes("HEALER") ? "/healer" : account.roles.includes("CUSTOMER") ? "/portal" : "/book");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Sign-in failed. Please try again.");
     } finally {
@@ -59,7 +59,7 @@ export default function LoginPage() {
         <h1 className="serif">Welcome back</h1>
         <p>Sign in with your AuraLife customer or administrator account.</p>
         <form onSubmit={signIn}>
-          <label>Email address<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+          <label>Email or mobile number<input type="text" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
           <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           <button className="btn btn-primary" type="submit" disabled={submitting}>{submitting ? "Signing in..." : "Continue"}</button>
         </form>

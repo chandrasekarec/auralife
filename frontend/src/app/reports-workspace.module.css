@@ -1,0 +1,328 @@
+.root {
+  display: grid;
+  gap: 18px;
+  color: #17372e;
+}
+
+.header,
+.panelHeading,
+.actions,
+.scheduleForm,
+.scheduleList article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.header {
+  padding: 22px;
+  border: 1px solid #dce8e2;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #ffffff, #eef6f2);
+}
+
+.header h1 {
+  margin: 6px 0;
+  font-size: clamp(28px, 4vw, 42px);
+}
+
+.header p,
+.muted,
+.panelHeading span,
+.kicker,
+.scheduleList small {
+  color: #657a72;
+}
+
+.kicker,
+.panelHeading span {
+  font-size: 11px;
+  letter-spacing: .14em;
+  font-weight: 700;
+}
+
+.role,
+.enabled,
+.disabled,
+.queued,
+.running,
+.ready,
+.failed,
+.expired {
+  display: inline-flex;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #e9f1ed;
+  color: #356958;
+}
+
+.enabled,
+.ready {
+  background: #dcf3e6;
+  color: #17633f;
+}
+
+.disabled,
+.expired {
+  background: #edf0ef;
+  color: #67736f;
+}
+
+.failed {
+  background: #fff0e8;
+  color: #9a4522;
+}
+
+.metrics,
+.catalogue,
+.filters,
+.builder,
+.scheduleForm {
+  display: grid;
+  gap: 12px;
+}
+
+.metrics {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.metrics article,
+.panel,
+.catalogue button,
+.scheduleList article {
+  border: 1px solid #dde7e2;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.metrics article {
+  padding: 16px;
+}
+
+.metrics span,
+.metrics strong,
+.metrics small,
+.catalogue button span,
+.catalogue button strong,
+.catalogue button small,
+.catalogue button em {
+  display: block;
+}
+
+.metrics span,
+.metrics small,
+.catalogue button span,
+.catalogue button small,
+.catalogue button em {
+  color: #6d8179;
+  font-size: 12px;
+}
+
+.metrics strong {
+  margin: 8px 0;
+  font-size: 24px;
+}
+
+.panel {
+  padding: 18px;
+}
+
+.panelHeading {
+  margin-bottom: 14px;
+}
+
+.panelHeading h2 {
+  margin: 4px 0 0;
+  font-size: 19px;
+}
+
+.catalogue {
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+}
+
+.catalogue button {
+  min-height: 150px;
+  padding: 16px;
+  text-align: left;
+  cursor: pointer;
+  color: #17372e;
+}
+
+.catalogue button strong {
+  margin: 8px 0;
+  font-size: 16px;
+}
+
+.catalogue button em {
+  margin-top: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.selectedCard {
+  border-color: #277c5d !important;
+  box-shadow: 0 0 0 2px #277c5d22;
+}
+
+.filters {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.filters label,
+.builder label,
+.scheduleForm label {
+  display: grid;
+  gap: 6px;
+  color: #536a61;
+  font-size: 12px;
+}
+
+.filters input,
+.filters select,
+.panelHeading input,
+.builder select,
+.scheduleForm input,
+.scheduleForm select,
+.scheduleForm textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d7e3dd;
+  border-radius: 9px;
+  padding: 10px;
+  background: #fff;
+  color: #17372e;
+}
+
+.actions {
+  margin-top: 14px;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.actions select {
+  padding: 9px;
+  border: 1px solid #d7e3dd;
+  border-radius: 9px;
+}
+
+.primary,
+.secondary {
+  border: 0;
+  border-radius: 9px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+
+.primary {
+  background: #237456;
+  color: #fff;
+}
+
+.secondary {
+  background: #e8f0ec;
+  color: #244c3d;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12px;
+}
+
+.table th,
+.table td {
+  padding: 10px;
+  border-bottom: 1px solid #edf1ef;
+  white-space: nowrap;
+}
+
+.table th {
+  color: #61776e;
+  font-size: 10px;
+  letter-spacing: .06em;
+}
+
+.builder {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+
+.columns label,
+.checkbox {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+}
+
+.scheduleForm {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+}
+
+.scheduleList {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.scheduleList article {
+  padding: 14px;
+  flex-wrap: wrap;
+}
+
+.scheduleList article div {
+  flex: 1 1 260px;
+}
+
+.scheduleList strong,
+.scheduleList small {
+  display: block;
+  margin-top: 4px;
+}
+
+.error,
+.notice {
+  padding: 12px 14px;
+  border-radius: 9px;
+}
+
+.error {
+  background: #fff0e8;
+  color: #923f20;
+}
+
+.notice {
+  background: #e8f5ef;
+  color: #216348;
+}
+
+@media (max-width: 760px) {
+  .header,
+  .panelHeading,
+  .scheduleList article {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .header h1 {
+    font-size: 27px;
+  }
+
+  .panel {
+    padding: 14px;
+  }
+}

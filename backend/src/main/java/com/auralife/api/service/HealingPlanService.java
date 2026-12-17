@@ -1,5 +1,25 @@
 package com.auralife.api.service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.auralife.api.dto.HealingPlanFrequencyRequest;
 import com.auralife.api.dto.HealingPlanMonthRequest;
 import com.auralife.api.dto.HealingPlanPaymentRequest;
@@ -11,8 +31,8 @@ import com.auralife.api.dto.HealingPlanScheduleItem;
 import com.auralife.api.dto.HealingPlanScheduleRequest;
 import com.auralife.api.dto.HealingPlanSessionResponse;
 import com.auralife.api.dto.HealingPlanStatusRequest;
-import com.auralife.api.dto.MaintenanceTransitionRequest;
 import com.auralife.api.dto.HealingPlanUpsertRequest;
+import com.auralife.api.dto.MaintenanceTransitionRequest;
 import com.auralife.api.entity.Appointment;
 import com.auralife.api.entity.AppointmentStatus;
 import com.auralife.api.entity.BookingType;
@@ -39,24 +59,6 @@ import com.auralife.api.repository.PaymentTransactionRepository;
 import com.auralife.api.repository.ProgramRepository;
 import com.auralife.api.repository.TherapySessionRepository;
 import com.auralife.api.time.IndiaTime;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.YearMonth;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.dao.DataAccessException;
 
 @Service
 public class HealingPlanService {
@@ -73,7 +75,10 @@ public class HealingPlanService {
     private final TherapySessionRepository therapySessionRepository;
     private final AppointmentService appointmentService;
     private final BookingAvailabilityService bookingAvailabilityService;
+    private final PricingService pricingService;
     private final JdbcTemplate jdbcTemplate;
+    private final NotificationService notifications;
+    private final AuditTrailService audit;
 
     public HealingPlanService(
         HealingPlanRepository healingPlanRepository,
@@ -87,7 +92,10 @@ public class HealingPlanService {
         TherapySessionRepository therapySessionRepository,
         AppointmentService appointmentService,
         BookingAvailabilityService bookingAvailabilityService,
-        JdbcTemplate jdbcTemplate
+        PricingService pricingService,
+        JdbcTemplate jdbcTemplate,
+        NotificationService notifications,
+        AuditTrailService audit
     ) {
         this.healingPlanRepository = healingPlanRepository;
         this.healingPlanSessionRepository = healingPlanSessionRepository;
@@ -100,7 +108,10 @@ public class HealingPlanService {
         this.therapySessionRepository = therapySessionRepository;
         this.appointmentService = appointmentService;
         this.bookingAvailabilityService = bookingAvailabilityService;
+        this.pricingService = pricingService;
         this.jdbcTemplate = jdbcTemplate;
+        this.notifications = notifications;
+        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
@@ -133,6 +144,12 @@ public class HealingPlanService {
         Program program = activeProgram(request.programId());
         HealingPlan plan = healingPlanRepository.findByCustomerIdForUpdate(customerId)
             .orElse(null);
+        boolean created = plan == null;
+        Map<String, Object> previous = plan == null ? null : Map.of(
+            "status", plan.getStatus().name(),
+            "monthlyFrequency", plan.getMonthlyFrequency(),
+            "healerId", plan.getHealer().getId(),
+            "programId", plan.getProgram().getId());
         if (plan == null) {
             int frequency = request.monthlyFrequency() > 0
                 ? request.monthlyFrequency()
@@ -146,10 +163,9 @@ public class HealingPlanService {
                 request.startsOn(),
                 request.endsOn()
             ));
-            plan.setPackageTotal(practiceSettingAmount(
-                "active_session_rate",
-                java.math.BigDecimal.valueOf(300)
-            ).multiply(java.math.BigDecimal.valueOf(frequency)));
+            plan.setPackageTotal(pricingService.createPackageSnapshot(
+                plan.getId(), frequency, request.sessionType().name()
+            ));
             plan.setOutstandingBalance(plan.getPackageTotal());
         } else {
             plan.setHealer(healer);
@@ -159,10 +175,9 @@ public class HealingPlanService {
             plan.setStartsOn(request.startsOn());
             plan.setEndsOn(request.endsOn());
             if (plan.getPackageTotal() == null) {
-                plan.setPackageTotal(practiceSettingAmount(
-                    "active_session_rate",
-                    java.math.BigDecimal.valueOf(300)
-                ).multiply(java.math.BigDecimal.valueOf(request.monthlyFrequency())));
+                plan.setPackageTotal(pricingService.createPackageSnapshot(
+                    plan.getId(), request.monthlyFrequency(), request.sessionType().name()
+                ));
                 plan.setOutstandingBalance(plan.getPackageTotal());
             }
             if (plan.getStatus() == HealingPlanStatus.CANCELLED) {
@@ -171,14 +186,26 @@ public class HealingPlanService {
             }
             healingPlanRepository.save(plan);
         }
+        audit.record(null, created ? "HEALING_PLAN_CREATED" : "HEALING_PLAN_UPDATED",
+            "HEALING_PLAN", plan.getId(), previous,
+            Map.of("status", plan.getStatus().name(),
+                "monthlyFrequency", plan.getMonthlyFrequency(),
+                "healerId", plan.getHealer().getId(),
+                "programId", plan.getProgram().getId()),
+            null, "SUCCESS", null, null, null);
         return HealingPlanResponse.from(plan);
     }
 
     @Transactional
     public HealingPlanResponse updateFrequency(UUID planId, HealingPlanFrequencyRequest request) {
         HealingPlan plan = planForUpdate(planId);
+        int previousFrequency = plan.getMonthlyFrequency();
         plan.setMonthlyFrequency(request.monthlyFrequency());
         healingPlanRepository.save(plan);
+        audit.record(null, "HEALING_PLAN_FREQUENCY_UPDATED", "HEALING_PLAN", planId,
+            Map.of("monthlyFrequency", previousFrequency),
+            Map.of("monthlyFrequency", plan.getMonthlyFrequency()), null, "SUCCESS",
+            null, null, null);
         return HealingPlanResponse.from(plan);
     }
 
@@ -188,6 +215,32 @@ public class HealingPlanService {
         HealingPlanPaymentRequest request
     ) {
         HealingPlan plan = planForUpdate(planId);
+        if (plan.getStatus() == HealingPlanStatus.CANCELLED) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "PACKAGE_CANCELLED",
+                "Cancelled packages cannot receive payments."
+            );
+        }
+        java.math.BigDecimal packageTotal = plan.getPackageTotal() == null
+            ? java.math.BigDecimal.ZERO
+            : plan.getPackageTotal();
+        java.math.BigDecimal totalPaid = plan.getTotalPaid() == null
+            ? java.math.BigDecimal.ZERO
+            : plan.getTotalPaid();
+        java.math.BigDecimal pendingPayments = jdbcTemplate.queryForObject("""
+            SELECT COALESCE(sum(amount),0) FROM auralife.payments
+            WHERE healing_plan_id=? AND status='PENDING'
+            """, java.math.BigDecimal.class, planId);
+        java.math.BigDecimal remaining = packageTotal.subtract(totalPaid)
+            .subtract(pendingPayments).max(java.math.BigDecimal.ZERO);
+        if (remaining.signum() == 0 || request.amount().compareTo(remaining) > 0) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "PAYMENT_EXCEEDS_PACKAGE_BALANCE",
+                "Payment amount exceeds the package outstanding balance."
+            );
+        }
         String currency = request.currency().trim().toUpperCase();
         String reference = request.paymentReference() == null
             ? null
@@ -215,6 +268,10 @@ public class HealingPlanService {
             reference
         ));
         healingPlanRepository.save(plan);
+        audit.record(null, "HEALING_PLAN_PAYMENT_CREATED", "HEALING_PLAN", planId, null,
+            Map.of("paymentId", payment.getId(), "amount", payment.getAmount(),
+                "currency", payment.getCurrency(), "status", payment.getStatus().name()),
+            null, "SUCCESS", null, null, null);
         return HealingPlanPaymentResponse.from(payment);
     }
 
@@ -226,6 +283,8 @@ public class HealingPlanService {
         UUID actorId
     ) {
         HealingPlan plan = planForUpdate(planId);
+        HealingPlanStatus previousStatus = plan.getStatus();
+        java.math.BigDecimal previousPaid = plan.getTotalPaid();
         Payment payment = paymentRepository.findByIdForUpdate(paymentId)
             .orElseThrow(() -> new ApiException(
                 HttpStatus.NOT_FOUND,
@@ -267,9 +326,28 @@ public class HealingPlanService {
             "VERIFIED",
             actorId
         ));
-        plan.setStatus(HealingPlanStatus.ACTIVE);
-        plan.setPaymentVerifiedAt(now);
+        boolean fullyPaid = newPaid.compareTo(target) >= 0;
+        plan.setStatus(fullyPaid ? HealingPlanStatus.ACTIVE : HealingPlanStatus.PENDING_PAYMENT);
+        plan.setPaymentVerifiedAt(fullyPaid ? now : null);
+        audit.record(actorId, "HEALING_PLAN_PAYMENT_VERIFIED", "HEALING_PLAN", planId,
+            Map.of("status", previousStatus.name(),
+                "totalPaid", previousPaid == null ? java.math.BigDecimal.ZERO : previousPaid),
+            Map.of("status", plan.getStatus().name(), "totalPaid", newPaid,
+                "paymentId", paymentId), request.transactionReference(), "SUCCESS",
+            null, null, null);
         healingPlanRepository.save(plan);
+        if (fullyPaid) {
+            notifications.enqueueCustomerEvent(
+                plan.getCustomer().getId(), plan.getCustomer().getFullName(),
+                plan.getCustomer().getGuestEmail(), plan.getCustomer().getPhoneE164(),
+                plan.getCaseEpisodeId(), plan.getId(), "HEALING_PLAN",
+                "HEALING_PACKAGE_ACTIVATED", "Healing package activated",
+                "Dear " + plan.getCustomer().getFullName()
+                    + ", your AuraLife healing package has been activated.",
+                "package-activation:" + plan.getId(),
+                java.util.Map.of("customerName", plan.getCustomer().getFullName(),
+                    "bookingId", plan.getId().toString()));
+        }
         return HealingPlanResponse.from(plan);
     }
 
@@ -297,6 +375,12 @@ public class HealingPlanService {
                 periodMonth,
                 nextSlot + index
             ));
+        }
+        if (toCreate > 0) {
+            audit.record(null, "HEALING_PLAN_SESSIONS_CREATED", "HEALING_PLAN", planId,
+                Map.of("sessionCount", existing.size()),
+                Map.of("sessionCount", existing.size() + toCreate,
+                    "periodMonth", periodMonth), null, "SUCCESS", null, null, null);
         }
         return healingPlanSessionRepository
             .findByPlanIdAndPeriodMonthOrderBySlotIndexAsc(planId, periodMonth)
@@ -344,6 +428,11 @@ public class HealingPlanService {
         session.setScheduledEndAt(appointment.getScheduledEndAt());
         session.setStatus(HealingPlanSessionStatus.SCHEDULED);
         healingPlanSessionRepository.save(session);
+        audit.record(null, "HEALING_SESSION_SCHEDULED", "HEALING_PLAN", planId,
+            Map.of("sessionId", sessionId, "status", "PENDING"),
+            Map.of("sessionId", sessionId, "status", "SCHEDULED",
+                "appointmentId", appointment.getId(), "scheduledStartAt", startAt),
+            null, "SUCCESS", null, null, null);
         return HealingPlanSessionResponse.from(session);
     }
 
@@ -362,6 +451,7 @@ public class HealingPlanService {
                 "Schedule the healing session before changing its status."
             );
         }
+        HealingPlanSessionStatus previousStatus = session.getStatus();
         switch (request.status()) {
             case COMPLETED -> complete(session, appointment);
             case CANCELLED -> cancel(session, appointment);
@@ -377,6 +467,10 @@ public class HealingPlanService {
                 "The requested status is not supported by this endpoint."
             );
         }
+        audit.record(null, "HEALING_SESSION_STATUS_CHANGED", "HEALING_PLAN", planId,
+            Map.of("sessionId", sessionId, "status", previousStatus.name()),
+            Map.of("sessionId", sessionId, "status", session.getStatus().name()),
+            null, "SUCCESS", null, null, null);
         return HealingPlanSessionResponse.from(session);
     }
 
@@ -386,6 +480,7 @@ public class HealingPlanService {
         MaintenanceTransitionRequest request
     ) {
         HealingPlan plan = planForUpdate(planId);
+        int previousFrequency = plan.getMonthlyFrequency();
         if (plan.getActiveSessionCount() < 7) {
             throw new ApiException(
                 HttpStatus.CONFLICT,
@@ -407,14 +502,16 @@ public class HealingPlanService {
         plan.setLifecycleStage("MAINTENANCE");
         plan.setMonthlyFrequency(frequency);
         plan.setStartsOn(request.startsOn());
-        plan.setPackageTotal(practiceSettingAmount(
-            "maintenance_session_rate",
-            java.math.BigDecimal.valueOf(250)
-        ).multiply(java.math.BigDecimal.valueOf(frequency)));
+        plan.setPackageTotal(pricingService.createMaintenanceSnapshot(plan.getId(), frequency));
         plan.setOutstandingBalance(plan.getPackageTotal().subtract(
             plan.getTotalPaid() == null ? java.math.BigDecimal.ZERO : plan.getTotalPaid()
         ).max(java.math.BigDecimal.ZERO));
         healingPlanRepository.save(plan);
+        audit.record(null, "HEALING_PLAN_TRANSITIONED_TO_MAINTENANCE", "HEALING_PLAN", planId,
+            Map.of("monthlyFrequency", previousFrequency),
+            Map.of("monthlyFrequency", plan.getMonthlyFrequency(),
+                "lifecycleStage", plan.getLifecycleStage(), "maintenancePlan", request.plan()),
+            null, "SUCCESS", null, null, null);
         return HealingPlanResponse.from(plan);
     }
 
@@ -443,6 +540,8 @@ public class HealingPlanService {
             );
         }
         OffsetDateTime startAt = normalizeScheduleTime(request.scheduledStartAt());
+        HealingPlanSessionStatus previousStatus = session.getStatus();
+        OffsetDateTime previousStartAt = session.getScheduledStartAt();
         validateSessionMonth(session, startAt);
         ensureNoDuplicateStart(planId, startAt, session.getId());
         validateSlot(session.getPlan().getHealer().getId(), startAt, session.getPlan().getProgram(), appointment.getId());
@@ -456,6 +555,11 @@ public class HealingPlanService {
         session.setScheduledEndAt(appointment.getScheduledEndAt());
         session.setStatus(HealingPlanSessionStatus.RESCHEDULED);
         healingPlanSessionRepository.save(session);
+        audit.record(null, "HEALING_SESSION_RESCHEDULED", "HEALING_PLAN", planId,
+            Map.of("sessionId", sessionId, "status", previousStatus.name(),
+                "scheduledStartAt", previousStartAt),
+            Map.of("sessionId", sessionId, "status", "RESCHEDULED",
+                "scheduledStartAt", startAt), null, "SUCCESS", null, null, null);
         return HealingPlanSessionResponse.from(session);
     }
 
@@ -487,7 +591,6 @@ public class HealingPlanService {
         List<HealingPlanScheduleItem> items = new ArrayList<>();
         for (int index = 0; index < pending.size(); index++) {
             if (index > 0) {
-                int cumulative = plan.getActiveSessionCount() + index;
                 int gapDays;
                 if (plan.getActiveSessionCount() == 0 && index < 3) {
                     gapDays = 1;
@@ -625,22 +728,6 @@ public class HealingPlanService {
         }
     }
 
-    private java.math.BigDecimal practiceSettingAmount(
-        String key,
-        java.math.BigDecimal fallback
-    ) {
-        try {
-            String value = jdbcTemplate.queryForObject(
-                "SELECT value FROM auralife.practice_settings WHERE key = ?",
-                String.class,
-                key
-            );
-            return value == null ? fallback : new java.math.BigDecimal(value);
-        } catch (org.springframework.dao.DataAccessException exception) {
-            return fallback;
-        }
-    }
-
     private OffsetDateTime nextOpenBusinessSlot(OffsetDateTime startAt, UUID healerId) {
         OffsetDateTime candidate = startAt;
         for (int index = 0; index < 31; index++) {
@@ -699,6 +786,7 @@ public class HealingPlanService {
             BookingType.PAID
         );
         appointment.setHealerId(plan.getHealer().getId());
+        appointment.setCaseEpisodeId(plan.getCaseEpisodeId());
         appointment.setStatus(AppointmentStatus.CONFIRMED);
         appointment.setScheduledStartAt(startAt);
         appointment.setScheduledEndAt(endAt);

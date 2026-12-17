@@ -2,6 +2,7 @@ package com.auralife.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -78,6 +79,8 @@ class HealingPlanTests {
 
     @BeforeEach
     void clearPlanTables() {
+        PricingTestSchema.create(jdbcTemplate);
+        AuditTestSchema.create(jdbcTemplate);
         jdbcTemplate.execute("""
             CREATE TABLE IF NOT EXISTS auralife.healer_daily_availability (
                 healer_id uuid NOT NULL,
@@ -95,6 +98,7 @@ class HealingPlanTests {
         jdbcTemplate.execute("DELETE FROM auralife.appointment_consents");
         jdbcTemplate.execute("DELETE FROM auralife.appointment_status_history");
         jdbcTemplate.execute("DELETE FROM auralife.notification_deliveries");
+        jdbcTemplate.execute("DELETE FROM auralife.appointment_slot_reservations");
         jdbcTemplate.execute("DELETE FROM auralife.appointments");
         jdbcTemplate.execute("DELETE FROM auralife.healer_availability");
         jdbcTemplate.execute("DELETE FROM auralife.healer_availability_exceptions");
@@ -116,7 +120,7 @@ class HealingPlanTests {
         assertEquals(10, healingPlanRepository.findById(secondPlan.id()).orElseThrow().getMonthlyFrequency());
 
         var payment = healingPlanService.createPayment(firstPlan.id(), new HealingPlanPaymentRequest(
-            BigDecimal.valueOf(1500),
+            firstPlan.packageTotal(),
             "INR",
             PaymentMethod.MANUAL,
             "manual-payment-1"
@@ -133,13 +137,42 @@ class HealingPlanTests {
     }
 
     @Test
+    void partialPaymentDoesNotActivatePlanUntilTheBalanceIsPaid() {
+        UUID healerId = insertActiveHealer();
+        Program program = program();
+        Customer customer = customer("partial-payment");
+        var plan = healingPlanService.upsert(customer.getId(), upsertRequest(healerId, program, 7));
+
+        var firstPayment = healingPlanService.createPayment(plan.id(), new HealingPlanPaymentRequest(
+            BigDecimal.valueOf(500), "INR", PaymentMethod.MANUAL, "partial-payment-one"
+        ));
+        var partial = healingPlanService.verifyPayment(
+            plan.id(), firstPayment.id(),
+            new HealingPlanPaymentVerificationRequest("partial-bank-ref-one"), UUID.randomUUID()
+        );
+        assertEquals(HealingPlanStatus.PENDING_PAYMENT, partial.status());
+        assertEquals(plan.packageTotal().subtract(new BigDecimal("500.00")), partial.outstandingBalance());
+        assertNull(partial.paymentVerifiedAt());
+
+        var finalPayment = healingPlanService.createPayment(plan.id(), new HealingPlanPaymentRequest(
+            partial.outstandingBalance(), "INR", PaymentMethod.MANUAL, "partial-payment-two"
+        ));
+        var fullyPaid = healingPlanService.verifyPayment(
+            plan.id(), finalPayment.id(),
+            new HealingPlanPaymentVerificationRequest("partial-bank-ref-two"), UUID.randomUUID()
+        );
+        assertEquals(HealingPlanStatus.ACTIVE, fullyPaid.status());
+        assertNotNull(fullyPaid.paymentVerifiedAt());
+    }
+
+    @Test
     void monthlyGenerationIsIdempotentAndFrequencyDecreasePreservesSessions() {
         UUID healerId = insertActiveHealer();
         Program program = program();
         Customer customer = customer("monthly");
         var plan = healingPlanService.upsert(customer.getId(), upsertRequest(healerId, program, 7));
         var payment = healingPlanService.createPayment(plan.id(), new HealingPlanPaymentRequest(
-            BigDecimal.valueOf(1500),
+            plan.packageTotal(),
             "INR",
             PaymentMethod.MANUAL,
             "manual-payment-2"
@@ -183,7 +216,7 @@ class HealingPlanTests {
         Customer customer = customer("schedule");
         var plan = healingPlanService.upsert(customer.getId(), upsertRequest(healerId, program, 7));
         var payment = healingPlanService.createPayment(plan.id(), new HealingPlanPaymentRequest(
-            BigDecimal.valueOf(1500),
+            plan.packageTotal(),
             "INR",
             PaymentMethod.MANUAL,
             "manual-payment-3"
@@ -296,7 +329,7 @@ class HealingPlanTests {
             upsertRequest(healerId, program, 8)
         );
         var payment = healingPlanService.createPayment(plan.id(), new HealingPlanPaymentRequest(
-            BigDecimal.valueOf(8000),
+            plan.packageTotal(),
             "INR",
             PaymentMethod.MANUAL,
             "ram-kumar-payment"

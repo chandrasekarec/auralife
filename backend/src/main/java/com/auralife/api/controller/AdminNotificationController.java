@@ -38,6 +38,8 @@ public class AdminNotificationController {
             return AdminNotificationDeliveryResponse.from(notificationService.get(notificationId));
         } catch (IllegalArgumentException exception) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, exception.getMessage());
+        } catch (IllegalStateException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage());
         }
     }
 }

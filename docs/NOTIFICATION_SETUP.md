@@ -60,14 +60,15 @@ The booking form presents separate optional email and WhatsApp consent checkboxe
 
 ## Delivery behavior
 
-- Booking, confirmation, rescheduling, cancellation and 24-hour reminder events are queued in PostgreSQL.
+- Booking, confirmation, rescheduling, cancellation, and 24-hour, 2-hour, and 30-minute session reminders are queued in PostgreSQL.
 - Email and WhatsApp deliveries are processed by scheduled jobs.
 - A delivery receives at most five attempts by default.
 - Retries use increasing delays.
 - Failures remain visible in the admin **Notifications** section.
 - Administrators can manually retry failed or queued deliveries.
-- Idempotency keys prevent duplicate notifications for the same event and appointment.
+- Idempotency keys prevent duplicate notifications for the same event and appointment schedule. Rescheduling creates a new reminder key; reminders for the old schedule are cancelled at send time.
 - Provider configuration or delivery failures do not reject an appointment.
+- The reminder scanner runs each minute and reads confirmed appointments from PostgreSQL; queued deliveries survive application restarts.
 
 ## Deployment
 
@@ -75,4 +76,4 @@ Set secrets in the backend service environment. Do not put SMTP passwords or Met
 
 Add the migration automatically by deploying a new backend build. The backend uses `ddl-auto: validate`, while Flyway owns schema changes.
 
-For high-availability deployments, ensure only one backend instance schedules reminder jobs or accept that provider idempotency keys make duplicate reminders harmless. The reminder job runs hourly and targets appointments scheduled approximately 23–25 hours ahead.
+The reminder scanner targets configured offsets in `Asia/Kolkata` and executes each minute. In a multi-instance deployment, configure a single scheduler instance until distributed claiming is enabled; delivery idempotency prevents duplicate rows but is not a substitute for provider-side idempotency when two workers race.

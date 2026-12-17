@@ -37,6 +37,9 @@ public class Appointment {
     @Column(name = "healer_id")
     private UUID healerId;
 
+    @Column(name = "case_episode_id")
+    private UUID caseEpisodeId;
+
     @Column(name = "requested_start_at", nullable = false)
     private OffsetDateTime requestedStartAt;
 
@@ -75,6 +78,19 @@ public class Appointment {
 
     @Column(name = "client_photo_url")
     private String clientPhotoUrl;
+
+    @Column(name = "duration_minutes")
+    private Short durationMinutes;
+
+    @Column(name = "preferred_language", length = 32)
+    private String preferredLanguage;
+
+    @Column(name = "special_instructions")
+    private String specialInstructions;
+
+    @Column(name = "supporting_document_names", columnDefinition = "jsonb")
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    private String supportingDocumentNames;
 
     @Column(name = "wellness_category_id")
     private UUID wellnessCategoryId;
@@ -218,6 +234,34 @@ public class Appointment {
         this.wellnessProgramId = programId;
     }
 
+    public void setBookingDetails(
+        Short durationMinutes,
+        String preferredLanguage,
+        String specialInstructions,
+        String supportingDocumentNames
+    ) {
+        this.durationMinutes = durationMinutes;
+        this.preferredLanguage = preferredLanguage;
+        this.specialInstructions = specialInstructions;
+        this.supportingDocumentNames = supportingDocumentNames;
+    }
+
+    public Short getDurationMinutes() {
+        return durationMinutes;
+    }
+
+    public String getPreferredLanguage() {
+        return preferredLanguage;
+    }
+
+    public String getSpecialInstructions() {
+        return specialInstructions;
+    }
+
+    public String getSupportingDocumentNames() {
+        return supportingDocumentNames;
+    }
+
     public UUID getWellnessCategoryId() { return wellnessCategoryId; }
     public UUID getWellnessSubcategoryId() { return wellnessSubcategoryId; }
     public UUID getWellnessProgramId() { return wellnessProgramId; }
@@ -246,6 +290,10 @@ public class Appointment {
         return healerId;
     }
 
+    public UUID getCaseEpisodeId() {
+        return caseEpisodeId;
+    }
+
     public String getRequestFingerprint() {
         return requestFingerprint;
     }
@@ -272,5 +320,9 @@ public class Appointment {
 
     public void setHealerId(UUID healerId) {
         this.healerId = healerId;
+    }
+
+    public void setCaseEpisodeId(UUID caseEpisodeId) {
+        this.caseEpisodeId = caseEpisodeId;
     }
 }

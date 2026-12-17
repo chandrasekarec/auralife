@@ -344,4 +344,5 @@ export const pranicHealingCopy: Record<Language, PranicHealingCopy> = {
   en: english,
   ta: tamil,
   tx: tanglish,
+  hi: english,
 };

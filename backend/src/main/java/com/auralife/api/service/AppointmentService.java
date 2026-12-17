@@ -12,6 +12,7 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -31,6 +32,7 @@ import com.auralife.api.dto.AppointmentStatusUpdateRequest;
 import com.auralife.api.dto.BookingStatusRequest;
 import com.auralife.api.dto.BookingStatusResponse;
 import com.auralife.api.dto.CampBookingRequest;
+import com.auralife.api.dto.CustomerProfileBookingRequest;
 import com.auralife.api.dto.GuestAppointmentRequest;
 import com.auralife.api.dto.PageResponse;
 import com.auralife.api.entity.Appointment;
@@ -95,7 +97,9 @@ public class AppointmentService {
     private final WellnessCategoryRepository wellnessCategoryRepository;
     private final WellnessSubcategoryRepository wellnessSubcategoryRepository;
     private final WellnessProgramRepository wellnessProgramRepository;
+    private final PricingService pricingService;
     private final JdbcTemplate jdbcTemplate;
+    private final AuditTrailService audit;
     private final String privacyPolicyVersion;
     private final String wellnessPolicyVersion;
 
@@ -117,7 +121,9 @@ public class AppointmentService {
         WellnessCategoryRepository wellnessCategoryRepository,
         WellnessSubcategoryRepository wellnessSubcategoryRepository,
         WellnessProgramRepository wellnessProgramRepository,
+        PricingService pricingService,
         JdbcTemplate jdbcTemplate,
+        AuditTrailService audit,
         @Value("${app.policies.privacy-version:}") String privacyPolicyVersion,
         @Value("${app.policies.wellness-version:}") String wellnessPolicyVersion
     ) {
@@ -138,9 +144,35 @@ public class AppointmentService {
         this.wellnessCategoryRepository = wellnessCategoryRepository;
         this.wellnessSubcategoryRepository = wellnessSubcategoryRepository;
         this.wellnessProgramRepository = wellnessProgramRepository;
+        this.pricingService = pricingService;
         this.jdbcTemplate = jdbcTemplate;
+        this.audit = audit;
         this.privacyPolicyVersion = privacyPolicyVersion;
         this.wellnessPolicyVersion = wellnessPolicyVersion;
+    }
+
+    private void recordCustomerChannelConsent(Appointment appointment, String channel,
+        String consentVersion, UUID actorId) {
+        UUID customerId = appointment.getCustomer().getId();
+        jdbcTemplate.update("""
+            UPDATE auralife.customer_consent_records
+            SET revoked_at=now()
+            WHERE customer_id=? AND channel=? AND accepted=true AND revoked_at IS NULL
+            """, customerId, channel);
+        jdbcTemplate.update("""
+            INSERT INTO auralife.customer_consent_records(
+                customer_id,consent_purpose,channel,accepted,consent_version,
+                consented_at,recorded_by
+            ) VALUES (?, 'SERVICE', ?, true, ?, now(), ?)
+            """, customerId, channel, consentVersion, actorId);
+        jdbcTemplate.update("""
+            INSERT INTO auralife.communication_preferences(
+                customer_id,channel,enabled,updated_by,updated_at
+            ) VALUES (?, ?, true, ?, now())
+            ON CONFLICT (customer_id,channel) DO UPDATE SET
+                enabled=true,opted_out_at=NULL,updated_by=EXCLUDED.updated_by,
+                updated_at=now()
+            """, customerId, channel, actorId);
     }
 
     @Transactional
@@ -148,7 +180,7 @@ public class AppointmentService {
         GuestAppointmentRequest request,
         String idempotencyKey
     ) {
-        return requestAppointment(request, idempotencyKey, null, false, null, null);
+        return requestAppointment(request, idempotencyKey, null, false, null, null, "GUEST");
     }
 
     @Transactional
@@ -157,7 +189,230 @@ public class AppointmentService {
         String idempotencyKey,
         UUID userId
     ) {
-        return requestAppointment(request, idempotencyKey, userId, true, null, null);
+        return requestAppointment(request, idempotencyKey, userId, true, null, null, "CUSTOMER_ACCOUNT");
+    }
+
+    @Transactional
+    public AppointmentConfirmationResponse requestAdminAppointment(
+        GuestAppointmentRequest request,
+        String idempotencyKey,
+        UUID actorId
+    ) {
+        AppointmentConfirmationResponse response = requestAppointment(
+            request, idempotencyKey, null, true, BookingType.PAID, null, "ADMIN"
+        );
+        return response;
+    }
+
+    @Transactional
+    public AdminAppointmentResponse requestAdminCustomerProfileAppointment(
+        CustomerProfileBookingRequest request,
+        String idempotencyKey,
+        UUID actorId
+    ) {
+        UUID key;
+        try {
+            key = UUID.fromString(idempotencyKey);
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_IDEMPOTENCY_KEY",
+                "Idempotency-Key must be a UUID."
+            );
+        }
+        String normalizedKey = key.toString();
+        String fingerprint = fingerprint(request);
+        var existing = appointmentRepository.findByIdempotencyKeyForUpdate(normalizedKey);
+        if (existing.isPresent()) {
+            Appointment appointment = existing.get();
+            if (!MessageDigest.isEqual(
+                appointment.getRequestFingerprint().getBytes(StandardCharsets.US_ASCII),
+                fingerprint.getBytes(StandardCharsets.US_ASCII)
+            )) {
+                throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "IDEMPOTENCY_KEY_REUSED",
+                    "This idempotency key was already used for a different request."
+                );
+            }
+            CaseBookingContext context = caseBookingContext(
+                request.customerId(),
+                request.caseEpisodeId()
+            );
+            return AdminAppointmentResponse.from(appointment, context.caseRef(), context.caseName());
+        }
+
+        validateIndiaTimezone(request.timezone(), request.requestedStartAt());
+        OffsetDateTime requestedStartAt = IndiaTime.normalize(request.requestedStartAt());
+        if (!requestedStartAt.isAfter(OffsetDateTime.now(IndiaTime.ZONE))) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "SCHEDULE_MUST_BE_FUTURE",
+                "Requested time must be in the future."
+            );
+        }
+        Customer customer = customerRepository.findById(request.customerId())
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "CUSTOMER_NOT_FOUND",
+                "Customer was not found."
+            ));
+        CaseBookingContext context = caseBookingContext(
+            request.customerId(),
+            request.caseEpisodeId()
+        );
+        Program program = programRepository.findById(context.programId())
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND,
+                "PROGRAM_NOT_FOUND",
+                "The healing case program was not found."
+            ));
+        if (!program.getSessionTypes().contains(request.sessionFormat())) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "SESSION_TYPE_UNAVAILABLE",
+                "The selected session format is not available for this case."
+            );
+        }
+
+        Healer healer = null;
+        if (request.healerId() != null) {
+            if (!isHealerAssignedToCase(
+                request.caseEpisodeId(),
+                request.healerId(),
+                requestedStartAt.toLocalDate()
+            ) && !request.overrideAssignment()) {
+                throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "HEALER_NOT_ASSIGNED_TO_CASE",
+                    "Confirm an authorized booking override to use a healer who is not assigned to this case."
+                );
+            }
+            healer = healerRepository.findActiveByIdForUpdate(request.healerId())
+                .orElseThrow(() -> new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    "ACTIVE_HEALER_NOT_FOUND",
+                    "Active healer was not found."
+                ));
+            availabilityService.validateHealerFormat(
+                request.healerId(),
+                request.sessionFormat()
+            );
+            availabilityService.lockSlot(
+                request.healerId(),
+                requestedStartAt,
+                request.durationMinutes()
+            );
+            validateScheduleSlot(
+                request.healerId(),
+                requestedStartAt,
+                requestedStartAt.plusMinutes(request.durationMinutes()),
+                null
+            );
+        } else if (request.reservationId() != null) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "HEALER_REQUIRED_FOR_RESERVATION",
+                "A healer is required when using a slot reservation."
+            );
+        }
+
+        Appointment appointment = new Appointment(
+            customer,
+            program,
+            requestedStartAt,
+            IndiaTime.ZONE_ID,
+            request.sessionFormat(),
+            "ADMIN",
+            normalizedKey,
+            fingerprint,
+            BookingType.PAID
+        );
+        appointment.setCaseEpisodeId(request.caseEpisodeId());
+        appointment.setBookingDetails(
+            (short) request.durationMinutes(),
+            request.preferredLanguage().trim(),
+            cleanOptional(request.specialInstructions()),
+            supportingDocumentsJson(request.supportingDocumentNames())
+        );
+        if (healer != null) {
+            appointment.setHealerId(healer.getId());
+        }
+        appointment = appointmentRepository.saveAndFlush(appointment);
+        pricingService.createBookingSnapshot(
+            appointment.getId(),
+            appointment.getBookingType().name(),
+            appointment.getSessionType().name()
+        );
+        historyRepository.save(new AppointmentStatusHistory(
+            appointment,
+            null,
+            AppointmentStatus.PENDING,
+            null
+        ));
+        if (healer != null) {
+            UUID healerId = healer.getId();
+            jdbcTemplate.update("""
+                INSERT INTO auralife.appointment_assignment_history
+                    (appointment_id, previous_healer_id, new_healer_id,
+                     assignment_type, reason, assigned_by)
+                VALUES (?, NULL, ?, 'INITIAL', ?, ?)
+                """, appointment.getId(), healerId,
+                "Selected during Customer Profile booking", actorId);
+        }
+        if (request.reservationId() != null) {
+            if (!availabilityService.consumeReservation(
+                request.reservationId(),
+                healer == null ? null : healer.getId(),
+                requestedStartAt,
+                request.durationMinutes(),
+                appointment.getId()
+            )) {
+                throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "RESERVATION_EXPIRED",
+                    "The temporary slot reservation has expired."
+                );
+            }
+        }
+        Map<String, Object> bookingValues = new java.util.LinkedHashMap<>();
+        bookingValues.put("status", appointment.getStatus().name());
+        bookingValues.put("bookingType", appointment.getBookingType().name());
+        bookingValues.put("caseEpisodeId", context.caseEpisodeId());
+        bookingValues.put("sessionType", appointment.getSessionType().name());
+        audit.record(actorId, "CUSTOMER_PROFILE_BOOKING_REQUEST_CREATED", "APPOINTMENT",
+            appointment.getId(), null, bookingValues,
+            null, "SUCCESS", null, null, null);
+        try {
+            notificationService.enqueueAppointmentEvent(appointment, "BOOKING_RECEIVED");
+        } catch (RuntimeException exception) {
+            log.error(
+                "Could not queue notifications for customer profile booking {}",
+                appointment.getBookingReference(),
+                exception
+            );
+        }
+        return AdminAppointmentResponse.from(
+            appointment,
+            context.caseRef(),
+            context.caseName()
+        );
+    }
+
+    private boolean isHealerAssignedToCase(UUID caseEpisodeId, UUID healerId, LocalDate bookingDate) {
+        Boolean assigned = jdbcTemplate.queryForObject("""
+            SELECT EXISTS (
+                SELECT 1
+                FROM auralife.case_assignment_history cah
+                WHERE cah.case_episode_id = ?
+                  AND cah.healer_id = ?
+                  AND cah.unassigned_at IS NULL
+                  AND cah.status IN ('ACTIVE', 'PENDING')
+                  AND (cah.start_date IS NULL OR cah.start_date <= ?)
+                  AND (cah.end_date IS NULL OR cah.end_date >= ?)
+            )
+            """, Boolean.class, caseEpisodeId, healerId, bookingDate, bookingDate);
+        return Boolean.TRUE.equals(assigned);
     }
 
     @Transactional
@@ -193,7 +448,8 @@ public class AppointmentService {
             userId,
             false,
             BookingType.THURSDAY_CAMP,
-            request.campDate()
+            request.campDate(),
+            userId == null ? "GUEST" : "CUSTOMER_ACCOUNT"
         );
     }
 
@@ -203,7 +459,8 @@ public class AppointmentService {
         UUID userId,
         boolean requireAvailability,
         BookingType forcedBookingType,
-        LocalDate campDate
+        LocalDate campDate,
+        String requestSource
     ) {
         String normalizedPhoneE164 = PhoneNumberSupport.normalizeE164(request.phoneE164());
         validateWellnessSelection(request);
@@ -319,7 +576,7 @@ public class AppointmentService {
             requestedStartAt,
             IndiaTime.ZONE_ID,
             request.sessionType(),
-            userId == null ? "GUEST" : "CUSTOMER_ACCOUNT",
+            requestSource,
             normalizedKey,
             fingerprint,
             bookingType,
@@ -336,6 +593,11 @@ public class AppointmentService {
             request.wellnessProgramId()
         );
         appointment = appointmentRepository.saveAndFlush(appointment);
+        pricingService.createBookingSnapshot(
+            appointment.getId(),
+            appointment.getBookingType().name(),
+            appointment.getSessionType().name()
+        );
         historyRepository.save(new AppointmentStatusHistory(
             appointment,
             null,
@@ -347,16 +609,25 @@ public class AppointmentService {
         if (Boolean.TRUE.equals(request.emailNotificationsConsentAccepted())) {
             consentRepository.save(new AppointmentConsent(
                 appointment, "EMAIL_NOTIFICATIONS", privacyPolicyVersion));
+            recordCustomerChannelConsent(appointment, "EMAIL", privacyPolicyVersion, userId);
         }
         if (Boolean.TRUE.equals(request.whatsappNotificationsConsentAccepted())) {
             consentRepository.save(new AppointmentConsent(
                 appointment, "WHATSAPP_NOTIFICATIONS", privacyPolicyVersion));
+            recordCustomerChannelConsent(appointment, "WHATSAPP", privacyPolicyVersion, userId);
         }
         try {
             notificationService.enqueueAppointmentEvent(appointment, "BOOKING_RECEIVED");
         } catch (RuntimeException exception) {
             log.error("Could not queue notifications for booking {}", appointment.getBookingReference(), exception);
         }
+        audit.record(userId, "APPOINTMENT_CREATED", "APPOINTMENT", appointment.getId(), null,
+            Map.of("status", appointment.getStatus().name(),
+                "bookingType", appointment.getBookingType().name(),
+                "sessionType", appointment.getSessionType().name(),
+                "requestSource", requestSource,
+                "requestedStartAt", appointment.getRequestedStartAt()),
+            null, "SUCCESS", null, null, null);
         return AppointmentConfirmationResponse.from(appointment);
     }
 
@@ -465,20 +736,23 @@ public class AppointmentService {
                 "Only scheduled appointments can be reassigned."
             );
         }
-        if (appointmentRepository.hasScheduleConflict(
+        validateScheduleSlot(
             healer.getId(),
-            appointmentId,
-            SCHEDULED_STATUSES,
             appointment.getScheduledStartAt(),
-            appointment.getScheduledEndAt()
+            appointment.getScheduledEndAt(),
+            appointmentId
+        );
+        if (!availabilityService.validateBookingSlot(
+            healer.getId(), appointment.getScheduledStartAt(), appointmentId
         )) {
             throw new ApiException(
-                HttpStatus.CONFLICT,
-                "HEALER_SCHEDULE_CONFLICT",
-                "The selected healer already has an overlapping appointment."
+                HttpStatus.CONFLICT, "HEALER_UNAVAILABLE",
+                "The requested time is no longer available for the selected healer."
             );
         }
         UUID previousHealerId = appointment.getHealerId();
+        OffsetDateTime scheduledStartAt = appointment.getScheduledStartAt();
+        OffsetDateTime scheduledEndAt = appointment.getScheduledEndAt();
         appointment.setHealerId(healer.getId());
         appointmentRepository.save(appointment);
         jdbcTemplate.update("""
@@ -486,16 +760,21 @@ public class AppointmentService {
             SET reassigned_at = now(), reassigned_by = ?, reassignment_reason = ?
             WHERE id = ?
             """, actorId, request.reason().trim(), appointmentId);
+        Map<String, Object> previousAssignment = new java.util.LinkedHashMap<>();
+        previousAssignment.put("healerId", previousHealerId);
+        Map<String, Object> nextAssignment = new java.util.LinkedHashMap<>();
+        nextAssignment.put("healerId", healer.getId());
+        nextAssignment.put("reason", request.reason().trim());
+        audit.record(actorId, "APPOINTMENT_HEALER_REASSIGNED", "APPOINTMENT",
+            appointmentId, previousAssignment, nextAssignment, request.reason().trim(),
+            "SUCCESS", null, null, null);
         jdbcTemplate.update("""
-            INSERT INTO auralife.audit_logs
-              (actor_user_id, action, resource_type, resource_id, metadata)
-            VALUES (?, 'APPOINTMENT_HEALER_REASSIGNED', 'APPOINTMENT', ?,
-              jsonb_build_object('previousHealerId', ?, 'newHealerId', ?, 'reason', ?))
-            """, actorId, appointmentId,
-            previousHealerId == null ? null : previousHealerId.toString(),
-            healer.getId().toString(),
-            request.reason().trim()
-        );
+            INSERT INTO auralife.appointment_schedule_change_history
+              (appointment_id, previous_start_at, previous_end_at, previous_healer_id,
+               new_start_at, new_end_at, new_healer_id, reason, changed_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, appointmentId, scheduledStartAt, scheduledEndAt, previousHealerId,
+            scheduledStartAt, scheduledEndAt, healer.getId(), request.reason().trim(), actorId);
         return AdminAppointmentResponse.from(appointment);
     }
 
@@ -513,6 +792,29 @@ public class AppointmentService {
         AppointmentStatus previousStatus = appointment.getStatus();
         log.info("Appointment {} current status is {}", appointmentId, previousStatus);
         ensureTransitionAllowed(previousStatus, request.status());
+        if (request.status() == AppointmentStatus.COMPLETED
+            && appointment.getBookingType() == BookingType.FREE_TRIAL) {
+            Integer recordedSession = jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM auralife.therapy_sessions
+                WHERE appointment_id=? AND status='COMPLETED'
+                  AND actual_start_at IS NOT NULL AND actual_end_at IS NOT NULL
+                """, Integer.class, appointmentId);
+            if (recordedSession == null || recordedSession == 0) {
+                throw new ApiException(HttpStatus.CONFLICT, "TRIAL_SESSION_NOT_RECORDED",
+                    "Record the completed free trial session before completing its booking.");
+            }
+        }
+        if (request.status() == AppointmentStatus.RESCHEDULED
+            && !StringUtils.hasText(request.reason())) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "RESCHEDULE_REASON_REQUIRED",
+                "Provide a reason for rescheduling this appointment."
+            );
+        }
+        OffsetDateTime previousStartAt = appointment.getScheduledStartAt();
+        OffsetDateTime previousEndAt = appointment.getScheduledEndAt();
+        UUID previousHealerId = appointment.getHealerId();
         log.info("Validated status transition for appointment {}: {} -> {}", appointmentId, previousStatus, request.status());
         UserAccount actor = userAccountRepository.findById(actorId)
             .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_ADMIN", "Administrator account was not found."));
@@ -535,29 +837,86 @@ public class AppointmentService {
 
         appointment.setStatus(request.status());
         log.info("Set appointment {} status to {}", appointmentId, request.status());
+        if (request.status() == AppointmentStatus.CONFIRMED
+            || request.status() == AppointmentStatus.RESCHEDULED) {
+            UUID assignedHealerId = appointment.getHealerId();
+            if (!java.util.Objects.equals(previousHealerId, assignedHealerId)) {
+                jdbcTemplate.update("""
+                    INSERT INTO auralife.appointment_assignment_history
+                        (appointment_id, previous_healer_id, new_healer_id,
+                         assignment_type, reason, assigned_by)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """, appointmentId, previousHealerId, assignedHealerId,
+                    previousHealerId == null ? "INITIAL" : "REASSIGNED",
+                    request.reason(), actorId);
+        }
+        }
+        if (request.status() == AppointmentStatus.RESCHEDULED) {
+            jdbcTemplate.update("""
+                INSERT INTO auralife.appointment_schedule_change_history
+                  (appointment_id, previous_start_at, previous_end_at, previous_healer_id,
+                   new_start_at, new_end_at, new_healer_id, reason, changed_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, appointmentId, previousStartAt, previousEndAt, previousHealerId,
+                appointment.getScheduledStartAt(), appointment.getScheduledEndAt(),
+                appointment.getHealerId(), request.reason().trim(), actorId);
+        }
         if (request.status() == AppointmentStatus.CONFIRMED || request.status() == AppointmentStatus.RESCHEDULED) {
             ensureTherapySession(appointment);
             log.info("Ensured therapy session exists for appointment {}", appointmentId);
+            if (request.status() == AppointmentStatus.RESCHEDULED) {
+                therapySessionRepository.findByAppointmentId(appointment.getId())
+                    .ifPresent(session -> {
+                        TherapySessionStatus previous = session.getStatus();
+                        session.setStatus(TherapySessionStatus.RESCHEDULED);
+                        recordTherapySessionStatus(session.getId(), previous,
+                            TherapySessionStatus.RESCHEDULED, actorId);
+                    });
+            }
         } else if (request.status() == AppointmentStatus.CANCELLED || request.status() == AppointmentStatus.REJECTED) {
             therapySessionRepository.findByAppointmentId(appointment.getId())
                 .ifPresent(session -> {
+                    TherapySessionStatus previous = session.getStatus();
                     session.setStatus(TherapySessionStatus.CANCELLED);
+                    recordTherapySessionStatus(session.getId(), previous,
+                        TherapySessionStatus.CANCELLED, actorId);
                     log.info("Cancelled therapy session {} for appointment {}", session.getId(), appointmentId);
                 });
         } else if (request.status() == AppointmentStatus.COMPLETED) {
             therapySessionRepository.findByAppointmentId(appointment.getId())
                 .ifPresent(session -> {
+                    TherapySessionStatus previous = session.getStatus();
                     session.setStatus(TherapySessionStatus.COMPLETED);
+                    recordTherapySessionStatus(session.getId(), previous,
+                        TherapySessionStatus.COMPLETED, actorId);
                     log.info("Completed therapy session {} for appointment {}", session.getId(), appointmentId);
+                });
+        } else if (request.status() == AppointmentStatus.NO_SHOW) {
+            therapySessionRepository.findByAppointmentId(appointment.getId())
+                .ifPresent(session -> {
+                    TherapySessionStatus previous = session.getStatus();
+                    session.setStatus(TherapySessionStatus.MISSED);
+                    recordTherapySessionStatus(session.getId(), previous,
+                        TherapySessionStatus.MISSED, actorId);
+                    log.info("Marked therapy session {} missed for appointment {}", session.getId(), appointmentId);
                 });
         }
 
         historyRepository.save(new AppointmentStatusHistory(appointment, previousStatus, request.status(), actor));
+        audit.record(actorId, "APPOINTMENT_STATUS_CHANGED", "APPOINTMENT", appointmentId,
+            Map.of("status", previousStatus.name()),
+            Map.of("status", request.status().name(),
+                "healerId", appointment.getHealerId() == null ? "UNASSIGNED" : appointment.getHealerId(),
+                "scheduledStartAt", appointment.getScheduledStartAt() == null
+                    ? "UNSCHEDULED" : appointment.getScheduledStartAt()),
+            request.reason(), "SUCCESS", null, null, null);
         log.info("Saved status history for appointment {}: {} -> {}", appointmentId, previousStatus, request.status());
         String notificationEvent = switch (request.status()) {
             case CONFIRMED -> "CONFIRMATION";
             case RESCHEDULED -> "RESCHEDULED";
             case CANCELLED -> "CANCELLATION";
+            case COMPLETED -> "SESSION_COMPLETED";
+            case NO_SHOW -> null;
             default -> null;
         };
         log.info("Selected notification event {} for appointment {}", notificationEvent, appointmentId);
@@ -588,7 +947,9 @@ public class AppointmentService {
         }
         log.info("Schedule assignment has healer {} and start time {} for appointment {}",
             request.healerId(), request.scheduledStartAt(), appointment.getId());
-        Short duration = appointment.getProgram().getSessionDurationMinutes();
+        Short duration = appointment.getDurationMinutes() != null
+            ? appointment.getDurationMinutes()
+            : appointment.getProgram().getSessionDurationMinutes();
         log.info("Resolved session duration {} for appointment {}", duration, appointment.getId());
         if (duration == null || duration < 1) {
             log.warn("Session duration is not configured for appointment {}", appointment.getId());
@@ -615,6 +976,15 @@ public class AppointmentService {
         log.info("Found active healer {} for appointment {}", healer.getId(), appointment.getId());
         OffsetDateTime endAt = startAt.plusMinutes(duration);
         log.info("Calculated scheduled interval {}..{} for appointment {}", startAt, endAt, appointment.getId());
+        availabilityService.lockSlot(healer.getId(), startAt, duration);
+        if (!availabilityService.validateBookingSlot(
+            healer.getId(), startAt, duration.intValue(), appointment.getId())) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "HEALER_UNAVAILABLE",
+                "The selected slot is no longer available for this healer."
+            );
+        }
         if (!isWithinAvailability(healer.getId(), startAt, endAt)) {
             log.warn("Healer {} is unavailable for scheduled interval {}..{} on appointment {}",
                 healer.getId(), startAt, endAt, appointment.getId());
@@ -735,6 +1105,19 @@ public class AppointmentService {
                 "ACTIVE_HEALER_NOT_FOUND",
                 "Active healer was not found."
             ));
+        int durationMinutes = (int) java.time.Duration.between(startAt, endAt).toMinutes();
+        if (!availabilityService.validateBookingSlot(
+            healerId,
+            startAt,
+            durationMinutes,
+            excludedAppointmentId
+        )) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "SLOT_UNAVAILABLE",
+                "The selected slot is no longer available."
+            );
+        }
         if (!isWithinAvailability(healerId, startAt, endAt)) {
             throw new ApiException(
                 HttpStatus.CONFLICT,
@@ -757,10 +1140,52 @@ public class AppointmentService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public List<String> availableScheduleSlots(UUID appointmentId, UUID healerId, LocalDate date) {
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+            .orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND, "APPOINTMENT_NOT_FOUND", "Appointment was not found."
+            ));
+        Short duration = appointment.getProgram().getSessionDurationMinutes();
+        if (duration == null || duration < 1) {
+            throw new ApiException(
+                HttpStatus.CONFLICT, "PROGRAM_DURATION_NOT_CONFIGURED",
+                "Configure a session duration for the program before scheduling it."
+            );
+        }
+        var availability = availabilityService.availability(healerId, date, date);
+        if (availability.isEmpty() || !availability.getFirst().active()) return List.of();
+        List<String> slots = new ArrayList<>();
+        for (String time : availability.getFirst().timeSlots()) {
+            LocalTime localTime = LocalTime.parse(time);
+            OffsetDateTime startAt = date.atTime(localTime).atZone(IndiaTime.ZONE).toOffsetDateTime();
+            if (!startAt.isAfter(OffsetDateTime.now(IndiaTime.ZONE))) continue;
+            OffsetDateTime endAt = startAt.plusMinutes(duration);
+            if (!availabilityService.validateBookingSlot(healerId, startAt, appointmentId)) continue;
+            if (!isWithinAvailability(healerId, startAt, endAt)) continue;
+            if (appointmentRepository.hasScheduleConflict(
+                healerId, appointmentId, SCHEDULED_STATUSES, startAt, endAt
+            )) continue;
+            slots.add(time);
+        }
+        return slots;
+    }
+
     private void ensureTherapySession(Appointment appointment) {
         therapySessionRepository.findByAppointmentId(appointment.getId()).orElseGet(() ->
             therapySessionRepository.save(new TherapySession(appointment, appointment.getProgram().getSessionDurationMinutes()))
         );
+    }
+
+    private void recordTherapySessionStatus(
+        UUID sessionId,
+        TherapySessionStatus previous,
+        TherapySessionStatus status,
+        UUID actorId
+    ) {
+        audit.record(actorId, "SESSION_STATUS_UPDATED", "THERAPY_SESSION", sessionId,
+            Map.of("status", previous.name()), Map.of("status", status.name()),
+            "Appointment status transition", "SUCCESS", null, null, null);
     }
 
     private void ensureTransitionAllowed(AppointmentStatus current, AppointmentStatus requested) {
@@ -770,10 +1195,13 @@ public class AppointmentService {
                 || requested == AppointmentStatus.CANCELLED;
             case CONFIRMED -> requested == AppointmentStatus.RESCHEDULED
                 || requested == AppointmentStatus.COMPLETED
-                || requested == AppointmentStatus.CANCELLED;
+                || requested == AppointmentStatus.CANCELLED
+                || requested == AppointmentStatus.NO_SHOW;
             case RESCHEDULED -> requested == AppointmentStatus.RESCHEDULED
                 || requested == AppointmentStatus.COMPLETED
-                || requested == AppointmentStatus.CANCELLED;
+                || requested == AppointmentStatus.CANCELLED
+                || requested == AppointmentStatus.NO_SHOW;
+            case NO_SHOW -> requested == AppointmentStatus.RESCHEDULED;
             case COMPLETED, CANCELLED, REJECTED -> false;
         };
         if (!allowed) {
@@ -841,18 +1269,18 @@ public class AppointmentService {
                 "A wellness category is required.");
         }
         com.auralife.api.entity.WellnessCategory category = wellnessCategoryRepository.findById(request.wellnessCategoryId())
-            .filter(com.auralife.api.entity.WellnessCategory::isActive)
+            .filter(value -> value != null && value.isActive())
             .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "WELLNESS_CATEGORY_UNAVAILABLE",
                 "The selected wellness category is inactive or unavailable."));
         if (request.wellnessSubcategoryId() != null) {
             com.auralife.api.entity.WellnessSubcategory subcategory = wellnessSubcategoryRepository.findById(request.wellnessSubcategoryId())
-                .filter(com.auralife.api.entity.WellnessSubcategory::isActive)
+                .filter(value -> value != null && value.isActive())
                 .filter(value -> value.getCategory().getId().equals(category.getId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "WELLNESS_SUBCATEGORY_UNAVAILABLE",
                     "The selected subcategory is inactive or does not belong to the category."));
             if (request.wellnessProgramId() != null) {
                 wellnessProgramRepository.findById(request.wellnessProgramId())
-                    .filter(com.auralife.api.entity.WellnessProgram::isActive)
+                    .filter(value -> value != null && value.isActive())
                     .filter(value -> value.getSubcategory().getId().equals(subcategory.getId()))
                     .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "WELLNESS_PROGRAM_UNAVAILABLE",
                         "The selected wellness program is inactive or does not belong to the subcategory."));
@@ -898,4 +1326,78 @@ public class AppointmentService {
             throw new IllegalStateException("SHA-256 is required by this runtime.", exception);
         }
     }
+
+        private String fingerprint(CustomerProfileBookingRequest request) {
+            try {
+                byte[] canonicalRequest = objectMapper.writeValueAsBytes(request);
+                return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonicalRequest));
+            } catch (JacksonException exception) {
+                throw new IllegalStateException("The booking request could not be serialized for idempotency.", exception);
+            } catch (NoSuchAlgorithmException exception) {
+                throw new IllegalStateException("SHA-256 is required by this runtime.", exception);
+            }
+        }
+
+        private CaseBookingContext caseBookingContext(UUID customerId, UUID caseEpisodeId) {
+            List<CaseBookingContext> rows = jdbcTemplate.query("""
+                SELECT ce.id, ce.case_ref, ce.title, ce.status,
+                       COALESCE(ce.program_id, (
+                           SELECT hp.program_id
+                           FROM auralife.healing_plans hp
+                           WHERE hp.case_episode_id = ce.id
+                           ORDER BY hp.updated_at DESC
+                           LIMIT 1
+                       )) AS program_id
+                FROM auralife.case_episodes ce
+                WHERE ce.id = ? AND ce.customer_id = ?
+                """, (rs, row) -> new CaseBookingContext(
+                    rs.getObject("id", UUID.class),
+                    rs.getString("case_ref"),
+                    rs.getString("title"),
+                    rs.getString("status"),
+                    rs.getObject("program_id", UUID.class)
+                ), caseEpisodeId, customerId);
+            if (rows.isEmpty()) {
+                throw new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    "ACTIVE_HEALING_CASE_NOT_FOUND",
+                    "An active healing case was not found for this customer."
+                );
+            }
+            CaseBookingContext context = rows.getFirst();
+            if (!"ACTIVE".equals(context.status())) {
+                throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "HEALING_CASE_NOT_ACTIVE",
+                    "Only an active healing case can receive a new booking."
+                );
+            }
+            if (context.programId() == null) {
+                throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "CASE_PROGRAM_NOT_CONFIGURED",
+                    "The selected healing case has no configured program."
+                );
+            }
+            return context;
+        }
+
+        private String supportingDocumentsJson(List<String> documentNames) {
+            try {
+                return objectMapper.writeValueAsString(
+                    documentNames == null ? List.of() : documentNames
+                );
+            } catch (RuntimeException exception) {
+                throw new IllegalStateException("Supporting document names could not be serialized.", exception);
+            }
+        }
+
+        private record CaseBookingContext(
+            UUID caseEpisodeId,
+            String caseRef,
+            String caseName,
+            String status,
+            UUID programId
+        ) {
+        }
 }

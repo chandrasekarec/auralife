@@ -22,7 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ProgramService {
-    private static final Set<String> SUPPORTED_LOCALES = Set.of("en", "ta", "ta-latn", "tanglish");
+    private static final Set<String> SUPPORTED_LOCALES =
+        Set.of("en", "ta", "ta-latn", "tanglish", "hi");
 
     private final ProgramRepository programRepository;
     private final ProgramTranslationRepository translationRepository;
@@ -115,7 +116,7 @@ public class ProgramService {
             throw new ApiException(
                 HttpStatus.BAD_REQUEST,
                 "UNSUPPORTED_LOCALE",
-                "Supported locales are en, ta, ta-Latn, and tanglish."
+                "Supported locales are en, ta, ta-Latn, tanglish, and hi."
             );
         }
         return normalized;

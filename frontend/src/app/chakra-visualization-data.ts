@@ -29,8 +29,7 @@ export type ChakraCenter = {
 
 type CenterText = Omit<ChakraCenter, "id" | "color" | "y" | "petals" | "labelSide">;
 
-export const chakraVisualizationCopy = {
-  en: {
+const chakraVisualizationEnglish = {
     front: "Front",
     back: "Back",
     sceneLabel: "Interactive chakra visualization of a seated meditation figure",
@@ -42,7 +41,10 @@ export const chakraVisualizationCopy = {
     note: "This extended chakra map presents spiritual symbolism, not anatomy or medical science. Interpretations vary by tradition.",
     archiveTitle: "AuraLife chakra details",
     archiveHint: "Existing API-provided chakra descriptions are preserved here in their selected language.",
-  },
+};
+
+export const chakraVisualizationCopy = {
+  en: chakraVisualizationEnglish,
   ta: {
     front: "முன்புறம்",
     back: "பின்புறம்",
@@ -69,6 +71,7 @@ export const chakraVisualizationCopy = {
     archiveTitle: "AuraLife chakra details",
     archiveHint: "Tharpozhudhu API vazhangum chakra vilakkangal therndhedutha mozhiyil inge paadhukaakkappattullana.",
   },
+  hi: chakraVisualizationEnglish,
 } satisfies Record<Language, {
   front: string;
   back: string;
@@ -374,6 +377,7 @@ const localizedCenterText: Record<Language, Record<ChakraCenterId, CenterText>> 
   en: english,
   ta: tamil,
   tx: tanglish,
+  hi: english,
 };
 
 export function getChakraCenters(language: Language): ChakraCenter[] {

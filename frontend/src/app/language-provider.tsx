@@ -1,7 +1,15 @@
 "use client";
 
-import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { languageNames, translations, type Language } from "./i18n";
+import { getPublicTranslations } from "../lib/api";
 
 type LanguageContextValue = {
   language: Language;
@@ -22,7 +30,7 @@ function subscribeLanguage(onChange: () => void) {
 
 function getLanguageSnapshot(): Language {
   const saved = localStorage.getItem("auralife-language");
-  return saved === "ta" || saved === "tx" ? saved : "en";
+  return saved === "ta" || saved === "tx" || saved === "hi" ? saved : "en";
 }
 
 function getServerLanguageSnapshot(): Language {
@@ -31,10 +39,38 @@ function getServerLanguageSnapshot(): Language {
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const language = useSyncExternalStore(subscribeLanguage, getLanguageSnapshot, getServerLanguageSnapshot);
+  const [verifiedTranslations, setVerifiedTranslations] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    document.documentElement.lang = language === "ta" ? "ta" : language === "tx" ? "ta-Latn" : "en";
+    document.documentElement.lang = language === "ta"
+      ? "ta"
+      : language === "tx"
+        ? "ta-Latn"
+        : language === "hi"
+          ? "hi"
+          : "en";
   }, [language]);
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void getPublicTranslations(language).then((resource) => {
+        if (active) setVerifiedTranslations(resource);
+      }).catch((error: unknown) => {
+        console.error("Verified translations could not be loaded.", error);
+        if (active) setVerifiedTranslations({});
+      });
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [language]);
+
+  const localizedTranslations = {
+    ...translations[language],
+    ...verifiedTranslations,
+  } as (typeof translations)["en"];
 
   function setLanguage(next: Language) {
     localStorage.setItem("auralife-language", next);
@@ -42,7 +78,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t: translations[language] }}>
+    <LanguageContext.Provider
+      value={{
+        language,
+        setLanguage,
+        t: localizedTranslations,
+      }}
+    >
       {children}
     </LanguageContext.Provider>
   );

@@ -1,0 +1,57 @@
+.translation-workspace{display:grid;gap:18px}
+.translation-workspace-head,.translation-editor-head,.translation-toolbar,.translation-actions{display:flex;justify-content:space-between;gap:16px;align-items:flex-end}
+.translation-workspace-head h2,.translation-panel h3{margin:0}
+.translation-workspace-head p{margin:6px 0 0;color:#667873}
+.translation-eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:#2a735c;font-weight:700}
+.translation-language-select,.translation-toolbar label,.translation-editor label{display:grid;gap:6px;font-size:12px;color:#536b63}
+.translation-language-select select,.translation-toolbar input,.translation-toolbar select,.translation-editor textarea{border:1px solid #d9e5e0;border-radius:10px;padding:10px;background:#fff;color:#213b33}
+.translation-summary{display:grid;grid-template-columns:repeat(5,minmax(100px,1fr));gap:12px}
+.translation-summary div,.translation-panel{background:#fff;border:1px solid #e1ebe7;border-radius:16px;padding:18px}
+.translation-summary span,.translation-summary strong{display:block}
+.translation-summary span{font-size:12px;color:#6a7e78}
+.translation-summary strong{font-size:28px;margin-top:7px;color:#214b3d}
+.translation-panel h3{font-size:18px}
+.translation-coverage-grid{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:14px;margin-top:14px}
+.translation-coverage-grid>div{display:grid;grid-template-columns:1fr auto;gap:8px}
+.translation-coverage-grid span,.translation-coverage-grid strong{font-size:12px}
+.translation-progress{grid-column:1/-1;height:8px;border-radius:20px;background:#edf3f0;overflow:hidden}
+.translation-progress i{display:block;height:100%;background:linear-gradient(90deg,#4c987c,#1e604a)}
+.translation-module-grid,.translation-glossary{display:grid;grid-template-columns:repeat(3,minmax(150px,1fr));gap:10px;margin-top:14px}
+.translation-language-config{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:10px;margin-top:14px}
+.translation-language-config article{display:grid;gap:8px;padding:12px;border-radius:10px;background:#f7faf8}
+.translation-language-config label{display:flex;align-items:center;gap:6px;font-size:12px;color:#647a72}
+.translation-module-grid article,.translation-glossary article{display:grid;gap:5px;padding:12px;border-radius:10px;background:#f7faf8}
+.translation-module-grid span,.translation-glossary span{font-size:12px;color:#647a72}
+.translation-toolbar{align-items:flex-end;background:#f7faf8;border-radius:14px;padding:14px}
+.translation-toolbar label{flex:1}
+.translation-layout{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,2fr);gap:16px}
+.translation-list{max-height:620px;overflow:auto}
+.translation-list button{display:grid;gap:5px;width:100%;text-align:left;padding:12px;margin-top:10px;border:1px solid #e1ebe7;border-radius:10px;background:#fff;color:#213b33;cursor:pointer}
+.translation-list button.selected{border-color:#3c8069;background:#eff7f4}
+.translation-list button span{font-size:12px;color:#647a72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.translation-status{display:inline-block;width:max-content;padding:4px 8px;border-radius:99px;font-size:11px;font-style:normal;background:#edf3f0;color:#58716a}
+.translation-status.verified{background:#ddefe6;color:#1d684e}
+.translation-status.rejected{background:#fbe9e5;color:#9d3d31}
+.translation-status.needs_correction{background:#fff2d6;color:#8a6116}
+.translation-comparison{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.translation-comparison textarea,.translation-editor>label textarea{width:100%;resize:vertical}
+.translation-preview{padding:14px;border-radius:12px;background:#f7faf8;margin-bottom:14px}
+.translation-preview span{font-size:12px;color:#647a72}
+.translation-preview p{margin:8px 0 0;white-space:pre-wrap}
+.translation-actions{justify-content:flex-start;margin-top:14px}
+.translation-actions button{border:0;border-radius:9px;padding:10px 14px;background:#276b53;color:#fff;cursor:pointer}
+.translation-actions button.danger{background:#9d3d31}
+.translation-actions button:disabled{opacity:.55;cursor:not-allowed}
+.translation-alert{padding:12px;border-radius:10px}
+.translation-alert.error{background:#fbe9e5;color:#8d392e}
+.translation-alert.success{background:#e8f5ee;color:#1d684e}
+.translation-issues{margin:12px 0 0;padding-left:18px;color:#8a6116}
+.translation-empty{color:#71837d}
+@media(max-width:900px){
+  .translation-summary{grid-template-columns:repeat(2,minmax(100px,1fr))}
+  .translation-coverage-grid,.translation-module-grid,.translation-glossary{grid-template-columns:1fr}
+  .translation-language-config{grid-template-columns:repeat(2,minmax(120px,1fr))}
+  .translation-layout{grid-template-columns:1fr}
+  .translation-comparison{grid-template-columns:1fr}
+  .translation-toolbar{display:grid}
+}

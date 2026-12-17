@@ -31,6 +31,7 @@ import {
   extractVoiceBooking,
   customerSessionActive,
   getBookingAvailability,
+  getPublicHolidays,
   getPrograms,
   localVoiceAiEnabled,
   submitBooking,
@@ -42,6 +43,7 @@ import {
   type ApiProgram,
   type AvailableDate,
   type BookingRequest,
+  type PublicHoliday,
   type VoiceFollowUpField,
   type WellnessCategory,
   type WellnessSubcategory,
@@ -414,6 +416,10 @@ function BookingWizardContent() {
   const [availabilityLoading, setAvailabilityLoading] = useState(true);
   const [availabilityLoadError, setAvailabilityLoadError] = useState("");
   const [availabilityRetry, setAvailabilityRetry] = useState(0);
+  const [practiceClosures, setPracticeClosures] = useState<PublicHoliday[]>([]);
+  const [practiceClosuresError, setPracticeClosuresError] = useState("");
+  const [practiceClosuresRetry, setPracticeClosuresRetry] = useState(0);
+  const [practiceClosuresLoaded, setPracticeClosuresLoaded] = useState(false);
   const [programLoadError, setProgramLoadError] = useState<{ locale: string; message: string } | null>(null);
   const [programsLocale, setProgramsLocale] = useState<string | null>(null);
   const [programRetry, setProgramRetry] = useState(0);
@@ -452,6 +458,7 @@ function BookingWizardContent() {
   const locale = language === "tx" ? "tanglish" : language;
   const programsLoading = programsLocale !== locale;
   const availablePrograms = programsLoading ? [] : programs;
+  const availableWellnessPrograms = details.wellnessSubcategoryId ? wellnessPrograms : [];
   const currentProgramLoadError = programLoadError?.locale === locale ? programLoadError.message : "";
   const selectedProgram = availablePrograms.some((program) => program.slug === details.program)
     ? details.program
@@ -542,10 +549,7 @@ function BookingWizardContent() {
   },[details.wellnessCategoryId,t.contentUnavailable]);
 
   useEffect(() => {
-    if (!details.wellnessSubcategoryId) {
-      setWellnessPrograms([]);
-      return;
-    }
+    if (!details.wellnessSubcategoryId) return;
     let active=true;
     getWellnessPrograms(details.wellnessSubcategoryId)
       .then((result)=>{if(active)setWellnessPrograms(result);})
@@ -607,6 +611,29 @@ function BookingWizardContent() {
       });
     return () => { active = false; };
   }, [today, t.contentUnavailable, availabilityRetry]);
+
+  useEffect(() => {
+    if (!today) return;
+    let active = true;
+    const to = new Date(`${today}T00:00:00Z`);
+    to.setUTCDate(to.getUTCDate() + 90);
+    getPublicHolidays(today, to.toISOString().slice(0, 10))
+      .then((result) => {
+        if (active) {
+          setPracticeClosures(result);
+          setPracticeClosuresError("");
+          setPracticeClosuresLoaded(true);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setPracticeClosures([]);
+          setPracticeClosuresError(cause instanceof Error ? cause.message : "Practice closure information is unavailable.");
+          setPracticeClosuresLoaded(true);
+        }
+      });
+    return () => { active = false; };
+  }, [today, practiceClosuresRetry]);
 
   useEffect(() => () => {
     if (recognitionRef.current) {
@@ -1262,7 +1289,7 @@ function BookingWizardContent() {
                   placeholder="Skip program / service"
                   options={[
                     {value:"",label:"Skip program / service"},
-                    ...wellnessPrograms.map((program)=>({value:program.id,label:program.name}))
+                    ...availableWellnessPrograms.map((program)=>({value:program.id,label:program.name}))
                   ]}
                   value={details.wellnessProgramId}
                   onChange={(value)=>update("wellnessProgramId",value)}
@@ -1445,6 +1472,49 @@ function BookingWizardContent() {
                       }}>Retry</button>
                     </div>
                   )}
+                  <aside className="booking-practice-closures" aria-label="Upcoming practice closures">
+                    <strong>Upcoming practice closures</strong>
+                    {practiceClosuresError ? (
+                      <div role="alert">
+                        <p>{practiceClosuresError}</p>
+                        <button
+                          className="booking-secondary-button"
+                          type="button"
+                          onClick={() => {
+                            setPracticeClosuresError("");
+                            setPracticeClosuresLoaded(false);
+                            setPracticeClosuresRetry((current) => current + 1);
+                          }}
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    ) : !practiceClosuresLoaded ? (
+                      <p role="status">{t.contentLoading}</p>
+                    ) : practiceClosures.length > 0 ? (
+                      <ul>
+                        {practiceClosures.map((closure) => {
+                          const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+                          const dateRange = closure.recurrenceWeekday !== null
+                            ? `Every ${weekdays[closure.recurrenceWeekday] ?? "week"}, starting ${closure.startDate}`
+                            : closure.endDate && closure.endDate !== closure.startDate
+                              ? `${closure.startDate} to ${closure.endDate}`
+                              : closure.startDate;
+                          const timeRange = closure.startTime && closure.endTime
+                            ? `, ${closure.startTime.slice(0, 5)}–${closure.endTime.slice(0, 5)}`
+                            : "";
+                          return (
+                            <li key={`${closure.name}-${closure.startDate}-${closure.type}-${closure.startTime ?? "all-day"}`}>
+                              <span>{closure.name}</span>
+                              <small>{closure.type.replaceAll("_", " ")} · {dateRange}{timeRange}</small>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <p>No practice closures are listed for the next 90 days.</p>
+                    )}
+                  </aside>
                 </div>
                 <div className="booking-time-column">
                   <div className="booking-selection-heading">
@@ -1514,7 +1584,7 @@ function BookingWizardContent() {
               <div><small>Selected Wellness Category</small><strong>{selectedProgramName}</strong></div>
               <div><small>Wellness Category</small><strong>{selectedWellnessCategoryName || "—"}</strong></div>
               <div><small>Wellness Subcategory (Optional)</small><strong>{selectedWellnessSubcategoryName || "—"}</strong></div>
-              <div><small>Wellness Program / Service (Optional)</small><strong>{wellnessPrograms.find(item=>item.id===details.wellnessProgramId)?.name || "—"}</strong></div>
+              <div><small>Wellness Program / Service (Optional)</small><strong>{availableWellnessPrograms.find(item=>item.id===details.wellnessProgramId)?.name || "—"}</strong></div>
               <div><small>{t.fullName}</small><strong>{details.name}</strong></div>
               <div><small>{t.phone}</small><strong>{details.countryCode} {details.phone}</strong></div>
               <div><small>{t.bookingEmail}</small><strong>{details.email || "—"}</strong></div>

@@ -13,6 +13,8 @@ spring:
   flyway:
     enabled: false
 app:
+  feedback:
+    transcription-worker-enabled: false
   security:
     jwt-secret-base64: dGVzdC1vbmx5LWtleS1tYXRlcmlhbC1mb3ItdGVzdHMtMzItYnl0ZXMh
   policies:

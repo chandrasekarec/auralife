@@ -23,8 +23,9 @@ public class PublicAvailabilityController {
     public List<AvailableDateResponse> availability(
         @RequestParam LocalDate from,
         @RequestParam LocalDate to,
-        @RequestParam(required = false) UUID healerId
+        @RequestParam(required = false) UUID healerId,
+        @RequestParam(defaultValue = "60") int durationMinutes
     ) {
-        return availabilityService.publicAvailability(healerId, from, to);
+        return availabilityService.publicAvailability(healerId, from, to, durationMinutes);
     }
 }

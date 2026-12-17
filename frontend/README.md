@@ -22,6 +22,12 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 Local development uses `http://localhost:8087/api/v1` by default. For deployment, configure `NEXT_PUBLIC_API_BASE_URL` as `https://auralife-eyo6.onrender.com/api/v1` in the frontend host and rebuild. Use the API base URL, not the backend's Swagger UI URL.
 
+## Customer portal
+
+Registered customers use `/login` and are redirected to the separate `/portal` workspace. Sign-in accepts the registered email or mobile number with the existing password; portal API access requires the `CUSTOMER` role and the backend derives customer ownership from the verified access-token subject. The portal includes profile correction requests, cases, bookings, sessions, progress, approved documents, payment history, multilingual text feedback, notifications, and support. Voice recording remains on `/feedback`.
+
+The portal does not expose private healer notes or unapproved session reports. Documents are downloaded through authenticated customer endpoints, and cancellation/reschedule actions submit requests without changing bookings. OTP delivery and online payment initiation are not configured.
+
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
 ## Themes

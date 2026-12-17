@@ -107,7 +107,7 @@ public class AuthService {
     @Transactional
     public AuthResponse login(LoginRequest request) {
         ensureBcryptCompatible(request.password());
-        String normalizedEmail = normalizeEmail(request.email());
+        String normalizedEmail = loginEmail(request.email());
         authenticationManager.authenticate(
             UsernamePasswordAuthenticationToken.unauthenticated(normalizedEmail, request.password())
         );
@@ -115,6 +115,23 @@ public class AuthService {
             .orElseThrow(() -> new IllegalStateException("Authenticated account could not be loaded."));
         account.setLastLoginAt(Instant.now());
         return createResponse(account, null);
+    }
+
+    private String loginEmail(String identifier) {
+        String normalized = normalizeEmail(identifier);
+        if (identifier.indexOf('@') >= 0) {
+            return normalized;
+        }
+        try {
+            String phoneE164 = PhoneNumberSupport.normalizeE164(identifier);
+            return customerRepository.findByPhoneE164(phoneE164)
+                .map(customer -> customer == null ? null : customer.getUser())
+                .filter(java.util.Objects::nonNull)
+                .map(user -> user == null ? null : user.getEmailNormalized())
+                .orElse(normalized);
+        } catch (ApiException invalidPhone) {
+            return normalized;
+        }
     }
 
     @Transactional
@@ -138,10 +155,11 @@ public class AuthService {
     }
 
     @Transactional
-    public void logout(String presentedToken) {
-        refreshTokenRepository.findByTokenHash(hashToken(presentedToken))
+    public java.util.UUID logout(String presentedToken) {
+        return refreshTokenRepository.findByTokenHash(hashToken(presentedToken))
             .filter(token -> token.getRevokedAt() == null)
-            .ifPresent(token -> token.revoke());
+            .map(token -> { java.util.UUID userId=token.getUser().getId(); token.revoke(); return userId; })
+            .orElse(null);
     }
 
     private AuthResponse createResponse(UserAccount account, RefreshToken replacedToken) {

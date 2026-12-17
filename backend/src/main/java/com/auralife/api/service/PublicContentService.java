@@ -176,11 +176,11 @@ public class PublicContentService {
 
     private String normalizeLocale(String locale) {
         String normalized = locale == null ? "en" : locale.trim().toLowerCase(Locale.ROOT);
-        if (!List.of("en", "ta", "ta-latn", "tanglish").contains(normalized)) {
+        if (!List.of("en", "ta", "ta-latn", "tanglish", "hi").contains(normalized)) {
             throw new ApiException(
                 HttpStatus.BAD_REQUEST,
                 "UNSUPPORTED_LOCALE",
-                "Supported locales are en, ta, ta-Latn, and tanglish."
+                "Supported locales are en, ta, ta-Latn, tanglish, and hi."
             );
         }
         return normalized;

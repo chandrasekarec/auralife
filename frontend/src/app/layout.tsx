@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
+import "./responsive.css";
 import { LanguageProvider } from "./language-provider";
 import { ThemeProvider } from "./theme-provider";
 import { THEME_BOOTSTRAP_SCRIPT } from "./themes";
@@ -9,6 +10,12 @@ import { metadataBase } from "./site-metadata";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"] });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   metadataBase,

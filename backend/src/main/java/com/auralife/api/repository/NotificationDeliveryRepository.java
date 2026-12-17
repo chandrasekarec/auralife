@@ -25,7 +25,7 @@ public interface NotificationDeliveryRepository extends JpaRepository<Notificati
     @EntityGraph(attributePaths = "appointment")
     @Query("""
         select delivery from NotificationDelivery delivery
-        where delivery.status = 'QUEUED'
+        where delivery.status in ('QUEUED', 'RETRY_PENDING')
           and delivery.nextAttemptAt <= :now
         order by delivery.nextAttemptAt asc
         """)

@@ -10,8 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class WellnessCategoryService {
- private final WellnessCategoryRepository categories; private final WellnessSubcategoryRepository subcategories; private final WellnessProgramRepository programs; private final AppointmentRepository appointments;
- public WellnessCategoryService(WellnessCategoryRepository categories,WellnessSubcategoryRepository subcategories,WellnessProgramRepository programs,AppointmentRepository appointments){this.categories=categories;this.subcategories=subcategories;this.programs=programs;this.appointments=appointments;}
+ private final WellnessCategoryRepository categories; private final WellnessSubcategoryRepository subcategories; private final WellnessProgramRepository programs;
+ public WellnessCategoryService(WellnessCategoryRepository categories,WellnessSubcategoryRepository subcategories,WellnessProgramRepository programs){this.categories=categories;this.subcategories=subcategories;this.programs=programs;}
  @Transactional(readOnly=true) public List<WellnessCategoryResponse> publicCategories(){return categories.findByActiveTrueOrderByDisplayOrderAscNameAsc().stream().map(WellnessCategoryResponse::from).toList();}
  @Transactional(readOnly=true) public List<WellnessSubcategoryResponse> publicSubcategories(UUID categoryId){category(categoryId,true);return subcategories.findByCategoryIdAndActiveTrueOrderByDisplayOrderAscNameAsc(categoryId).stream().map(WellnessSubcategoryResponse::from).toList();}
  @Transactional(readOnly=true) public WellnessSubcategoryResponse publicSubcategory(UUID id){return WellnessSubcategoryResponse.from(subcategory(id,true));}

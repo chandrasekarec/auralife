@@ -6,6 +6,7 @@ import java.util.UUID;
 public record HealerDailyScheduleResponse(
     UUID appointmentId,
     String bookingReference,
+    UUID customerId,
     String customerName,
     String customerPhone,
     String sessionType,
@@ -14,5 +15,13 @@ public record HealerDailyScheduleResponse(
     String clientPhotoUrl,
     OffsetDateTime scheduledStartAt,
     OffsetDateTime scheduledEndAt,
-    String status
+    String status,
+    String sessionStatus,
+    UUID caseEpisodeId,
+    String caseName,
+    String caseReference,
+    String bookingType,
+    Integer durationMinutes,
+    Integer actualDurationMinutes,
+    String specialInstructions
 ) {}

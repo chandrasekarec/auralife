@@ -1,9 +1,10 @@
-export type Language = "en" | "ta" | "tx";
+export type Language = "en" | "ta" | "tx" | "hi";
 
 export const languageNames: Record<Language, string> = {
   en: "EN",
   ta: "தமிழ்",
   tx: "Tanglish",
+  hi: "हिन्दी",
 };
 
 export const translations = {
@@ -913,4 +914,7 @@ export const translations = {
     activeStatus: "Active",
     samplePackage: "Sample session (demo)",
   },
+  hi: {},
 } satisfies Record<Language, Record<string, string | string[] | string[][] | Record<string, string>>>;
+
+Object.assign(translations.hi, translations.en);

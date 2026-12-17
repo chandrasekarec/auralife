@@ -26,6 +26,7 @@ Optional local AI-powered voice form setup is documented in [`docs/LOCAL_VOICE_A
 
 - `local` is the default profile; the `prod` profile disables Swagger and OpenAPI by default. Set `SPRING_PROFILES_ACTIVE=prod` in production and explicitly set `OPENAPI_ENABLED=true` only when public API documentation is required.
 - Supply database, JWT, bootstrap, consent-version, and CORS values through the hosting provider's secret/environment-variable facility. `.env.example` contains names and safe defaults only.
+- Set `SESSION_ENTRY_ENCRYPTION_KEY_BASE64` to a protected Base64-encoded AES key (16, 24, or 32 random bytes) before healers use Session Entry. Keep this key stable and backed up; losing or replacing it without re-encrypting existing entries makes clinical documentation unreadable.
 - Terminate HTTPS at the hosting platform or trusted reverse proxy. Forwarded headers are enabled; only trust proxy infrastructure under your control.
 - Configure gateway/WAF rate limits, request-size limits, monitoring, backups, and alerting before public launch.
 - Supabase Storage variables are present for future use, but this backend does not currently upload or serve media.
@@ -55,6 +56,7 @@ Leave Docker Command unset so the image entrypoint is used. Render supplies `POR
 | `SUPABASE_DB_PASSWORD` | Supabase database password (secret) |
 | `SUPABASE_DB_SSLMODE` | `require` |
 | `JWT_SECRET_BASE64` | A randomly generated Base64 key containing at least 32 random bytes (secret) |
+| `SESSION_ENTRY_ENCRYPTION_KEY_BASE64` | A protected Base64-encoded AES key containing 16, 24, or 32 random bytes (secret) |
 | `CORS_ALLOWED_ORIGINS` | `https://auralife-wzog.netlify.app` |
 | `OPENAPI_ENABLED` | `false` (recommended in production); set to `true` only when public API docs are explicitly required |
 | `PRIVACY_POLICY_VERSION` | `001` |
@@ -74,6 +76,18 @@ Flyway runs automatically at startup. In particular, `V13__appointment_booking_r
 
 Swagger UI is available at `/swagger-ui/index.html` (or `/swagger-ui.html`), and the OpenAPI document is at `/v3/api-docs`. They are enabled by default in the local profile and disabled by default in the production profile; set `OPENAPI_ENABLED=true` only when public documentation is explicitly required. The documentation routes are public when enabled; API endpoints retain their configured authorization.
 
+## Checkpoint and maintenance automation
+
+The additive `V49__checkpoint_and_maintenance_automation.sql` migration creates configurable checkpoint rules, idempotent healing checkpoints, automation job history, maintenance eligibility/recommendations, package entitlement tracking, and notification entity references. Admin, Lead Practitioner, Healer and Customer APIs are exposed below `/api/v1/{admin|lead|healer|customer}/automation`. Scheduled generation and reminders run in `Asia/Kolkata`; production SMS delivery requires Twilio-compatible `TWILIO_*` variables.
+
+The additive `V69__maintenance_package_management.sql` migration extends that workflow with Admin-managed 4/3/2/custom package rules, original-case eligibility and audited overrides, package invoices in the existing billing ledger, payment-confirmed activation, renewal and validity history, and role-scoped customer/healer views. Maintenance appointments use the existing appointment, calendar, and therapy-session records. A database trigger consumes entitlement only when a linked therapy session becomes `COMPLETED`; reopening the session reverses the consumption with an audit event. Free-trial and regular healing-plan sessions are excluded.
+
+## Reports and data export centre
+
+The additive `V52__report_centre_history_and_schedules.sql` migration adds report history, secure generated-file storage, scheduled-report configuration, and delivery history. `/api/v1/{admin|lead|healer|customer}/reports` exposes role-scoped catalogue, preview, generation, history, and download routes. Admin-only routes also provide custom report fields/preview/generation and scheduled report controls.
+
+Reports read existing customer, case, appointment, session, healer, package, communication, payment, refund, expense, feedback, and documentation records. Financial report categories are restricted to `ADMIN`; Lead Practitioner, Healer, and Customer queries are backend-scoped to their authorized operational or ownership boundary. Generated files use CSV, Excel, or branded PDF output with Asia/Kolkata timestamps and embedded Noto Sans Tamil support. Background generation stores files in `report_history`; scheduled reports use `app.reports.sender` for email delivery and expire stored files after a 30-day retention period.
+
 ### Public and customer routes
 
 | Route | Purpose |
@@ -85,8 +99,19 @@ Swagger UI is available at `/swagger-ui/index.html` (or `/swagger-ui.html`), and
 | `POST /appointments` | Submit an idempotent guest booking request; response remains pending until approved |
 | `POST /appointments/status` | Check a guest request using its booking reference and phone number |
 | `GET /appointments/mine` | Read the authenticated customer's requests |
+| `GET /customer/portal` | Customer-only overview scoped to the authenticated user; includes cases, bookings, sessions, authorized documents, invoices, payments, notifications, feedback, and requests |
+| `POST /customer/portal/support`, `POST /customer/portal/profile-change-requests`, `POST /customer/portal/feedback` | Create customer-owned support, profile correction, and consented multilingual feedback records |
+| `GET /customer/documents`, `GET /customer/documents/{id}` | List and download only documents explicitly shared with the authenticated customer |
+| `GET /customer/voice-feedback`, `POST /customer/voice-feedback` | Read or submit the customer's own consented voice feedback; uploads require a completed owned session |
+| `GET /healer/voice-feedback`, `/lead/voice-feedback` and matching `/sessions`, `POST`, `/{id}/audio` routes | Practitioner recording and history scoped to currently assigned sessions and the lead's active healer team |
+| `PATCH /{customer,healer,lead}/voice-feedback/{id}/transcription`, `POST /{customer,healer,lead}/voice-feedback/{id}/retry`, `DELETE /{customer,healer,lead}/voice-feedback/{id}` | Edit only the separate corrected transcript, retry failed configured transcription, and remove permitted feedback from active history |
+| `GET /admin/voice-feedback`, `GET /admin/voice-feedback/{id}/audio`, `DELETE /admin/voice-feedback/{id}` | Admin history, protected audio download, and managed removal |
 | `GET /public/conditions`, `/public/chakras`, `/public/faqs`, `/public/testimonials`, `/public/healer`, `/public/content` | Published website content |
 | `POST /contact`, `POST /testimonials` | Persist public contact messages and consented testimonial submissions |
+
+Customer portal and document APIs require the `CUSTOMER` role. Customer IDs are resolved from the verified JWT subject; customer-supplied record IDs are ownership-checked before reads or writes. Existing email/password sign-in accepts either registered email or mobile number. OTP delivery and password recovery are not configured. Customer cancellation/reschedule actions are requests only, and online payment initiation is unavailable until a gateway is configured.
+
+Voice feedback audio is stored in PostgreSQL and served only through authenticated, ownership-checked API routes; URLs are not public or signed bearer links. The default `VOICE_FEEDBACK_AUDIO_RETENTION_DAYS=0` retains the source recording indefinitely. A positive value enables scheduled removal of audio bytes after that many days while retaining metadata and append-only audit history. Transcription is disabled unless `VOICE_WHISPER_ENABLED=true` and a local whisper.cpp provider has been configured; unconfigured submissions retain audio and expose an explicit unavailable status. The queue sends the selected original language to the provider, does not translate, retries transient failures at most three times per run, and retains the source audio. Validate the actual provider with representative recordings before enabling it in production.
 
 ### Admin routes
 
@@ -98,6 +123,7 @@ Admin routes require a valid bearer access token and an administrator role.
 | `GET /admin/appointments?page=0&size=20`, `PATCH /admin/appointments/{id}/status` | Review requests; approve only with an active healer and a valid schedule |
 | `GET /admin/customers?page=0&size=20` | Paginated customer directory |
 | `GET /admin/sessions?page=0&size=20`, `PATCH /admin/sessions/{id}/status` | View and update therapy-session workflow |
+| `GET /admin/sessions/{id}/entry`, `PUT /admin/sessions/{id}/entry`, `POST /admin/sessions/{id}/reopen` | Review, correct, or reopen a completed session; corrections/reopens require a reason and are audited |
 | `GET /admin/healers` | List active healers for scheduling |
 | `GET/POST /admin/programs`, `PUT /admin/programs/{id}` | Manage program availability and translations |
 | `GET/POST/PUT/DELETE /admin/conditions[/{id}]`, `/admin/chakras[/{id}]`, `/admin/faqs[/{id}]` | Manage public content |
@@ -105,8 +131,22 @@ Admin routes require a valid bearer access token and an administrator role.
 | `GET /admin/contact-messages?page=0&size=20`, `PATCH /admin/contact-messages/{id}/status` | Review and close inbound messages |
 | `GET /admin/users`, `PATCH /admin/users/{id}/status` | Review accounts and activate/suspend eligible accounts |
 | `PUT /admin/site-content` | Save localized JSON website content |
+| `GET /admin/customer-portal/support`, `PATCH /admin/customer-portal/support/{id}` | Review customer support requests and update their status |
+| `GET /admin/customer-portal/profile-change-requests`, `PATCH /admin/customer-portal/profile-change-requests/{id}` | Review customer profile corrections; approval applies only the whitelisted requested fields |
+| `GET /admin/audit-logs`, `/summary`, `/export?format=CSV|EXCEL|PDF` | Admin-only, paginated centralized audit dashboard with filters, sorting, append-only event history, and recorded exports |
 
 The admin API currently provides customer listing, not customer editing/deactivation. Healer profile and availability CRUD, administrator role assignment, email verification/password recovery, outbound notifications, payments, and media management are not implemented. Do not treat those capabilities as available until their APIs and operational integrations are added.
+
+### Healer session entry
+
+| Route | Purpose |
+|---|---|
+| `GET /healer/schedule`, `GET /healer/schedule/range` | View sessions linked to cases currently assigned to the authenticated healer |
+| `PUT /healer/sessions/{appointmentId}/case` | Link an unlinked booking to an existing active case for the same customer, only when that case is assigned to the healer |
+| `POST /healer/sessions/{appointmentId}/start`, `GET/PUT /healer/sessions/{appointmentId}/entry` | Start an existing booking, read encrypted notes, and save a draft or complete the session |
+| `GET /healer/sessions/history` | Review assigned session history; filters include customer, case, status, and date range |
+
+Session numbers are allocated per case and constrained to the existing 18-session maximum. Package progress counts only `therapy_sessions.status = 'COMPLETED'`. Session documentation is encrypted with AES-GCM; healers can only access entries for currently assigned cases, and completed entries are immutable to healers. Admin corrections and reopen actions require a reason and append audit records. All session date boundaries and displayed times use Asia/Kolkata.
 
 Booking submission and approval are separate operations. A submission receives a unique `AL-…` reference and `PENDING` status. Approval requires an active healer, a supported program session type/duration, valid availability, a future time, and no conflicting appointment. The browser presents pending status until an administrator explicitly approves and schedules the request. Public booking requires an `Idempotency-Key` UUID header and configured consent-version identifiers.
 

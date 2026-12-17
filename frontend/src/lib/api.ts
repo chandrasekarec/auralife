@@ -1,3 +1,5 @@
+import { clearDraftCacheForUser } from "./draft-cache";
+
 const DEFAULT_API_BASE_URL = process.env.NODE_ENV === "production"
   ? "https://auralife-eyo6.onrender.com/api/v1"
   : "/api/v1";
@@ -74,6 +76,13 @@ export type AdminDashboard = {
   confirmedAppointments: number;
   completedSessions: number;
   openContactMessages: number;
+  totalCases: number;
+  activeCases: number;
+  completedCases: number;
+  totalBookings: number;
+  upcomingSessions: number;
+  revenueCollected: number;
+  pendingPayments: number;
 };
 
 export type AdminAnalytics = {
@@ -118,11 +127,30 @@ export type AdminAppointment = {
   scheduledEndAt: string | null;
   timezone: "Asia/Kolkata";
   healerId: string | null;
-  bookingType: "FREE_SAMPLE" | "PAID" | "THURSDAY_CAMP";
+  bookingType: "FREE_SAMPLE" | "PAID" | "THURSDAY_CAMP" | "FREE_TRIAL";
   campDate: string | null;
+  customerId?: string;
+  caseEpisodeId?: string | null;
+  caseRef?: string | null;
+  caseName?: string | null;
+  durationMinutes?: number | null;
+  preferredLanguage?: string | null;
+  specialInstructions?: string | null;
+  supportingDocumentNames?: string[];
 };
 
-export type AdminHealer = { id: string; displayName: string; timezone: "Asia/Kolkata" };
+export type AdminHealer = {
+  id: string;
+  displayName: string;
+  timezone: "Asia/Kolkata";
+  profilePhotoUrl: string | null;
+  professionalDesignation: string | null;
+  approvedQualifications: string[];
+  qualificationsVerified: boolean;
+  languagesSupported: string[];
+  sessionFormat: string;
+  active: boolean;
+};
 export type AdminBookingSettings = {
   healerId: string;
   monthlyBookingFrequency: number;
@@ -182,12 +210,142 @@ export type AdminDailyAvailability = {
   timeSlots: string[];
   active: boolean;
 };
+export type AdminCalendarEvent = {
+  id: string;
+  bookingReference: string;
+  bookingStatus: string;
+  sessionStatus: string | null;
+  bookingType: "FREE_SAMPLE" | "PAID" | "THURSDAY_CAMP";
+  sessionType: "ONLINE" | "DISTANCE" | "IN_PERSON";
+  customerName: string;
+  customerId: string;
+  caseId: string | null;
+  caseReference: string | null;
+  caseName: string | null;
+  programName: string;
+  requestedStartAt: string;
+  scheduledStartAt: string | null;
+  scheduledEndAt: string | null;
+  durationMinutes: number | null;
+  healerId: string | null;
+  healerName: string | null;
+  paymentStatus: string | null;
+  packageStatus: string | null;
+};
+export type AdminCalendarBlock = {
+  id: string;
+  healerId: string;
+  healerName: string;
+  startsAt: string;
+  endsAt: string;
+  reason: string | null;
+};
+export type AdminCalendarResponse = {
+  events: AdminCalendarEvent[];
+  stats: {
+    todaySessions: number;
+    upcomingSessions: number;
+    pendingConfirmations: number;
+    freeTrialSessions: number;
+    completedSessions: number;
+    cancelledOrNoShowSessions: number;
+  };
+  healerWorkload: Array<{ healerId: string; healerName: string; sessions: number }>;
+  blocks: AdminCalendarBlock[];
+  weeklyAvailability: Array<{
+    healerId: string;
+    healerName: string;
+    weekday: number;
+    startTime: string;
+    endTime: string;
+    effectiveFrom: string | null;
+    effectiveTo: string | null;
+  }>;
+  holidays: Array<{
+    date: string;
+    reason: string | null;
+    id: string;
+    name: string;
+    type: string;
+    scope: "PRACTICE" | "SELECTED_HEALERS";
+    endDate: string | null;
+    startTime: string | null;
+    endTime: string | null;
+    healerId: string | null;
+    healerName: string | null;
+  }>;
+};
 export type AdminCustomer = { id: string; fullName: string; phoneE164: string; email: string | null; createdAt: string; appointmentCount: number };
 export type CustomerCase = {
-  id: string; caseRef: string; status: string; primaryAilment: string | null;
+  id: string; caseRef: string; title?: string | null; status: string; primaryAilment: string | null;
   complexityTag: string; startDate: string; completionDate: string | null;
   healerName: string | null; createdAt: string; updatedAt: string;
+  sessionEntitlement?: number | null; completedSessions?: number | null;
+  remainingSessions?: number | null; maintenancePackageType?: string | null;
+  maintenanceEntitlement?: number | null; maintenanceUsed?: number | null;
+  maintenanceRemaining?: number | null;
 };
+export type CustomerDocument = {
+  id: string;
+  caseEpisodeId: string | null;
+  caseRef: string | null;
+  therapySessionId: string | null;
+  title: string;
+  category: string;
+  description: string | null;
+  documentDate: string | null;
+  caseName: string | null;
+  fileName: string;
+  contentType: string;
+  fileSize: number;
+  sharedWithCustomer: boolean;
+  versionGroupId: string;
+  versionNumber: number;
+  uploadedBy: string | null;
+  uploadedByEmail: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+export type CustomerHealerAssignment = {
+  id: string;
+  customerId: string;
+  caseEpisodeId: string;
+  caseRef: string;
+  healerId: string;
+  healerName: string;
+  profilePhotoUrl: string | null;
+  professionalDesignation: string | null;
+  approvedQualifications: string[];
+  qualificationsVerified: boolean;
+  languagesSupported: string[];
+  sessionFormat: string;
+  healerActive: boolean;
+  contactEmail: string | null;
+  assignedAt: string;
+  unassignedAt: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  status: "PENDING" | "ACTIVE" | "ON_HOLD" | "REASSIGNMENT_REQUESTED"
+    | "COMPLETED" | "REASSIGNED" | "CANCELLED" | "REMOVED";
+  assignmentType: "PRIMARY" | "SUPPORTING";
+  assignmentNotes: string | null;
+  reason: string | null;
+  assignedBy: string | null;
+  assignedByName: string | null;
+  reassignedFromAssignmentId: string | null;
+  previousHealerName: string | null;
+  statusHistory: Array<{
+    fromStatus: string | null;
+    toStatus: string;
+    changedBy: string | null;
+    changedByName: string | null;
+    changedAt: string;
+    reason: string;
+  }>;
+  assignedSessionFormat: string;
+  availabilitySummary: string | null;
+};
+
 export type CustomerProfileDetail = {
   profile: {
     id: string; fullName: string; phoneE164: string; email: string | null;
@@ -209,12 +367,50 @@ export type CustomerProfileDetail = {
   cases: CustomerCase[];
   bookings: Array<Record<string, unknown>>;
   sessions: Array<Record<string, unknown>>;
-  healers: Array<Record<string, unknown>>;
+  healers: CustomerHealerAssignment[];
   payments: Array<Record<string, unknown>>;
   notes: Array<Record<string, unknown>>;
-  documents: Array<Record<string, unknown>>;
+  documents: CustomerDocument[];
   consents: Array<Record<string, unknown>>;
   profileAudit: Array<Record<string, unknown>>;
+};
+export type CustomerPortalOverview = {
+  profile: {
+    customer_id: string;
+    full_name: string;
+    phone_e164: string;
+    email: string | null;
+    date_of_birth: string | null;
+    preferred_language: string | null;
+    address_line: string | null;
+    area: string | null;
+    city: string | null;
+    state: string | null;
+    postal_code: string | null;
+    country: string | null;
+  };
+  dashboard: {
+    active_cases: number;
+    completed_sessions: number;
+    latest_session_at: string | null;
+    outstanding_balance: number;
+    pending_feedback: number;
+  };
+  cases: Array<Record<string, unknown>>;
+  bookings: Array<Record<string, unknown>>;
+  rescheduleRequests: Array<Record<string, unknown>>;
+  sessions: Array<Record<string, unknown>>;
+  healers: Array<Record<string, unknown>>;
+  documents: Array<Record<string, unknown>>;
+  invoices: Array<Record<string, unknown>>;
+  payments: Array<Record<string, unknown>>;
+  refunds: Array<Record<string, unknown>>;
+  billingSummary: Record<string, unknown>;
+  caseBilling: Array<Record<string, unknown>>;
+  notifications: Array<Record<string, unknown>>;
+  feedback: Array<Record<string, unknown>>;
+  supportRequests: Array<Record<string, unknown>>;
+  profileChangeRequests: Array<Record<string, unknown>>;
 };
 export type AdminSession = { id: string; appointmentId: string; status: string; actualStartAt: string | null; actualEndAt: string | null; durationMinutes: number | null; customerName: string; programSlug: string };
 export type AdminContactMessage = { id: string; senderName: string; senderEmail: string | null; message: string; status: string; createdAt: string };
@@ -235,11 +431,53 @@ export type AdminCondition = { id: string; slug: string; category: string; name:
 export type AdminChakra = { id: string; slug: string; color: string; sortOrder: number; name: string; location: string | null; description: string; active: boolean };
 export type AdminTestimonial = { id: string; locale: string; displayName: string | null; content: string; rating: number | null; approved: boolean; published: boolean; submittedAt: string };
 export type AdminUser = { id: string; email: string; status: string; createdAt: string; roles: string[] };
+export type TranslationResource = {
+  translationKey: string;
+  englishSource: string;
+  translations: Record<string, string>;
+  moduleName: string;
+  translationStatus: string;
+  verificationStatus: string;
+  reviewerId: string | null;
+  reviewerName: string | null;
+  correctionComment: string | null;
+  lastUpdatedAt: string;
+};
+export type TranslationDashboard = {
+  totalKeys: number;
+  verifiedTranslations: number;
+  pendingTranslations: number;
+  rejectedTranslations: number;
+  missingTranslations: number;
+  languageCoverage: Record<string, number>;
+  qualityIssues: string[];
+  modules: Array<{
+    moduleName: string;
+    totalKeys: number;
+    verifiedKeys: number;
+    pendingKeys: number;
+    rejectedKeys: number;
+    coverage: number;
+  }>;
+};
+export type TranslationGlossaryTerm = {
+  termKey: string;
+  englishTerm: string;
+  tamilTerm: string | null;
+  hindiTerm: string | null;
+  tanglishTerm: string | null;
+};
+export type TranslationLanguage = {
+  locale: string;
+  displayName: string;
+  enabled: boolean;
+  isDefault: boolean;
+};
 export type AdminNotification = {
   id: string;
   appointmentId: string | null;
   bookingReference: string | null;
-  channel: "EMAIL" | "WHATSAPP";
+  channel: "EMAIL" | "WHATSAPP" | "SMS" | "IN_APP";
   eventType: string;
   recipient: string;
   subject: string | null;
@@ -329,6 +567,16 @@ export type AvailableDate = {
   capacity: number;
   remainingCapacity: number;
   slots: AvailableSlot[];
+};
+export type PublicHoliday = {
+  name: string;
+  type: string;
+  startDate: string;
+  endDate: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  recurrenceWeekday: number | null;
+  description: string | null;
 };
 
 export type WellnessCategory = {
@@ -551,6 +799,18 @@ async function getJson<T>(url: string): Promise<T> {
   return request;
 }
 
+export async function getPublicTranslations(locale: string): Promise<Record<string, string>> {
+  return getJson<Record<string, string>>(
+    `${API_BASE_URL}/public/translations?locale=${encodeURIComponent(locale)}`
+  );
+}
+
+export async function verifySignature(reference: string): Promise<Record<string, unknown>> {
+  return getJson<Record<string, unknown>>(
+    `/signatures/verify/${encodeURIComponent(reference)}`
+  );
+}
+
 export async function getPrograms(locale: string): Promise<ApiProgram[]> {
   return getJson<ApiProgram[]>(`${API_BASE_URL}/programs?locale=${encodeURIComponent(locale)}`);
 }
@@ -637,9 +897,20 @@ export async function submitCustomerBooking(
   });
 }
 
-export async function getBookingAvailability(from: string, to: string): Promise<AvailableDate[]> {
-  const query = new URLSearchParams({ from, to });
+export async function getBookingAvailability(
+  from: string,
+  to: string,
+  healerId?: string,
+  durationMinutes = 60,
+): Promise<AvailableDate[]> {
+  const query = new URLSearchParams({ from, to, durationMinutes: String(durationMinutes) });
+  if (healerId) query.set("healerId", healerId);
   return getJson<AvailableDate[]>(`${API_BASE_URL}/appointments/availability?${query}`);
+}
+
+export async function getPublicHolidays(from: string, to: string): Promise<PublicHoliday[]> {
+  const query = new URLSearchParams({ from, to });
+  return getJson<PublicHoliday[]>(`${API_BASE_URL}/public/holidays?${query}`);
 }
 
 export async function getWellnessCategories(): Promise<WellnessCategory[]> {
@@ -660,7 +931,7 @@ export async function getHealingCampSettings(): Promise<HealingCampSettings> {
 
 export async function extractVoiceBooking(
   transcript: string,
-  locale: "en" | "ta" | "tanglish",
+  locale: "en" | "ta" | "tanglish" | "hi",
   currentFields: Record<string, string>,
   followUpField: VoiceFollowUpField | null,
 ): Promise<VoiceBookingExtraction> {
@@ -757,24 +1028,167 @@ export function getAuthenticatedRoles(): string[] {
   }
 }
 
+export function getAuthenticatedUserId(): string | null {
+  if (!accessToken) return null;
+  try {
+    const parts = accessToken.split(".");
+    if (parts.length !== 3) return null;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof payload.sub === "string" ? payload.sub : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function adminRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!isAccessTokenUsable(accessToken)) {
     const initialized = await initializeAuthSession();
     if (!initialized) throw new ApiError(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
   }
-  const send = () => fetchWithReliability(`${API_BASE_URL}${path}`, {
+  const send = () => {
+    const headers = new Headers(init.headers);
+    if (!(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
+    if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+    return fetchWithReliability(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...init.headers,
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    },
+    headers,
     cache: "no-store",
     credentials: "include",
-  });
+    });
+  };
   let response = await send();
   if (response.status === 401 && await refreshAccessToken()) response = await send();
   return decodeResponse<T>(response);
+}
+
+export async function getTranslationResources(filters: {
+  module?: string;
+  status?: string;
+  locale?: string;
+  search?: string;
+} = {}): Promise<TranslationResource[]> {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value) params.set(key, value);
+  });
+  const suffix = params.size ? `?${params.toString()}` : "";
+  return adminRequest<TranslationResource[]>(`/admin/translations${suffix}`);
+}
+
+export async function getTranslationDashboard(): Promise<TranslationDashboard> {
+  return adminRequest<TranslationDashboard>("/admin/translations/dashboard");
+}
+
+export async function getTranslationGlossary(): Promise<TranslationGlossaryTerm[]> {
+  return adminRequest<TranslationGlossaryTerm[]>("/admin/translations/glossary");
+}
+
+export async function getTranslationLanguages(): Promise<TranslationLanguage[]> {
+  return adminRequest<TranslationLanguage[]>("/admin/translations/languages");
+}
+
+export async function saveTranslationLanguage(
+  language: TranslationLanguage
+): Promise<TranslationLanguage> {
+  return adminRequest<TranslationLanguage>("/admin/translations/languages", {
+    method: "PUT",
+    body: JSON.stringify(language),
+  });
+}
+
+export async function saveTranslationResource(resource: TranslationResource): Promise<TranslationResource> {
+  return adminRequest<TranslationResource>("/admin/translations", {
+    method: "PUT",
+    body: JSON.stringify({
+      translationKey: resource.translationKey,
+      englishSource: resource.englishSource,
+      translations: resource.translations,
+      moduleName: resource.moduleName,
+      translationStatus: resource.translationStatus,
+      verificationStatus: resource.verificationStatus,
+      reviewerId: resource.reviewerId,
+      reviewerName: resource.reviewerName,
+    }),
+  });
+}
+
+export async function approveTranslation(
+  key: string,
+  comment?: string
+): Promise<TranslationResource> {
+  return adminRequest<TranslationResource>(`/admin/translations/${encodeURIComponent(key)}/approve`, {
+    method: "POST",
+    body: JSON.stringify({ comment }),
+  });
+}
+
+export async function rejectTranslation(
+  key: string,
+  comment?: string
+): Promise<TranslationResource> {
+  return adminRequest<TranslationResource>(`/admin/translations/${encodeURIComponent(key)}/reject`, {
+    method: "POST",
+    body: JSON.stringify({ comment }),
+  });
+}
+
+export async function getCustomerPortalOverview(): Promise<CustomerPortalOverview> {
+  return adminRequest<CustomerPortalOverview>("/customer/portal");
+}
+
+export async function createCustomerSupportRequest(request: {
+  category: "GENERAL" | "BOOKING" | "PAYMENT" | "PROFILE" | "DOCUMENT";
+  subject: string;
+  message: string;
+  appointmentId?: string;
+}): Promise<Record<string, unknown>> {
+  return adminRequest<Record<string, unknown>>("/customer/portal/support", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+export async function createCustomerRescheduleRequest(request: {
+  appointmentId: string;
+  reason: string;
+  remarks?: string;
+}): Promise<Record<string, unknown>> {
+  return adminRequest<Record<string, unknown>>(
+    `/customer/appointments/${encodeURIComponent(request.appointmentId)}/reschedule-requests`,
+    {
+      method: "POST",
+      body: JSON.stringify({ reason: request.reason, remarks: request.remarks }),
+    },
+  );
+}
+
+export async function createCustomerProfileChangeRequest(request: {
+  changes: Record<string, string>;
+  reason?: string;
+}): Promise<Record<string, unknown>> {
+  return adminRequest<Record<string, unknown>>("/customer/portal/profile-change-requests", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+export async function submitCustomerPortalFeedback(request: {
+  caseEpisodeId?: string;
+  therapySessionId?: string;
+  language: "EN" | "TA" | "HI";
+  message: string;
+  consentAccepted: boolean;
+}): Promise<Record<string, unknown>> {
+  return adminRequest<Record<string, unknown>>("/customer/portal/feedback", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+export async function markCustomerNotificationRead(notificationId: string): Promise<void> {
+  await adminRequest<void>(`/customer/portal/notifications/${encodeURIComponent(notificationId)}/read`, {
+    method: "POST",
+  });
 }
 
 export async function adminDownload(path: string, fileName: string): Promise<void> {
@@ -798,12 +1212,88 @@ export async function adminDownload(path: string, fileName: string): Promise<voi
   URL.revokeObjectURL(url);
 }
 
+export async function adminDocumentPreview(path: string): Promise<string> {
+  if (!isAccessTokenUsable(accessToken)) {
+    const initialized = await initializeAuthSession();
+    if (!initialized) throw new ApiError(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
+  }
+  const send = () => fetchWithReliability(`${API_BASE_URL}${path}`, {
+    method: "GET",
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+    cache: "no-store",
+    credentials: "include",
+  });
+  let response = await send();
+  if (response.status === 401 && await refreshAccessToken()) response = await send();
+  if (!response.ok) throw new ApiError(response.status, "DOCUMENT_PREVIEW_FAILED", "Could not preview the document.");
+  return URL.createObjectURL(await response.blob());
+}
+
 export async function healerRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   return adminRequest<T>(path, init);
 }
 
+export type VoiceFeedbackScope = "customer" | "healer" | "lead";
+
+export async function uploadVoiceFeedback(
+  form: FormData,
+  idempotencyKey: string,
+  scope: VoiceFeedbackScope = "customer",
+  onProgress?: (percent: number) => void,
+): Promise<{ id: string; transcriptionStatus: string; feedbackStatus: string }> {
+  if (!isAccessTokenUsable(accessToken)) {
+    const initialized = await initializeAuthSession();
+    if (!initialized) throw new ApiError(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
+  }
+  const send = () => new Promise<Response>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", `${API_BASE_URL}/${scope}/voice-feedback`);
+    request.withCredentials = true;
+    request.timeout = 120_000;
+    request.setRequestHeader("Idempotency-Key", idempotencyKey);
+    if (accessToken) request.setRequestHeader("Authorization", `Bearer ${accessToken}`);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
+    };
+    request.onerror = () => reject(new ApiError(0, "VOICE_FEEDBACK_UPLOAD_FAILED", "The upload could not reach AuraLife. Your recording is still available; check your connection and retry."));
+    request.ontimeout = () => reject(new ApiError(408, "VOICE_FEEDBACK_UPLOAD_TIMEOUT", "The upload timed out. Your recording is still available; retry when connected."));
+    request.onload = () => resolve(new Response(request.responseText, {
+      status: request.status,
+      statusText: request.statusText,
+      headers: { "Content-Type": request.getResponseHeader("Content-Type") ?? "application/json" },
+    }));
+    onProgress?.(0);
+    request.send(form);
+  });
+  let response = await send();
+  if (response.status === 401 && await refreshAccessToken()) response = await send();
+  if (response.ok) onProgress?.(100);
+  return decodeResponse<{ id: string; transcriptionStatus: string; feedbackStatus: string }>(response);
+}
+
+export async function downloadVoiceFeedback(path: string): Promise<Blob> {
+  if (!isAccessTokenUsable(accessToken)) {
+    const initialized = await initializeAuthSession();
+    if (!initialized) throw new ApiError(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
+  }
+  const send = () => fetchWithReliability(`${API_BASE_URL}${path}`, {
+    method: "GET", headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+    cache: "no-store", credentials: "include",
+  });
+  let response = await send();
+  if (response.status === 401 && await refreshAccessToken()) response = await send();
+  if (!response.ok) throw new ApiError(response.status, "VOICE_FEEDBACK_DOWNLOAD_FAILED", "The recording could not be loaded.");
+  return response.blob();
+}
+
 export async function logout(): Promise<void> {
+  const userId = getAuthenticatedUserId();
   clearAuthSession();
+  try {
+    clearDraftCacheForUser(userId);
+  } catch {
+    console.error("Could not clear this user's encrypted draft cache during sign out.");
+  }
   const response = await fetchWithReliability(`${API_BASE_URL}/auth/logout`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

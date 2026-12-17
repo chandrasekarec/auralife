@@ -14,7 +14,7 @@ class NotificationDeliveryTests {
             "Confirmed", "text", "<p>text</p>", "email:CONFIRMATION:test");
 
         delivery.markFailure("Temporary provider failure");
-        assertEquals("QUEUED", delivery.getStatus());
+        assertEquals("RETRY_PENDING", delivery.getStatus());
         assertEquals(1, delivery.getAttempts());
 
         for (int index = 0; index < 4; index++) {
@@ -38,6 +38,33 @@ class NotificationDeliveryTests {
         assertEquals("SENT", delivery.getStatus());
         assertEquals("wamid.test", delivery.getProviderMessageId());
         assertNull(delivery.getLastError());
+    }
+
+    @Test
+    void processingAttemptIsCountedOnceAcrossFailure() {
+        NotificationDelivery delivery = new NotificationDelivery(
+            null, "SMS", "REMINDER", "+919944352592",
+            null, "Reminder", null, "sms:REMINDER:test");
+
+        delivery.markProcessing();
+        delivery.markFailure("Temporary provider failure");
+
+        assertEquals("RETRY_PENDING", delivery.getStatus());
+        assertEquals(1, delivery.getAttempts());
+    }
+
+    @Test
+    void deliveryReceiptDistinguishesSentDeliveredAndRead() {
+        NotificationDelivery delivery = new NotificationDelivery(
+            null, "WHATSAPP", "REMINDER", "+919944352592",
+            null, "Reminder", null, "whatsapp:REMINDER:receipt");
+
+        delivery.markSent("wamid.sent");
+        assertEquals("SENT", delivery.getStatus());
+        delivery.markDelivered("wamid.sent");
+        assertEquals("DELIVERED", delivery.getStatus());
+        delivery.markRead("wamid.sent");
+        assertEquals("READ", delivery.getStatus());
     }
 
     @Test
