@@ -105,12 +105,12 @@ public class SessionReportService {
                        JOIN auralife.healers team_healer ON team_healer.id=cah.healer_id AND team_healer.active=true
                        WHERE cah.case_episode_id=a.case_episode_id AND cah.healer_id=a.healer_id
                          AND cah.unassigned_at IS NULL
-                         AND cah.status IN ('ACTIVE','ON_HOLD','REASSIGNMENT_REQUESTED')))
+                         AND cah.status IN ('ACTIVE','ON_HOLD','REASSIGNMENT_REQUESTED'))))
             ORDER BY a.scheduled_start_at DESC NULLS LAST, ts.created_at DESC
             """, search, search, search, search, search, status, status, format, format,
                 fromStart, fromStart, toEnd, toEnd, customerId, customerId, episodeId, episodeId,
                 healerId, healerId, sessionNumber, sessionNumber, normalizedRole,
-                normalizedRole, actorId, normalizedRole, actorId);
+                normalizedRole, actorId, normalizedRole);
     }
 
     public Map<String, Object> detail(UUID sessionId) {
@@ -160,8 +160,8 @@ public class SessionReportService {
                        JOIN auralife.healers team_healer ON team_healer.id=cah.healer_id AND team_healer.active=true
                        WHERE cah.case_episode_id=a.case_episode_id AND cah.healer_id=a.healer_id
                          AND cah.unassigned_at IS NULL
-                         AND cah.status IN ('ACTIVE','ON_HOLD','REASSIGNMENT_REQUESTED')))
-            """, sessionId, normalizedRole, normalizedRole, actorId, normalizedRole, actorId);
+                         AND cah.status IN ('ACTIVE','ON_HOLD','REASSIGNMENT_REQUESTED'))))
+            """, sessionId, normalizedRole, normalizedRole, actorId, normalizedRole);
         if (rows.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "The session was not found.");
         Map<String, Object> result = rows.get(0);
         Map<String, Object> lifecycleDetail = lifecycle.detailIfExists("SESSION_REPORT", sessionId);

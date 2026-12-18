@@ -8,7 +8,6 @@ import com.auralife.api.dto.TranslationResourceResponse;
 import com.auralife.api.dto.TranslationResourceUpsertRequest;
 import com.auralife.api.dto.TranslationReviewRequest;
 import com.auralife.api.exception.ApiException;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -340,7 +339,7 @@ public class TranslationVerificationService {
             readMap(rs.getString("translations")), rs.getString("module_name"),
             rs.getString("translation_status"), rs.getString("verification_status"),
             rs.getObject("reviewer_id", UUID.class), rs.getString("reviewer_name"),
-            rs.getString("correction_comment"), rs.getObject("last_updated_at", Instant.class)
+            rs.getString("correction_comment"), rs.getTimestamp("last_updated_at").toInstant()
         ));
     }
 
@@ -355,7 +354,7 @@ public class TranslationVerificationService {
             readMap(rs.getString("translations")), rs.getString("module_name"),
             rs.getString("translation_status"), rs.getString("verification_status"),
             rs.getObject("reviewer_id", UUID.class), rs.getString("reviewer_name"),
-            rs.getString("correction_comment"), rs.getObject("last_updated_at", Instant.class)
+            rs.getString("correction_comment"), rs.getTimestamp("last_updated_at").toInstant()
         ), key);
         if (matches.isEmpty()) {
             throw new ApiException(HttpStatus.NOT_FOUND, "TRANSLATION_NOT_FOUND",

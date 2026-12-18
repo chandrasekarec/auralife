@@ -52,7 +52,7 @@ export default function PublicHeader() {
       </div>
       <nav className="nav" aria-label={t.mainNavigation}>
         <div className="container nav-inner">
-          <Link className="brand" href="/" aria-label="AuraLife home">
+          <Link className="brand" href="/" aria-label={t.homeLinkLabel}>
             <span className="brand-mark"><Flower2 size={23} aria-hidden="true" /></span>
             <span><span className="brand-name">AuraLife</span><span className="brand-sub">{t.holisticTherapy}</span></span>
           </Link>

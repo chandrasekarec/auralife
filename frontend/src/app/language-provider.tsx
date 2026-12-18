@@ -97,9 +97,9 @@ export function useLanguage() {
 }
 
 export function LanguageSwitcher() {
-  const { language, setLanguage } = useLanguage();
+  const { language, setLanguage, t } = useLanguage();
   return (
-    <div className="language-toggle" aria-label="Select language">
+    <div className="language-toggle" aria-label={t.languageSelectLabel}>
       {(Object.keys(languageNames) as Language[]).map((code) => (
         <button
           key={code}

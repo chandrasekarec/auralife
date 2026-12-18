@@ -22,6 +22,8 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 Local development uses `http://localhost:8087/api/v1` by default. For deployment, configure `NEXT_PUBLIC_API_BASE_URL` as `https://auralife-eyo6.onrender.com/api/v1` in the frontend host and rebuild. Use the API base URL, not the backend's Swagger UI URL.
 
+The frontend keeps the short-lived access token in tab-scoped `sessionStorage` and refreshes it up to 60 seconds before expiry. The refresh token is never read by JavaScript; the backend sends it as an HttpOnly cookie. Authenticated requests share refresh work across the tab, coordinate refreshes across tabs with the Web Locks API, and retry once after a 401. A refresh session that is genuinely invalid or expired requires signing in again.
+
 ## Customer portal
 
 Registered customers use `/login` and are redirected to the separate `/portal` workspace. Sign-in accepts the registered email or mobile number with the existing password; portal API access requires the `CUSTOMER` role and the backend derives customer ownership from the verified access-token subject. The portal includes profile correction requests, cases, bookings, sessions, progress, approved documents, payment history, multilingual text feedback, notifications, and support. Voice recording remains on `/feedback`.

@@ -715,7 +715,7 @@ public class AdminWorkspaceService {
                    a.id AS appointment_id, a.booking_reference, a.customer_id,
                    a.case_episode_id, a.scheduled_start_at, a.scheduled_end_at,
                    a.requested_start_at, a.session_type, a.healer_id, a.booking_type,
-                   c.full_name AS customer_name, ce.case_ref,
+                   c.full_name AS customer_name, ce.case_ref, ce.title AS title,
                    COALESCE(pt.title, p.slug) AS program_name,
                    h.display_name AS healer_name,
                    LEAST(18, COALESCE(NULLIF(p.session_count, 0), 18)) AS case_entitlement,
@@ -1030,8 +1030,12 @@ public class AdminWorkspaceService {
         return map;
     }
 
-    private Integer optionalInt(ResultSet rs, String column) throws SQLException {
-        return hasColumn(rs, column) ? rs.getObject(column, Integer.class) : null;
+    static Integer optionalInt(ResultSet rs, String column) throws SQLException {
+        if (!hasColumn(rs, column)) return null;
+        Object value = rs.getObject(column);
+        if (value == null) return null;
+        if (value instanceof Number number) return Math.toIntExact(number.longValue());
+        throw new SQLException("Expected a numeric value for column " + column + ".");
     }
 
     private String optionalString(ResultSet rs, String column) throws SQLException {
@@ -1042,7 +1046,7 @@ public class AdminWorkspaceService {
         return hasColumn(rs, column) ? rs.getObject(column) : null;
     }
 
-    private boolean hasColumn(ResultSet rs, String column) throws SQLException {
+    private static boolean hasColumn(ResultSet rs, String column) throws SQLException {
         try {
             rs.findColumn(column);
             return true;
@@ -1287,7 +1291,8 @@ public class AdminWorkspaceService {
                 }, caseId);
             if (!core.isEmpty()) detail.putAll(core.get(0));
             detail.put("timeline", jdbcTemplate.query("""
-                SELECT id, event_type, title, COALESCE(description,''), event_at, actor_user_id, metadata
+                SELECT id, event_type, title, COALESCE(description, '') AS description,
+                       event_at, actor_user_id, metadata
                 FROM auralife.case_timeline
                 WHERE case_episode_id = ?
                 ORDER BY event_at DESC
@@ -1522,12 +1527,12 @@ public class AdminWorkspaceService {
             JOIN auralife.customers c ON c.id = ce.customer_id
             JOIN auralife.healers h ON h.id = cah.healer_id
             LEFT JOIN auralife.users assigned_by ON assigned_by.id = cah.assigned_by
-            WHERE (? IS NULL OR cah.healer_id = ?)
-              AND (? IS NULL OR ce.customer_id = ?)
-              AND (? IS NULL OR ce.id = ?)
-              AND (? IS NULL OR cah.status = ?)
-              AND (? IS NULL OR cah.assigned_at::date >= ?)
-              AND (? IS NULL OR cah.assigned_at::date <= ?)
+            WHERE (?::uuid IS NULL OR cah.healer_id = ?)
+              AND (?::uuid IS NULL OR ce.customer_id = ?)
+              AND (?::uuid IS NULL OR ce.id = ?)
+              AND (?::varchar IS NULL OR cah.status = ?)
+              AND (?::date IS NULL OR cah.assigned_at::date >= ?)
+              AND (?::date IS NULL OR cah.assigned_at::date <= ?)
             ORDER BY cah.assigned_at DESC, cah.id
             """);
         List<Map<String, Object>> assignments = jdbcTemplate.query(sql.toString(), (rs, row) -> {

@@ -25,7 +25,7 @@ export default function GlobalFooter() {
       <div className="global-footer-container">
         <div className={`global-footer-grid ${hasContactDetails || hasSocialLinks ? "" : "without-contact"}`}>
           <section className="global-footer-brand">
-            <Link className="global-footer-logo" href="/" aria-label="AuraLife home">
+            <Link className="global-footer-logo" href="/" aria-label={t.homeLinkLabel}>
               <span className="global-footer-mark"><Flower2 size={22} aria-hidden="true"/></span>
               <span className="global-footer-brand-name">AuraLife</span>
             </Link>
@@ -65,7 +65,7 @@ export default function GlobalFooter() {
           {(hasContactDetails || hasSocialLinks) && (
             <section className="global-footer-section">
               <h2>{t.footerContact}</h2>
-              <p className="global-footer-practitioner"><strong>{practitioner.name}</strong><br />{practitioner.role}</p>
+              <p className="global-footer-practitioner"><strong>{practitioner.name}</strong><br />{t.footerPractitionerTitle}</p>
               {contact.phone && <p>{t.footerPhone}: <a href={`tel:${contact.phone.replace(/\s/g, "")}`}>{contact.phone}</a></p>}
               {contact.email && <p>{t.footerEmail}: <a href={`mailto:${contact.email}`}>{contact.email}</a></p>}
               {contact.address && <p>{t.footerAddress}: {contact.address}</p>}

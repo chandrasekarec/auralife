@@ -59,9 +59,11 @@ class AuthServiceTests {
 
         assertNotEquals(firstLogin.refreshToken(), refreshed.refreshToken());
         assertThrows(ApiException.class, () -> authService.refresh(firstLogin.refreshToken()));
-
-        authService.logout(refreshed.refreshToken());
         assertThrows(ApiException.class, () -> authService.refresh(refreshed.refreshToken()));
+
+        AuthResponse logoutSession = authService.login(new LoginRequest(email, registration.password()));
+        authService.logout(logoutSession.refreshToken());
+        assertThrows(ApiException.class, () -> authService.refresh(logoutSession.refreshToken()));
     }
 
     @Test

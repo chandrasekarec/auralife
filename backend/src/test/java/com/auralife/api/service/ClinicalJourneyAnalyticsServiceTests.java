@@ -42,6 +42,11 @@ class ClinicalJourneyAnalyticsServiceTests {
         assertTrue(sqlStatements.size()>=8);
         assertTrue(sqlStatements.stream().anyMatch(sql->sql.contains("progressPending")));
         assertTrue(sqlStatements.stream().anyMatch(sql->sql.contains("FINAL_ASSESSMENT")));
+        String monthlyActivitySql=sqlStatements.stream()
+            .filter(sql->sql.contains("generate_series"))
+            .findFirst().orElseThrow();
+        assertTrue(monthlyActivitySql.contains(
+            "LEFT JOIN auralife.appointments a ON a.id=ts.appointment_id"));
         for(Invocation invocation:mockingDetails(jdbc).getInvocations()) {
             if(!invocation.getMethod().getName().startsWith("query")) continue;
             Object[] arguments=invocation.getRawArguments();

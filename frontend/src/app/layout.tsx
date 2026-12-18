@@ -23,11 +23,11 @@ export const metadata: Metadata = {
     default: "AuraLife | Complementary Wellness and Pranic Healing",
     template: "%s | AuraLife",
   },
-  description: "AuraLife offers complementary Pranic Healing and holistic wellness support in English, Tamil and Tanglish.",
+  description: "AuraLife offers complementary Pranic Healing and holistic wellness support in English, Tamil, Hindi and Tanglish.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "AuraLife | Complementary Wellness and Pranic Healing",
-    description: "AuraLife offers complementary Pranic Healing and holistic wellness support in English, Tamil and Tanglish.",
+    description: "AuraLife offers complementary Pranic Healing and holistic wellness support in English, Tamil, Hindi and Tanglish.",
     url: "/",
     siteName: "AuraLife",
     locale: "en_IN",
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary",
     title: "AuraLife | Complementary Wellness and Pranic Healing",
-    description: "AuraLife offers complementary Pranic Healing and holistic wellness support in English, Tamil and Tanglish.",
+    description: "AuraLife offers complementary Pranic Healing and holistic wellness support in English, Tamil, Hindi and Tanglish.",
   },
 };
 

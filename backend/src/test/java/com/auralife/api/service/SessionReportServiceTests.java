@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.auralife.api.exception.ApiException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,8 +48,28 @@ class SessionReportServiceTests {
         verify(jdbc).queryForList(sql.capture(), parameters.capture());
         assertTrue(sql.getValue().contains("h.user_id=?"));
         assertTrue(sql.getValue().contains("cah.case_episode_id=a.case_episode_id"));
+        assertTrue(sql.getValue().contains(
+            "cah.status IN ('ACTIVE','ON_HOLD','REASSIGNMENT_REQUESTED'))))"));
         assertEquals("HEALER", parameters.getValue()[21]);
         assertEquals(actorId, parameters.getValue()[23]);
+        assertEquals(sql.getValue().chars().filter(character -> character == '?').count(),
+            parameters.getValue().length);
+    }
+
+    @Test
+    void reportDetailBindsOnlyTheSqlParameters() {
+        when(jdbc.queryForList(anyString(), any(Object[].class)))
+            .thenReturn(List.of(new LinkedHashMap<>()));
+
+        service.detailForRole(UUID.randomUUID(), "ADMIN", null);
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> parameters = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbc).queryForList(sql.capture(), parameters.capture());
+        assertTrue(sql.getValue().contains(
+            "cah.status IN ('ACTIVE','ON_HOLD','REASSIGNMENT_REQUESTED'))))"));
+        assertEquals(sql.getValue().chars().filter(character -> character == '?').count(),
+            parameters.getValue().length);
     }
 
     @Test

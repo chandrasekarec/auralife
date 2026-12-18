@@ -99,6 +99,8 @@ export function TranslationVerificationWorkspace() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       if (selected) setDraft(selected.translations[language] || "");
+      if (selected) setComment(selected.correctionComment || "");
+      if (!selected) setComment("");
     }, 0);
     return () => window.clearTimeout(timer);
   }, [language, selected]);
@@ -299,6 +301,15 @@ export function TranslationVerificationWorkspace() {
               <span>Preview</span>
               <p>{draft || "Translation preview is empty."}</p>
             </div>
+            {(selected.reviewerName || selected.correctionComment) && (
+              <div className="translation-review-feedback">
+                <span>Latest reviewer feedback</span>
+                {selected.reviewerName && <strong>{selected.reviewerName}</strong>}
+                {selected.correctionComment
+                  ? <p>{selected.correctionComment}</p>
+                  : <p>No correction comment was recorded.</p>}
+              </div>
+            )}
             <label>Correction comment<textarea rows={3} value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Add reviewer feedback" /></label>
             <div className="translation-actions">
               <button type="button" disabled={busy} onClick={() => void save()}>Save for verification</button>

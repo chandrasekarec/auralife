@@ -42,6 +42,7 @@ public class ReportCentreService {
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     private static final int PREVIEW_SIZE = 100;
     private static final int EXPORT_SIZE = 100000;
+    private static final String REPORT_FILTERS_MARKER = "/* REPORT_FILTERS */";
     private static final Set<String> FORMATS = Set.of("CSV", "EXCEL", "PDF");
     private static final Set<String> FREQUENCIES = Set.of(
         "DAILY", "WEEKLY", "MONTHLY", "QUARTERLY", "ANNUAL");
@@ -619,13 +620,13 @@ public class ReportCentreService {
                        AND date_trunc('month',rp.paid_at)=date_trunc('month',p.paid_at)
                    ),0) AS net_revenue
             FROM auralife.payments p
-            WHERE p.status='PAID' AND p.paid_at IS NOT NULL
+            /* REPORT_FILTERS */
             GROUP BY date_trunc('month',p.paid_at)
             """,
             "period DESC",
             "p.paid_at", true,
             null, null, null, null, null, null, null, null, null,
-            null, null, null
+            null, null, "p.status='PAID' AND p.paid_at IS NOT NULL"
         ));
         addReport(new ReportDefinition(
             "OUTSTANDING", "Outstanding Payments", "Financial", true,
@@ -1368,7 +1369,17 @@ public class ReportCentreService {
 
     private ReportSql reportSql(ReportDefinition definition, String role, UUID actorId,
         ReportFilters filters) {
-        StringBuilder sql = new StringBuilder(definition.baseSql()).append(" WHERE 1=1 ");
+        String baseSql = definition.baseSql();
+        int markerIndex = baseSql.indexOf(REPORT_FILTERS_MARKER);
+        String suffix = "";
+        StringBuilder sql;
+        if (markerIndex >= 0) {
+            sql = new StringBuilder(baseSql.substring(0, markerIndex));
+            suffix = baseSql.substring(markerIndex + REPORT_FILTERS_MARKER.length());
+        } else {
+            sql = new StringBuilder(baseSql);
+        }
+        sql.append(" WHERE 1=1 ");
         List<Object> args = new ArrayList<>();
         if (definition.fixedStatus() != null) {
             sql.append(" AND ").append(definition.fixedStatus());
@@ -1432,7 +1443,7 @@ public class ReportCentreService {
             sql.append(" AND ").append(definition.statusColumn()).append("=?");
             args.add(filters.status().trim().toUpperCase(Locale.ROOT));
         }
-        return new ReportSql(sql.toString(), args);
+        return new ReportSql(sql.append(suffix).toString(), args);
     }
 
     private ReportData customize(ReportData data, List<String> requestedColumns,

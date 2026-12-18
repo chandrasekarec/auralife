@@ -3,6 +3,9 @@ package com.auralife.api.exception;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.AuthenticationException;
@@ -13,6 +16,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
     @ExceptionHandler(ApiException.class)
     ResponseEntity<Map<String, Object>> handleApiException(ApiException exception) {
         return response(exception.getStatus(), exception.getCode(), exception.getMessage());
@@ -39,7 +44,12 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
-    ResponseEntity<Map<String, Object>> handleDataIntegrity(DataIntegrityViolationException exception) {
+    ResponseEntity<Map<String, Object>> handleDataIntegrity(
+        DataIntegrityViolationException exception,
+        HttpServletRequest request
+    ) {
+        LOGGER.error("Database integrity violation for {} {}",
+            request.getMethod(), request.getRequestURI(), exception);
         return response(
             HttpStatus.CONFLICT,
             "DATA_CONFLICT",

@@ -83,16 +83,16 @@ public class HolidayManagementService {
             FROM auralife.holiday_records r
             JOIN auralife.users creator ON creator.id = r.created_by
             JOIN auralife.users updater ON updater.id = r.updated_by
-            WHERE (? IS NULL OR r.start_date <= ?)
-              AND (? IS NULL OR (r.holiday_type = 'WEEKLY_OFF' AND r.end_date IS NULL)
+            WHERE (?::date IS NULL OR r.start_date <= ?)
+              AND (?::date IS NULL OR (r.holiday_type = 'WEEKLY_OFF' AND r.end_date IS NULL)
                    OR COALESCE(r.end_date, r.start_date) >= ?)
-              AND (? IS NULL OR r.holiday_type = ?)
-              AND (? IS NULL OR r.approval_status = ?)
-              AND (? IS NULL OR r.scope = 'PRACTICE' OR EXISTS (
+              AND (?::varchar IS NULL OR r.holiday_type = ?)
+              AND (?::varchar IS NULL OR r.approval_status = ?)
+              AND (?::uuid IS NULL OR r.scope = 'PRACTICE' OR EXISTS (
                   SELECT 1 FROM auralife.holiday_record_healers rh
                   WHERE rh.holiday_id = r.id AND rh.healer_id = ?
               ))
-              AND (? IS NULL OR lower(r.holiday_name) LIKE ? OR EXISTS (
+              AND (?::varchar IS NULL OR lower(r.holiday_name) LIKE ? OR EXISTS (
                   SELECT 1 FROM auralife.holiday_record_healers rh
                   JOIN auralife.healers h ON h.id = rh.healer_id
                   WHERE rh.holiday_id = r.id AND lower(h.display_name) LIKE ?

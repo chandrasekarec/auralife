@@ -38,6 +38,10 @@
 .translation-preview{padding:14px;border-radius:12px;background:#f7faf8;margin-bottom:14px}
 .translation-preview span{font-size:12px;color:#647a72}
 .translation-preview p{margin:8px 0 0;white-space:pre-wrap}
+.translation-review-feedback{display:grid;gap:6px;margin-bottom:14px;padding:14px;border:1px solid #eadfca;border-radius:12px;background:#fffaf0}
+.translation-review-feedback span{font-size:12px;color:#80672f}
+.translation-review-feedback strong{font-size:13px;color:#5e4f29}
+.translation-review-feedback p{margin:0;white-space:pre-wrap;color:#5f665f}
 .translation-actions{justify-content:flex-start;margin-top:14px}
 .translation-actions button{border:0;border-radius:9px;padding:10px 14px;background:#276b53;color:#fff;cursor:pointer}
 .translation-actions button.danger{background:#9d3d31}

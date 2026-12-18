@@ -9,6 +9,8 @@ export const localVoiceAiEnabled = process.env.NEXT_PUBLIC_LOCAL_VOICE_AI_ENABLE
   && ["localhost", "127.0.0.1", "::1"].includes(API_HOST);
 const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_GET_ATTEMPTS = 2;
+const ACCESS_TOKEN_REFRESH_BUFFER_MS = 60_000;
+const ACCESS_TOKEN_REFRESH_RETRY_MS = 30_000;
 const pendingGetRequests = new Map<string, Promise<unknown>>();
 
 export type ApiProgram = {
@@ -643,7 +645,7 @@ export type VoiceTranscription = {
 
 export type AuthResponse = {
   accessToken: string;
-  refreshToken: string;
+  refreshToken?: string | null;
   tokenType: string;
   expiresInSeconds: number;
   userId: string;
@@ -679,19 +681,51 @@ export class ApiError extends Error {
 let accessToken: string | null = null;
 let refreshInProgress: Promise<boolean> | null = null;
 let authInitialization: Promise<boolean> | null = null;
+let accessTokenRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+let authSessionGeneration = 0;
 
 const ACCESS_TOKEN_STORAGE_KEY = "auralife-access-token";
+const AUTH_SESSION_CHANNEL_NAME = "auralife-auth-session";
+const authSessionChannel = typeof window !== "undefined" && typeof BroadcastChannel !== "undefined"
+  ? new BroadcastChannel(AUTH_SESSION_CHANNEL_NAME)
+  : null;
 
-function isAccessTokenUsable(token: string | null): boolean {
+authSessionChannel?.addEventListener("message", (event: MessageEvent<unknown>) => {
+  if (event.data === "session-ended") clearAuthSession();
+});
+
+function isAccessTokenUsable(token: string | null, minimumValidityMs = 5_000): boolean {
   if (!token) return false;
   try {
     const parts = token.split(".");
     if (parts.length !== 3) return false;
     const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
-    return typeof payload.exp === "number" && payload.exp * 1000 > Date.now() + 5_000;
+    return typeof payload.exp === "number" && payload.exp * 1000 > Date.now() + minimumValidityMs;
   } catch {
     return false;
   }
+}
+
+function scheduleAccessTokenRefresh(retryDelayMs = 0): void {
+  if (accessTokenRefreshTimer !== null) clearTimeout(accessTokenRefreshTimer);
+  accessTokenRefreshTimer = null;
+  if (typeof window === "undefined" || !accessToken) return;
+
+  let expiresAt: number;
+  try {
+    const payload = JSON.parse(atob(accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    if (typeof payload.exp !== "number") return;
+    expiresAt = payload.exp * 1000;
+  } catch {
+    return;
+  }
+
+  const delay = retryDelayMs || Math.max(0, expiresAt - Date.now() - ACCESS_TOKEN_REFRESH_BUFFER_MS);
+  accessTokenRefreshTimer = setTimeout(() => {
+    void refreshAccessToken().catch(() => {
+      scheduleAccessTokenRefresh(ACCESS_TOKEN_REFRESH_RETRY_MS);
+    });
+  }, delay);
 }
 
 function restoreStoredAuthSession(): void {
@@ -705,7 +739,9 @@ function restoreStoredAuthSession(): void {
 }
 
 function persistAuthSession(result: AuthResponse): void {
+  authSessionGeneration += 1;
   accessToken = result.accessToken;
+  scheduleAccessTokenRefresh();
   if (typeof window === "undefined") return;
   try {
     sessionStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, result.accessToken);
@@ -715,13 +751,30 @@ function persistAuthSession(result: AuthResponse): void {
 }
 
 function clearAuthSession(): void {
+  authSessionGeneration += 1;
   accessToken = null;
+  if (accessTokenRefreshTimer !== null) clearTimeout(accessTokenRefreshTimer);
+  accessTokenRefreshTimer = null;
   if (typeof window === "undefined") return;
   try {
     sessionStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
   } catch {
     // Storage access can be unavailable in restricted browser contexts.
   }
+}
+
+function announceSessionEnded(): void {
+  authSessionChannel?.postMessage("session-ended");
+}
+
+function withAuthSessionLock<T>(operation: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== "undefined" && navigator.locks) {
+    return navigator.locks.request<Promise<T>>(
+      "auralife-auth-refresh",
+      () => operation(),
+    ).then((result) => result);
+  }
+  return operation();
 }
 
 restoreStoredAuthSession();
@@ -963,15 +1016,17 @@ export async function register(request: RegistrationRequest): Promise<Registrati
 }
 
 export async function login(email: string, password: string): Promise<AuthResponse> {
-  const response = await fetchWithReliability(`${API_BASE_URL}/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
-    credentials: "include",
+  return withAuthSessionLock(async () => {
+    const response = await fetchWithReliability(`${API_BASE_URL}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+      credentials: "include",
+    });
+    const result = await decodeResponse<AuthResponse>(response);
+    persistAuthSession(result);
+    return result;
   });
-  const result = await decodeResponse<AuthResponse>(response);
-  persistAuthSession(result);
-  return result;
 }
 
 export function customerSessionActive(): boolean {
@@ -980,24 +1035,33 @@ export function customerSessionActive(): boolean {
 
 async function refreshAccessToken(): Promise<boolean> {
   if (!refreshInProgress) {
-    refreshInProgress = fetchWithReliability(`${API_BASE_URL}/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
-      credentials: "include",
-    })
-      .then(async (response) => {
+    const refresh = async (): Promise<boolean> => {
+      const requestGeneration = authSessionGeneration;
+      const response = await fetchWithReliability(`${API_BASE_URL}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+        credentials: "include",
+      });
+      try {
         const result = await decodeResponse<AuthResponse>(response);
+        if (requestGeneration !== authSessionGeneration) return isAccessTokenUsable(accessToken);
         persistAuthSession(result);
         return true;
-      })
-      .catch(() => {
-        clearAuthSession();
-        return false;
-      })
-      .finally(() => {
-        refreshInProgress = null;
-      });
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          if (requestGeneration !== authSessionGeneration) return isAccessTokenUsable(accessToken);
+          clearAuthSession();
+          announceSessionEnded();
+          return false;
+        }
+        throw error;
+      }
+    };
+
+    refreshInProgress = withAuthSessionLock(refresh).finally(() => {
+      refreshInProgress = null;
+    });
   }
   return refreshInProgress;
 }
@@ -1006,7 +1070,10 @@ export async function initializeAuthSession(): Promise<boolean> {
   if (authInitialization) return authInitialization;
   authInitialization = (async () => {
     restoreStoredAuthSession();
-    if (isAccessTokenUsable(accessToken)) return true;
+    if (isAccessTokenUsable(accessToken, ACCESS_TOKEN_REFRESH_BUFFER_MS)) {
+      scheduleAccessTokenRefresh();
+      return true;
+    }
     return refreshAccessToken();
   })();
   try {
@@ -1014,6 +1081,30 @@ export async function initializeAuthSession(): Promise<boolean> {
   } finally {
     authInitialization = null;
   }
+}
+
+async function ensureAuthenticatedSession(): Promise<void> {
+  if (isAccessTokenUsable(accessToken, ACCESS_TOKEN_REFRESH_BUFFER_MS)) return;
+  const initialized = await initializeAuthSession();
+  if (!initialized) {
+    throw new ApiError(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
+  }
+}
+
+async function sendAuthenticatedResponse(send: () => Promise<Response>): Promise<Response> {
+  await ensureAuthenticatedSession();
+  let response = await send();
+  if (response.status === 401) {
+    if (!await refreshAccessToken()) {
+      throw new ApiError(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
+    }
+    response = await send();
+  }
+  return response;
+}
+
+async function sendAuthenticatedRequest<T>(send: () => Promise<Response>): Promise<T> {
+  return decodeResponse<T>(await sendAuthenticatedResponse(send));
 }
 
 export function getAuthenticatedRoles(): string[] {
@@ -1041,10 +1132,6 @@ export function getAuthenticatedUserId(): string | null {
 }
 
 export async function adminRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  if (!isAccessTokenUsable(accessToken)) {
-    const initialized = await initializeAuthSession();
-    if (!initialized) throw new ApiError(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
-  }
   const send = () => {
     const headers = new Headers(init.headers);
     if (!(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
@@ -1056,9 +1143,7 @@ export async function adminRequest<T>(path: string, init: RequestInit = {}): Pro
     credentials: "include",
     });
   };
-  let response = await send();
-  if (response.status === 401 && await refreshAccessToken()) response = await send();
-  return decodeResponse<T>(response);
+  return sendAuthenticatedRequest<T>(send);
 }
 
 export async function getTranslationResources(filters: {
@@ -1192,16 +1277,12 @@ export async function markCustomerNotificationRead(notificationId: string): Prom
 }
 
 export async function adminDownload(path: string, fileName: string): Promise<void> {
-  if (!isAccessTokenUsable(accessToken)) {
-    const initialized = await initializeAuthSession();
-    if (!initialized) throw new ApiError(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
-  }
-  const response = await fetchWithReliability(`${API_BASE_URL}${path}`, {
+  const response = await sendAuthenticatedResponse(() => fetchWithReliability(`${API_BASE_URL}${path}`, {
     method: "GET",
     headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
     cache: "no-store",
     credentials: "include",
-  });
+  }));
   if (!response.ok) throw new ApiError(response.status, "DOCUMENT_DOWNLOAD_FAILED", "Could not download the document.");
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
@@ -1213,18 +1294,12 @@ export async function adminDownload(path: string, fileName: string): Promise<voi
 }
 
 export async function adminDocumentPreview(path: string): Promise<string> {
-  if (!isAccessTokenUsable(accessToken)) {
-    const initialized = await initializeAuthSession();
-    if (!initialized) throw new ApiError(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
-  }
-  const send = () => fetchWithReliability(`${API_BASE_URL}${path}`, {
+  const response = await sendAuthenticatedResponse(() => fetchWithReliability(`${API_BASE_URL}${path}`, {
     method: "GET",
     headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
     cache: "no-store",
     credentials: "include",
-  });
-  let response = await send();
-  if (response.status === 401 && await refreshAccessToken()) response = await send();
+  }));
   if (!response.ok) throw new ApiError(response.status, "DOCUMENT_PREVIEW_FAILED", "Could not preview the document.");
   return URL.createObjectURL(await response.blob());
 }
@@ -1241,10 +1316,6 @@ export async function uploadVoiceFeedback(
   scope: VoiceFeedbackScope = "customer",
   onProgress?: (percent: number) => void,
 ): Promise<{ id: string; transcriptionStatus: string; feedbackStatus: string }> {
-  if (!isAccessTokenUsable(accessToken)) {
-    const initialized = await initializeAuthSession();
-    if (!initialized) throw new ApiError(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
-  }
   const send = () => new Promise<Response>((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("POST", `${API_BASE_URL}/${scope}/voice-feedback`);
@@ -1265,23 +1336,16 @@ export async function uploadVoiceFeedback(
     onProgress?.(0);
     request.send(form);
   });
-  let response = await send();
-  if (response.status === 401 && await refreshAccessToken()) response = await send();
+  const response = await sendAuthenticatedResponse(send);
   if (response.ok) onProgress?.(100);
   return decodeResponse<{ id: string; transcriptionStatus: string; feedbackStatus: string }>(response);
 }
 
 export async function downloadVoiceFeedback(path: string): Promise<Blob> {
-  if (!isAccessTokenUsable(accessToken)) {
-    const initialized = await initializeAuthSession();
-    if (!initialized) throw new ApiError(401, "UNAUTHENTICATED", "Your session has expired. Please sign in again.");
-  }
-  const send = () => fetchWithReliability(`${API_BASE_URL}${path}`, {
+  const response = await sendAuthenticatedResponse(() => fetchWithReliability(`${API_BASE_URL}${path}`, {
     method: "GET", headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
     cache: "no-store", credentials: "include",
-  });
-  let response = await send();
-  if (response.status === 401 && await refreshAccessToken()) response = await send();
+  }));
   if (!response.ok) throw new ApiError(response.status, "VOICE_FEEDBACK_DOWNLOAD_FAILED", "The recording could not be loaded.");
   return response.blob();
 }
@@ -1294,13 +1358,16 @@ export async function logout(): Promise<void> {
   } catch {
     console.error("Could not clear this user's encrypted draft cache during sign out.");
   }
-  const response = await fetchWithReliability(`${API_BASE_URL}/auth/logout`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({}),
-    credentials: "include",
+  announceSessionEnded();
+  await withAuthSessionLock(async () => {
+    const response = await fetchWithReliability(`${API_BASE_URL}/auth/logout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+      credentials: "include",
+    });
+    if (!response.ok && response.status !== 204) {
+      throw new ApiError(response.status, "LOGOUT_FAILED", "Could not revoke the current refresh token.");
+    }
   });
-  if (!response.ok && response.status !== 204) {
-    throw new ApiError(response.status, "LOGOUT_FAILED", "Could not revoke the current refresh token.");
-  }
 }

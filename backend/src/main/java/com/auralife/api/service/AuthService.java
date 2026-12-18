@@ -134,7 +134,7 @@ public class AuthService {
         }
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class)
     public AuthResponse refresh(String presentedToken) {
         RefreshToken current = refreshTokenRepository.findByTokenHashForUpdate(hashToken(presentedToken))
             .orElseThrow(this::invalidRefreshToken);
@@ -143,6 +143,7 @@ public class AuthService {
             throw invalidRefreshToken();
         }
         if (!current.getExpiresAt().isAfter(Instant.now())) {
+            current.revoke();
             throw invalidRefreshToken();
         }
         UserAccount account = current.getUser();

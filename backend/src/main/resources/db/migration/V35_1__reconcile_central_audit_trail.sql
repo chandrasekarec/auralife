@@ -31,11 +31,7 @@ ALTER TABLE auralife.audit_logs ADD CONSTRAINT audit_logs_operation_result_check
     CHECK (operation_result IN ('SUCCESS','FAILURE'));
 ALTER TABLE auralife.audit_logs DROP CONSTRAINT IF EXISTS audit_logs_action_type_check;
 ALTER TABLE auralife.audit_logs ADD CONSTRAINT audit_logs_action_type_check
-    CHECK (action_type IN (
-        'CREATE', 'UPDATE', 'DELETE', 'STATUS_CHANGE', 'APPROVE', 'REJECT',
-        'ASSIGN', 'UNASSIGN', 'SUBMIT', 'LOCK', 'UNLOCK', 'LOGIN', 'LOGOUT',
-        'EXPORT', 'VIEW'
-    ));
+    CHECK (action_type IN ('CREATE','UPDATE','DELETE','VIEW','LOGIN'));
 
 ALTER TABLE auralife.audit_logs
     DROP CONSTRAINT IF EXISTS audit_logs_actor_user_id_fkey;

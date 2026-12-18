@@ -337,6 +337,7 @@ public class ClinicalJourneyAnalyticsService {
               AND (COALESCE(ts.actual_end_at,a.scheduled_start_at) AT TIME ZONE 'Asia/Kolkata')<m.month+interval '1 month') AS completed_sessions
           FROM months m LEFT JOIN scoped_cases sc ON true
           LEFT JOIN auralife.therapy_sessions ts ON ts.case_episode_id=sc.id
+          LEFT JOIN auralife.appointments a ON a.id=ts.appointment_id
           GROUP BY m.month ORDER BY m.month
           """,(rs,row)->Map.<String,Object>of("month",rs.getObject("month",LocalDate.class),
                 "newCases",rs.getLong("new_cases"),"completedCases",rs.getLong("completed_cases"),
@@ -778,25 +779,31 @@ public class ClinicalJourneyAnalyticsService {
           CROSS JOIN retention_30 CROSS JOIN retention_60 CROSS JOIN retention_90
           """));
         result.put("sessionEngagement",jdbc.queryForMap("""
+          WITH session_gaps AS (
+            SELECT ts.status, a.id AS appointment_id, a.customer_id,
+              ts.actual_end_at - lag(ts.actual_end_at)
+                OVER(PARTITION BY a.customer_id ORDER BY ts.actual_end_at) AS session_gap
+            FROM auralife.therapy_sessions ts
+            JOIN auralife.appointments a ON a.id=ts.appointment_id
+            WHERE COALESCE(ts.actual_end_at,a.scheduled_start_at,a.requested_start_at)>=?
+              AND COALESCE(ts.actual_end_at,a.scheduled_start_at,a.requested_start_at)<?
+          )
           SELECT
             count(*) AS total_scheduled_sessions,
-            count(*) FILTER(WHERE ts.status='COMPLETED') AS completed_sessions,
-            count(*) FILTER(WHERE ts.status='MISSED') AS missed_sessions,
-            count(*) FILTER(WHERE ts.status='CANCELLED') AS cancelled_sessions,
+            count(*) FILTER(WHERE status='COMPLETED') AS completed_sessions,
+            count(*) FILTER(WHERE status='MISSED') AS missed_sessions,
+            count(*) FILTER(WHERE status='CANCELLED') AS cancelled_sessions,
             count(*) FILTER(WHERE EXISTS (
               SELECT 1 FROM auralife.appointment_status_history ash
-              WHERE ash.appointment_id=a.id AND ash.new_status='RESCHEDULED'
+              WHERE ash.appointment_id=session_gaps.appointment_id
+                AND ash.new_status='RESCHEDULED'
             )) AS rescheduled_sessions,
-            count(DISTINCT a.customer_id) FILTER(WHERE ts.status IN ('SCHEDULED','IN_PROGRESS','COMPLETED','MISSED','CANCELLED')) AS customers_with_sessions,
-            round(100.0*count(*) FILTER(WHERE ts.status='COMPLETED')/
-              NULLIF(count(*) FILTER(WHERE ts.status IN ('COMPLETED','MISSED','CANCELLED')),0),1) AS attendance_rate,
-            round(100.0*count(*) FILTER(WHERE ts.status='COMPLETED')/NULLIF(count(*),0),1) AS session_completion_rate,
-            coalesce(round(avg(EXTRACT(EPOCH FROM (ts.actual_end_at-
-              lag(ts.actual_end_at) OVER(PARTITION BY a.customer_id ORDER BY ts.actual_end_at))))/86400.0,1),0) AS average_gap_days
-          FROM auralife.therapy_sessions ts
-          JOIN auralife.appointments a ON a.id=ts.appointment_id
-          WHERE COALESCE(ts.actual_end_at,a.scheduled_start_at,a.requested_start_at)>=?
-            AND COALESCE(ts.actual_end_at,a.scheduled_start_at,a.requested_start_at)<?
+            count(DISTINCT customer_id) FILTER(WHERE status IN ('SCHEDULED','IN_PROGRESS','COMPLETED','MISSED','CANCELLED')) AS customers_with_sessions,
+            round(100.0*count(*) FILTER(WHERE status='COMPLETED')/
+              NULLIF(count(*) FILTER(WHERE status IN ('COMPLETED','MISSED','CANCELLED')),0),1) AS attendance_rate,
+            round(100.0*count(*) FILTER(WHERE status='COMPLETED')/NULLIF(count(*),0),1) AS session_completion_rate,
+            coalesce(round(avg(EXTRACT(EPOCH FROM session_gap))/86400.0,1),0) AS average_gap_days
+          FROM session_gaps
           """,lo,hi));
         result.put("episodeAnalytics",jdbc.queryForMap("""
           SELECT

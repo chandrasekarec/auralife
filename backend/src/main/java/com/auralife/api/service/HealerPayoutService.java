@@ -104,7 +104,6 @@ public class HealerPayoutService {
             healerId, healerId, sessionType, sessionType, normalizedStatus, normalizedStatus, normalizedStatus, normalizedStatus, start, end,
             healerId, healerId, sessionType, sessionType, normalizedStatus, normalizedStatus, normalizedStatus, normalizedStatus, start, end,
             healerId, healerId, sessionType, sessionType, normalizedStatus, normalizedStatus, normalizedStatus, normalizedStatus, start, end,
-            healerId, healerId, sessionType, sessionType, normalizedStatus, normalizedStatus, normalizedStatus, normalizedStatus, start, end,
             healerId, healerId, start, end, healerId, healerId, start, end,
             healerId, healerId, start, end);
         return totals;

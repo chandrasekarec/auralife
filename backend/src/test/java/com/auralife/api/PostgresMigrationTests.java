@@ -9,8 +9,10 @@ import com.auralife.api.dto.InvoiceCreateRequest;
 import com.auralife.api.dto.LedgerPaymentRequest;
 import com.auralife.api.dto.RefundRequest;
 import com.auralife.api.entity.PaymentMethod;
+import com.auralife.api.service.AdminWorkspaceService;
 import com.auralife.api.service.BillingService;
 import com.auralife.api.service.ClinicalJourneyAnalyticsService;
+import com.auralife.api.service.HolidayManagementService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -42,6 +44,12 @@ class PostgresMigrationTests {
 
     @Autowired
     private ClinicalJourneyAnalyticsService clinicalAnalytics;
+
+    @Autowired
+    private AdminWorkspaceService adminWorkspace;
+
+    @Autowired
+    private HolidayManagementService holidayManagement;
 
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -193,6 +201,29 @@ class PostgresMigrationTests {
         assertTrue(analytics.containsKey("monthlyCaseActivity"));
         assertTrue(analytics.containsKey("feedbackTrends"));
         assertTrue(analytics.containsKey("insights"));
+    }
+
+    @Test
+    void healerAssignmentDashboardSupportsUnfilteredNullParameters() {
+        Map<String,Object> dashboard = adminWorkspace.healerAssignmentDashboard(
+            null, null, null, null, null, null);
+
+        assertTrue(dashboard.containsKey("assignments"));
+    }
+
+    @Test
+    void holidayListSupportsUnfilteredNullParameters() {
+        assertTrue(holidayManagement.list(null, null, null, null, null, null).isEmpty());
+    }
+
+    @Test
+    void journeySessionEngagementAggregationRunsOnPostgres() {
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+
+        Map<String,Object> analytics = clinicalAnalytics.journey(today.minusDays(30), today);
+
+        assertTrue(analytics.containsKey("sessionEngagement"));
+        assertTrue(((Map<?,?>) analytics.get("sessionEngagement")).containsKey("average_gap_days"));
     }
 
     @Test

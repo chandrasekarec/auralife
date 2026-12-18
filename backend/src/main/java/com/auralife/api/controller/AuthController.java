@@ -7,25 +7,32 @@ import com.auralife.api.dto.RegisterRequest;
 import com.auralife.api.dto.RegistrationResponse;
 import com.auralife.api.exception.ApiException;
 import com.auralife.api.service.AuthService;
-import jakarta.validation.Valid;
+import java.time.Duration;
+import java.util.UUID;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
     private final AuthService authService;
+    private final Duration refreshTokenTtl;
 
-    public AuthController(AuthService authService) {
+    public AuthController(
+        AuthService authService,
+        @Value("${app.security.refresh-token-ttl}") Duration refreshTokenTtl
+    ) {
         this.authService = authService;
+        this.refreshTokenTtl = refreshTokenTtl;
     }
 
     @PostMapping("/register")
@@ -46,25 +53,34 @@ public class AuthController {
         HttpServletResponse httpResponse
     ) {
         AuthResponse response = authService.login(request);
-        httpRequest.setAttribute("auditActorId",response.userId());
-        setRefreshCookie(httpRequest, httpResponse, response.refreshToken(), 30 * 24 * 60 * 60);
+        httpRequest.setAttribute("auditActorId", response.userId());
+        setRefreshCookie(httpRequest, httpResponse, response.refreshToken(), refreshCookieMaxAge());
         return withoutRefreshToken(response);
     }
 
     @PostMapping("/refresh")
     public AuthResponse refresh(
         @Valid @RequestBody(required = false) RefreshRequest request,
-        jakarta.servlet.http.HttpServletRequest httpRequest,
+        HttpServletRequest httpRequest,
         HttpServletResponse httpResponse
     ) {
         String presented = request == null ? null : request.refreshToken();
         if (presented == null) presented = getRefreshCookie(httpRequest);
         if (presented == null) {
+            clearRefreshCookie(httpRequest, httpResponse);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_REFRESH_TOKEN", "Refresh session is missing.");
         }
-        AuthResponse response = authService.refresh(presented);
+        AuthResponse response;
+        try {
+            response = authService.refresh(presented);
+        } catch (ApiException exception) {
+            if ("INVALID_REFRESH_TOKEN".equals(exception.getCode())) {
+                clearRefreshCookie(httpRequest, httpResponse);
+            }
+            throw exception;
+        }
         httpRequest.setAttribute("auditActorId", response.userId());
-        setRefreshCookie(httpRequest, httpResponse, response.refreshToken(), 30 * 24 * 60 * 60);
+        setRefreshCookie(httpRequest, httpResponse, response.refreshToken(), refreshCookieMaxAge());
         return withoutRefreshToken(response);
     }
 
@@ -72,19 +88,19 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(
         @Valid @RequestBody(required = false) RefreshRequest request,
-        jakarta.servlet.http.HttpServletRequest httpRequest,
+        HttpServletRequest httpRequest,
         HttpServletResponse httpResponse
     ) {
         String presented = request == null ? null : request.refreshToken();
         if (presented == null) presented = getRefreshCookie(httpRequest);
         if (presented != null) {
-            UUID actor=authService.logout(presented);
-            if(actor!=null) httpRequest.setAttribute("auditActorId",actor);
+            UUID actor = authService.logout(presented);
+            if (actor != null) httpRequest.setAttribute("auditActorId", actor);
         }
-        setRefreshCookie(httpRequest, httpResponse, "", 0);
+        clearRefreshCookie(httpRequest, httpResponse);
     }
 
-    private String getRefreshCookie(jakarta.servlet.http.HttpServletRequest request) {
+    private String getRefreshCookie(HttpServletRequest request) {
         if (request.getCookies() == null) return null;
         for (Cookie cookie : request.getCookies()) {
             if ("auralife_refresh".equals(cookie.getName()) && !cookie.getValue().isBlank()) {
@@ -105,10 +121,17 @@ public class AuthController {
         String cookie = "auralife_refresh=" + value
             + "; Path=/api/v1/auth"
             + "; HttpOnly"
-            + "; SameSite=None"
-            + (secure ? "; Secure" : "")
+            + (secure ? "; SameSite=None; Secure" : "; SameSite=Lax")
             + "; Max-Age=" + maxAge;
         response.setHeader("Set-Cookie", cookie);
+    }
+
+    private int refreshCookieMaxAge() {
+        return Math.toIntExact(refreshTokenTtl.toSeconds());
+    }
+
+    private void clearRefreshCookie(HttpServletRequest request, HttpServletResponse response) {
+        setRefreshCookie(request, response, "", 0);
     }
 
     private AuthResponse withoutRefreshToken(AuthResponse response) {

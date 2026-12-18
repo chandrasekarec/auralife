@@ -742,14 +742,14 @@ public class BillingService {
 
     @Transactional(readOnly = true)
     public Map<String,Object> customerLedger(UUID customerId) {
-        Map<String,Object> customer=jdbc.query("SELECT id,full_name,phone_e164 FROM auralife.customers WHERE id=?",
+        Map<String,Object> customer=new LinkedHashMap<>(jdbc.query("SELECT id,full_name,phone_e164 FROM auralife.customers WHERE id=?",
             (rs,row)->Map.<String,Object>of("id",rs.getObject("id",UUID.class),"name",rs.getString("full_name"),"mobile",rs.getString("phone_e164")),customerId)
-            .stream().findFirst().orElseThrow(()->new ApiException(HttpStatus.NOT_FOUND,"CUSTOMER_NOT_FOUND","Customer was not found."));
+            .stream().findFirst().orElseThrow(()->new ApiException(HttpStatus.NOT_FOUND,"CUSTOMER_NOT_FOUND","Customer was not found.")));
         Map<String,Object> totals=jdbc.queryForMap("""
             SELECT COALESCE((SELECT sum(total_amount) FROM auralife.invoices WHERE customer_id=? AND status<>'CANCELLED'),0) AS invoiced,
               COALESCE((SELECT sum(amount) FROM auralife.payments WHERE customer_id=? AND status IN ('PAID','REFUNDED')),0)
-                - COALESCE((SELECT sum(amount) FROM auralife.refund_requests r JOIN auralife.payments p ON p.id=r.payment_id WHERE p.customer_id=? AND r.status='COMPLETED'),0) AS paid,
-              COALESCE((SELECT sum(amount) FROM auralife.refund_requests r JOIN auralife.payments p ON p.id=r.payment_id WHERE p.customer_id=? AND r.status='COMPLETED'),0) AS refund_total,
+                - COALESCE((SELECT sum(r.amount) FROM auralife.refund_requests r JOIN auralife.payments p ON p.id=r.payment_id WHERE p.customer_id=? AND r.status='COMPLETED'),0) AS paid,
+              COALESCE((SELECT sum(r.amount) FROM auralife.refund_requests r JOIN auralife.payments p ON p.id=r.payment_id WHERE p.customer_id=? AND r.status='COMPLETED'),0) AS refund_total,
               COALESCE((SELECT sum(amount) FROM auralife.payments WHERE customer_id=? AND status='PENDING'),0) AS pending,
               (SELECT max(paid_at) FROM auralife.payments
                 WHERE customer_id=? AND status IN ('PAID','REFUNDED')) AS last_payment_date,

@@ -71,7 +71,19 @@ export const chakraVisualizationCopy = {
     archiveTitle: "AuraLife chakra details",
     archiveHint: "Tharpozhudhu API vazhangum chakra vilakkangal therndhedutha mozhiyil inge paadhukaakkappattullana.",
   },
-  hi: chakraVisualizationEnglish,
+  hi: {
+    front: "सामने",
+    back: "पीछे",
+    sceneLabel: "ध्यानमग्न बैठे व्यक्ति का इंटरैक्टिव चक्र चित्रण",
+    location: "स्थान",
+    sanskrit: "संस्कृत नाम",
+    color: "संबंधित रंग",
+    meaning: "प्रतीकात्मक अर्थ",
+    reflection: "समग्र वेलनेस पर चिंतन",
+    note: "यह विस्तृत चक्र मानचित्र आध्यात्मिक प्रतीकों को दर्शाता है, शरीर-रचना या चिकित्सा-विज्ञान को नहीं। परंपराओं के अनुसार व्याख्याएँ अलग-अलग होती हैं।",
+    archiveTitle: "AuraLife चक्र विवरण",
+    archiveHint: "API से मिले मौजूदा चक्र विवरण यहाँ चुनी गई भाषा में सुरक्षित रखे जाते हैं।",
+  },
 } satisfies Record<Language, {
   front: string;
   back: string;
@@ -373,11 +385,102 @@ const tanglish: Record<ChakraCenterId, CenterText> = {
   },
 };
 
+const hindi: Record<ChakraCenterId, CenterText> = {
+  "earth-star": {
+    name: "पृथ्वी तारा",
+    sanskritName: "वसुंधरा",
+    location: "पैरों के नीचे",
+    colorName: "मिट्टी जैसा कांस्य",
+    symbolicMeaning: "कुछ विस्तृत चक्र मानचित्रों में यह बिंदु स्थिरता और पृथ्वी से जुड़ाव का प्रतीक है।",
+    wellnessReflection: "अपने परिवेश, सहारे और वर्तमान में होने की अनुभूति पर ध्यान देने का चिंतन।",
+  },
+  root: {
+    name: "मूलाधार",
+    sanskritName: "मूलाधार",
+    location: "रीढ़ का आधार",
+    colorName: "गहरा लाल",
+    symbolicMeaning: "परंपरागत रूप से स्थिरता, सुरक्षा और ज़मीन से जुड़े होने की भावना से संबंधित।",
+    wellnessReflection: "दैनिक जीवन में स्थिरता, अपनत्व और सहायक दिनचर्या पर चिंतन।",
+  },
+  sacral: {
+    name: "स्वाधिष्ठान",
+    sanskritName: "स्वाधिष्ठान",
+    location: "पेट का निचला हिस्सा",
+    colorName: "केसरिया नारंगी",
+    symbolicMeaning: "अक्सर रचनात्मकता, भावनाओं और अनुभवों के प्रवाह से जुड़ा माना जाता है।",
+    wellnessReflection: "अपनी गति से भावनात्मक जागरूकता और रचनात्मक अभिव्यक्ति पर विचार करने का निमंत्रण।",
+  },
+  "solar-plexus": {
+    name: "मणिपूर",
+    sanskritName: "मणिपूर",
+    location: "पेट का ऊपरी हिस्सा",
+    colorName: "सुनहरा पीला",
+    symbolicMeaning: "कई शिक्षाओं में व्यक्तिगत निर्णय-क्षमता, आत्मविश्वास और उद्देश्यपूर्ण कार्य से संबंधित।",
+    wellnessReflection: "बिना स्वयं को आँके अपने विकल्पों, सीमाओं और लक्ष्यों पर विचार करने का संकेत।",
+  },
+  heart: {
+    name: "अनाहत",
+    sanskritName: "अनाहत",
+    location: "छाती का मध्य भाग",
+    colorName: "पन्ना हरा",
+    symbolicMeaning: "अक्सर करुणा, जुड़ाव और खुलेपन से संबंधित।",
+    wellnessReflection: "दयालुता, आत्म-करुणा और आपके लिए महत्वपूर्ण रिश्तों पर सहज चिंतन।",
+  },
+  throat: {
+    name: "विशुद्ध",
+    sanskritName: "विशुद्ध",
+    location: "गला",
+    colorName: "आसमानी नीला",
+    symbolicMeaning: "परंपरागत रूप से संवाद और सच्ची अभिव्यक्ति से संबंधित।",
+    wellnessReflection: "ध्यान से सुनने और अपनी ज़रूरतों को संवेदनशीलता से व्यक्त करने पर विचार।",
+  },
+  "third-eye": {
+    name: "आज्ञा",
+    sanskritName: "आज्ञा",
+    location: "भौंहों के बीच",
+    colorName: "नील",
+    symbolicMeaning: "ध्यान-संबंधी परंपराओं में एकाग्रता, अंतर्दृष्टि और आत्म-अवलोकन से जुड़ा।",
+    wellnessReflection: "विचारों को शांतिपूर्वक देखने और स्पष्टता पाने का निमंत्रण; यह प्रतीकात्मक है, अनुभूति का दावा नहीं।",
+  },
+  crown: {
+    name: "सहस्रार",
+    sanskritName: "सहस्रार",
+    location: "सिर का शीर्ष",
+    colorName: "बैंगनी",
+    symbolicMeaning: "अक्सर आध्यात्मिक जागरूकता और सीमाओं से परे होने की अनुभूति से संबंधित।",
+    wellnessReflection: "अर्थ, कृतज्ञता और स्वयं से बड़ी किसी चीज़ से जुड़ाव पर चिंतन।",
+  },
+  "soul-star": {
+    name: "आत्म तारा",
+    sanskritName: "व्यापिनी",
+    location: "सहस्रार के ऊपर",
+    colorName: "गुलाबी मैजेंटा",
+    symbolicMeaning: "कुछ विस्तृत चक्र मानचित्रों में वर्णित एक व्यक्तिगत सीमाओं से परे केंद्र; इसकी व्याख्या अलग-अलग होती है।",
+    wellnessReflection: "व्यक्तिगत मूल्यों और व्यापक जुड़ाव की भावना पर चिंतन का प्रतीकात्मक संकेत।",
+  },
+  "stellar-gateway": {
+    name: "तारकीय द्वार",
+    sanskritName: "कोई एक मानकीकृत संस्कृत नाम नहीं",
+    location: "आत्म तारे के ऊपर",
+    colorName: "हल्का सुनहरा",
+    symbolicMeaning: "कुछ आधुनिक विस्तृत प्रणालियों में ब्रह्मांडीय जागरूकता से प्रतीकात्मक रूप से जुड़ा उच्च केंद्र।",
+    wellnessReflection: "व्यक्तिगत पहचान से परे अपनत्व पर विचार करने का रूपक; परंपराएँ अलग-अलग हैं।",
+  },
+  universal: {
+    name: "सार्वभौमिक चक्र",
+    sanskritName: "कोई एक मानकीकृत संस्कृत नाम नहीं",
+    location: "सिर के ऊपर सबसे ऊँचा बिंदु",
+    colorName: "मोती जैसा सफ़ेद",
+    symbolicMeaning: "कुछ विस्तृत चक्र मॉडलों में सार्वभौमिक चेतना का प्रतीकात्मक केंद्र।",
+    wellnessReflection: "परस्पर जुड़ाव और जीवन के अर्थ पर चिंतन का रूपक; यह चिकित्सा अवधारणा नहीं है।",
+  },
+};
+
 const localizedCenterText: Record<Language, Record<ChakraCenterId, CenterText>> = {
   en: english,
   ta: tamil,
   tx: tanglish,
-  hi: english,
+  hi: hindi,
 };
 
 export function getChakraCenters(language: Language): ChakraCenter[] {
